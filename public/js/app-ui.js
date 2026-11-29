@@ -277,6 +277,7 @@ function buildCardHtml(m,lgName){
     +'<div class="lc-score">'+mrScore(hg,ag)+'</div>'
     +'<div class="lc-team lc-a">'+(aRed?'<span class="lc-red">🟥</span>':'')+'<span class="lc-name">'+_aN+'</span>'+tLogo(m.teams&&m.teams.away,30)+'</div>'
     +'</div>';
+  o+='<div class="lc-lam-row" data-lam="'+fid2+'">'+_preLamInner(fid2)+'</div>';   // λ pre-meci: gazda | total | oaspete (gol = ascuns)
   o+='</div>';
   o+='<div class="card-footer lc-foot">';
   var _ngOk0=(typeof s.ng==='number')&&mn>=10;
@@ -4152,3 +4153,36 @@ function _pmLiveTick(){
 }
 setInterval(_pmLiveTick,5000);
 setTimeout(_pmLiveTick,1500);
+
+// PRE-LAMBDA: λ de dinainte de meci pe cartonasele LIVE si Polymarket (gazda | total | oaspete), din /api/pre-lambda (tabela predictions, inghetata la start).
+window._preLam=window._preLam||{};
+var _preLamTried={};
+function _preLamInner(fid){
+  var v=window._preLam&&window._preLam[fid];
+  if(!v||v.length<2||!isFinite(v[0])||!isFinite(v[1]))return '';
+  return '<span class="lc-lam" title="λ gazdă, înainte de meci">λ '+v[0].toFixed(2)+'</span>'
+    +'<span class="lc-lam lc-lam-t" title="λ total, înainte de meci">total '+(v[0]+v[1]).toFixed(2)+'</span>'
+    +'<span class="lc-lam" title="λ oaspete, înainte de meci">λ '+v[1].toFixed(2)+'</span>';
+}
+function _preLamPaint(){
+  var els=document.querySelectorAll('[data-lam]');
+  for(var i=0;i<els.length;i++)els[i].innerHTML=_preLamInner(els[i].getAttribute('data-lam'));
+}
+function _preLamTick(){
+  if(document.hidden)return;
+  var ms=(typeof ST!=='undefined'&&ST&&ST.ms)||[],ids=[],now=Date.now();
+  for(var i=0;i<ms.length;i++){
+    var f=ms[i]&&ms[i].fixture&&ms[i].fixture.id;
+    if(!f||window._preLam[f])continue;
+    if(_preLamTried[f]&&now-_preLamTried[f]<5*60e3)continue;   // fara λ pre-meci: reincercam la 5 min
+    _preLamTried[f]=now;ids.push(f);
+  }
+  if(!ids.length)return;
+  fetch('/api/pre-lambda?ids='+ids.slice(0,300).join(',')).then(function(r){return r.json();}).then(function(d){
+    if(!d||!d.ok||!d.lam)return;
+    Object.keys(d.lam).forEach(function(k){window._preLam[k]=d.lam[k];});
+    _preLamPaint();
+  }).catch(function(){});
+}
+setInterval(_preLamTick,8000);
+setTimeout(_preLamTick,2000);
