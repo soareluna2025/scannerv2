@@ -1,27 +1,54 @@
 import { query } from './db.js';
 
-// Pret live de CUMPARARE (best ask) pe piata Over 0.5, per meci — doar CITIRE din datele publice Polymarket.
-// GET /api/polymarket-prices?ids=1,2,3  ->  { ok, prices: { "<fixture_id>": { c: 88, t: "<token_id>", ts } } }   (c = cenți; t = tokenul pentru WebSocket-ul Polymarket)
+// Pret live de CUMPARARE (best ask) pe piata Over a liniei CURENTE, per meci — doar CITIRE din datele publice Polymarket.
+// GET /api/polymarket-prices?ids=1,2,3            -> Over 0.5 (comportament vechi; il foloseste si overlay-ul de ponturi)
+// GET /api/polymarket-prices?ids=1:0,2:1,3:2      -> id:goluri — pentru fiecare meci linia (goluri+0.5): 0->0.5, 1->1.5, 2->2.5 ...
+// Raspuns: { ok, prices: { "<fixture_id>": { c, t, ts, g, line, lc } } }
+//   c  = cenți Over 0.5 (neschimbat)        t  = token Over 0.5 pentru WebSocket-ul Polymarket (neschimbat)
+//   g  = golurile cerute                    line = linia curenta ("1.5")      lc = cenți pe linia curenta (null = linia nu exista / nu are ask)
 const GAMMA = 'https://gamma-api.polymarket.com', CLOB = 'https://clob.polymarket.com';
-const tokenCache = new Map();   // slug -> { token, at }   (15 min; negativ 2 min)
+const linesCache = new Map();   // slug -> { lines: { "0.5": token, "1.5": token, ... }, at }   (15 min; gol 2 min)
 const priceCache = new Map();   // token -> { c, at }      (4 s)
 const j = async (u) => { const r = await fetch(u, { signal: AbortSignal.timeout(6000) }); if (!r.ok) throw new Error(r.status); return r.json(); };
 
-async function over05Token(slug) {
-  const hit = tokenCache.get(slug);
-  if (hit && Date.now() - hit.at < (hit.token ? 15 * 60e3 : 2 * 60e3)) return hit.token;
-  let token = null;
+const parse = (v) => (typeof v === 'string' ? JSON.parse(v) : v);
+const overToken = (m) => {
+  const ids = parse(m.clobTokenIds), outs = parse(m.outcomes);
+  return ids?.[Math.max(0, (outs || []).findIndex(o => /over/i.test(o)))] || null;
+};
+// Linia O/U a unei piete pe MECI INTREG. Exclude reprizele ("1st Half O/U 0.5") si totalurile pe echipa ("<Echipa> O/U 0.5").
+function fullMatchLine(m) {
+  const label = String(m.question || m.groupItemTitle || '');
+  const x = /(.*?)O\/U\s+(\d+(?:\.\d+)?)\s*$/i.exec(label);
+  if (!x) return null;
+  const prefix = x[1];
+  if (/1st|2nd|first|second|half|\b[12]h\b/i.test(prefix)) return null;
+  const pre = prefix.replace(/[:\-–\s]+$/, '').trim();
+  if (pre && !/\bvs\.?\b/i.test(pre)) return null;   // prefix = nume de echipa -> total pe echipa
+  return Number(x[2]).toFixed(1);
+}
+
+async function ouTokens(slug) {
+  const hit = linesCache.get(slug);
+  if (hit && Date.now() - hit.at < (Object.keys(hit.lines).length ? 15 * 60e3 : 2 * 60e3)) return hit.lines;
+  const lines = {};
   try {
     const ev = await j(`${GAMMA}/events?slug=${encodeURIComponent(slug + '-more-markets')}`);
-    const m = (ev[0]?.markets || []).find(x => /O\/U 0\.5\s*$/i.test(x.question || x.groupItemTitle || ''));
-    if (m) {
-      const ids = typeof m.clobTokenIds === 'string' ? JSON.parse(m.clobTokenIds) : m.clobTokenIds;
-      const outs = typeof m.outcomes === 'string' ? JSON.parse(m.outcomes) : m.outcomes;
-      token = ids?.[Math.max(0, (outs || []).findIndex(o => /over/i.test(o)))] || null;
+    const markets = ev[0]?.markets || [];
+    for (const m of markets) {
+      const line = fullMatchLine(m);
+      if (!line || lines[line]) continue;
+      const t = overToken(m);
+      if (t) lines[line] = t;
     }
-  } catch { /* ramane null */ }
-  tokenCache.set(slug, { token, at: Date.now() });
-  return token;
+    if (!lines['0.5']) {   // plasa de siguranta: comportamentul vechi pentru Over 0.5
+      const m = markets.find(x => /O\/U 0\.5\s*$/i.test(x.question || x.groupItemTitle || ''));
+      const t = m && overToken(m);
+      if (t) lines['0.5'] = t;
+    }
+  } catch { /* ramane gol */ }
+  linesCache.set(slug, { lines, at: Date.now() });
+  return lines;
 }
 async function askCents(token) {
   const hit = priceCache.get(token);
@@ -38,14 +65,23 @@ async function askCents(token) {
 
 export default async function handler(req, res) {
   try {
-    const ids = String(req.query?.ids || '').split(',').map(Number).filter(Number.isFinite).slice(0, 40);
+    const goals = {};   // fixture_id -> goluri
+    const ids = String(req.query?.ids || '').split(',').map(s => {
+      const [a, b] = s.split(':'), id = Number(a);
+      if (Number.isFinite(id)) { const g = Number(b); goals[id] = Number.isFinite(g) && g >= 0 ? Math.floor(g) : 0; }
+      return id;
+    }).filter(Number.isFinite).slice(0, 40);
     if (!ids.length) return res.status(200).json({ ok: true, prices: {} });
     const rows = (await query('SELECT fixture_id, slug FROM polymarket_links WHERE fixture_id = ANY($1)', [ids])).rows;
     const prices = {};
     for (let i = 0; i < rows.length; i += 8) {   // max 8 cereri in paralel
       await Promise.all(rows.slice(i, i + 8).map(async (r) => {
-        const token = await over05Token(r.slug);
-        prices[r.fixture_id] = { c: token ? await askCents(token) : null, t: token, ts: Date.now() };
+        const lines = await ouTokens(r.slug);
+        const g = goals[r.fixture_id] || 0, line = (g + 0.5).toFixed(1);
+        const t = lines['0.5'] || null;
+        const c = (t && g === 0) ? await askCents(t) : null;   // cu gol marcat piata 0.5 e deja rezolvata: nu mai cerem cartea
+        const lc = g === 0 ? c : (lines[line] ? await askCents(lines[line]) : null);
+        prices[r.fixture_id] = { c, t, ts: Date.now(), g, line, lc };
       }));
     }
     res.setHeader('Cache-Control', 'no-store');

@@ -4106,17 +4106,21 @@ function _pmLoadLinks(){
 _pmLoadLinks();
 setInterval(_pmLoadLinks,10*60*1000);
 
-// PM-LIVE-PRICE: pretul Polymarket (Over 0.5, best ask, cenți) pe cartonasele LIVE cu insigna Polymarket; daca s-a marcat deja un gol -> liniuta.
+// PM-LIVE-PRICE: pretul Polymarket (best ask, cenți) pe linia CURENTA (goluri+0.5: 0-0 -> Over 0.5, 1-0 -> Over 1.5, ...) pe cartonasele LIVE cu insigna Polymarket.
+// "—" doar cand linia nu exista pe Polymarket sau nu are ofertă de vânzare. Harta tine { g, c }: pretul se arata doar daca a fost cerut pentru ACELASI numar de goluri.
 window._pmLivePxMap=window._pmLivePxMap||{};
+function _pmLiveC(fid,g){
+  var e=window._pmLivePxMap[fid];
+  return (e&&e.g===g&&e.c!=null)?e.c:null;
+}
 function _pmLiveTxt(fid,g){
-  if(g>0)return '—';
-  var c=window._pmLivePxMap[fid];
+  var c=_pmLiveC(fid,g);
   return c==null?'—':c+'c';
 }
 function _pmLiveCls(fid,g){
-  if(g>0)return 'pm-lpx na';
-  var c=window._pmLivePxMap[fid];
-  return (c!=null&&c<=85)?'pm-lpx lo':'pm-lpx';   // la 85c sau sub = rosu intermitent
+  var c=_pmLiveC(fid,g);
+  if(c==null)return 'pm-lpx na';
+  return c<=85?'pm-lpx lo':'pm-lpx';   // la 85c sau sub = rosu intermitent
 }
 function _pmLivePx(fid,goals){
   if(goals===undefined)return '';   // doar pe cardurile live (primesc numarul de goluri)
@@ -4137,12 +4141,12 @@ function _pmLiveTick(){
   var els=document.querySelectorAll('[data-lpx]'),ids=[],seen={};
   for(var i=0;i<els.length;i++){
     var f=els[i].getAttribute('data-lpx');
-    if((Number(els[i].getAttribute('data-g'))||0)===0&&!seen[f]){seen[f]=1;ids.push(f);}   // cu gol deja marcat nu mai cerem pret
+    if(!seen[f]){seen[f]=1;ids.push(f+':'+(Number(els[i].getAttribute('data-g'))||0));}   // id:goluri -> serverul da pretul liniei goluri+0.5
   }
   if(!ids.length)return;
   fetch('/api/polymarket-prices?ids='+ids.slice(0,40).join(',')).then(function(r){return r.json();}).then(function(d){
     if(!d||!d.ok||!d.prices)return;
-    Object.keys(d.prices).forEach(function(k){window._pmLivePxMap[k]=d.prices[k].c;});
+    Object.keys(d.prices).forEach(function(k){var p=d.prices[k];window._pmLivePxMap[k]={g:p.g||0,c:p.lc==null?null:p.lc};});
     _pmLivePaint();
   }).catch(function(){});
 }
