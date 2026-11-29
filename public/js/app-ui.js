@@ -4176,9 +4176,11 @@ function _dynLamInner(fid,m){
   if(!v||v.length<2||!m||typeof getStat!=='function')return '';
   var el=(m.fixture&&m.fixture.status&&m.fixture.status.elapsed)||0;
   if(el<=0)return '';
-  var st=m.statistics||[];
-  var h=_dynLamCalc(v[0],el,(m.goals&&m.goals.home)||0,getStat(st,0,'Shots on Goal'));
-  var a=_dynLamCalc(v[1],el,(m.goals&&m.goals.away)||0,getStat(st,1,'Shots on Goal'));
+  var L=m._lst||null;   // live=all nu trimite statistics: sutaturile vin din scanner (m._lst, la ~60 s)
+  var hs=L?(Number(L.hsot)||0):getStat(m.statistics||[],0,'Shots on Goal');
+  var as=L?(Number(L.asot)||0):getStat(m.statistics||[],1,'Shots on Goal');
+  var h=_dynLamCalc(v[0],el,(m.goals&&m.goals.home)||0,hs);
+  var a=_dynLamCalc(v[1],el,(m.goals&&m.goals.away)||0,as);
   if(!isFinite(h)||!isFinite(a))return '';
   return '<span class="lc-lam" title="λ dinamică gazdă (live)">λ '+h.toFixed(2)+'</span>'
     +'<span class="lc-lam lc-lam-t" title="λ dinamică total (live)">λ '+(h+a).toFixed(2)+'</span>'
