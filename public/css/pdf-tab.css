@@ -1,0 +1,5 @@
+/* AlohaScan — tab PDF din Simulator: completeaza compus-sim.css, nu il modifica */
+#tab-sim .ps-seg.ps-mode.pdf-4{grid-template-columns:1fr 1fr 1fr 1fr}
+#tab-sim .ps-seg.ps-mode.pdf-4 button{padding:10px 2px;font-size:12px}
+#tab-sim #pdf-list .ps-card{margin-bottom:12px}
+#tab-sim #pdf-list .ps-btn{display:block}
