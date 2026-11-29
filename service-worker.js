@@ -1,4 +1,4 @@
-const CACHE_NAME = 'alohascan-v32'; // bump (tab PDF): SW network-first pt HTML/JS/CSS + rezilienta live
+const CACHE_NAME = 'alohascan-v33'; // bump (plan PDF interactiv): SW network-first pt HTML/JS/CSS + rezilienta live
 
 // External API hostnames — never intercept these
 const BYPASS_HOSTS = [

@@ -3,3 +3,16 @@
 #tab-sim .ps-seg.ps-mode.pdf-4 button{padding:10px 2px;font-size:12px}
 #tab-sim #pdf-list .ps-card{margin-bottom:12px}
 #tab-sim #pdf-list .ps-btn{display:block}
+#tab-sim .pdf-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+#tab-sim .pdf-top .ps-btn{padding:9px 16px}
+#tab-sim .pdf-prog{font-size:12px;font-weight:800;color:var(--ac)}
+#tab-sim .pdf-cnt{font-size:11px;font-weight:700;color:var(--mu);margin-left:6px}
+#tab-sim .pdf-tb{width:100%;border-collapse:collapse;margin-top:8px;font-size:12.5px}
+#tab-sim .pdf-tb th{color:var(--mu);font-weight:700;font-size:11px;text-align:right;padding:4px 6px}
+#tab-sim .pdf-tb td{text-align:right;padding:7px 6px;border-top:1px solid var(--bor);color:var(--tx)}
+#tab-sim .pdf-tb th:first-child,#tab-sim .pdf-tb td:first-child{text-align:left}
+#tab-sim .pdf-tb th:last-child,#tab-sim .pdf-tb td:last-child{text-align:center;width:44px}
+#tab-sim .pdf-tb tr.ok td{background:rgba(34,197,94,.10);color:var(--mu)}
+#tab-sim .pdf-ck{width:24px;height:24px;accent-color:var(--green,#22c55e);cursor:pointer}
+#tab-sim .pdf-sum{font-size:12px;color:var(--mu);margin-top:8px;line-height:1.5}
+#tab-sim .pdf-sum b{color:var(--tx)}
