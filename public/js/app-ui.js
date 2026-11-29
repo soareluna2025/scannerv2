@@ -4161,7 +4161,7 @@ function _preLamInner(fid){
   var v=window._preLam&&window._preLam[fid];
   if(!v||v.length<2||!isFinite(v[0])||!isFinite(v[1]))return '';
   return '<span class="lc-lam" title="λ gazdă, înainte de meci">λ '+v[0].toFixed(2)+'</span>'
-    +'<span class="lc-lam lc-lam-t" title="λ total, înainte de meci">total '+(v[0]+v[1]).toFixed(2)+'</span>'
+    +'<span class="lc-lam lc-lam-t" title="λ total, înainte de meci">λ '+(v[0]+v[1]).toFixed(2)+'</span>'
     +'<span class="lc-lam" title="λ oaspete, înainte de meci">λ '+v[1].toFixed(2)+'</span>';
 }
 function _preLamPaint(){

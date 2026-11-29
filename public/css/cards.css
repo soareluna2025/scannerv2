@@ -716,6 +716,6 @@
 /* λ pre-meci pe cartonasul live: gazda | total | oaspete (gol = ascuns) */
 .card.lc .lc-lam-row{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;padding-top:6px}
 .card.lc .lc-lam-row:empty{display:none}
-.card.lc .lc-lam{font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mu,#8a9bbd);justify-self:start}
+.card.lc .lc-lam{font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--gold,#f5c542);justify-self:start}
 .card.lc .lc-lam:last-child{justify-self:end}
-.card.lc .lc-lam-t{justify-self:center;color:var(--tx,#e5eaf3)}
+.card.lc .lc-lam-t{justify-self:center}
