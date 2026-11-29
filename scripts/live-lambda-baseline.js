@@ -26,13 +26,30 @@ const r3 = x => Math.round(x * 1000) / 1000;
 
 async function main() {
   if (!process.env.POSTGRES_URL) { console.error('POSTGRES_URL lipseste (.env)'); process.exit(1); }
-  const fx = (await query(
-    `SELECT p.fixture_id, p.lambda_home AS lh, p.lambda_away AS la, f.home_goals AS fh, f.away_goals AS fa
-       FROM predictions p JOIN fixtures f ON f.fixture_id = p.fixture_id
-      WHERE f.status_short = 'FT' AND f.home_goals IS NOT NULL AND f.away_goals IS NOT NULL
-        AND p.lambda_home IS NOT NULL AND p.lambda_away IS NOT NULL
-        AND (p.match_date IS NULL OR p.created_at IS NULL OR p.created_at <= p.match_date)`
-  )).rows;
+  const cnt = async (label, sql) => { const r = (await query(sql)).rows[0]; console.log(`  ${label}: ${r.n}`); return Number(r.n); };
+  console.log('--- diagnostic filtre ---');
+  await cnt('predictions total', 'SELECT count(*) n FROM predictions');
+  await cnt('  cu lambda_home/lambda_away', 'SELECT count(*) n FROM predictions WHERE lambda_home IS NOT NULL AND lambda_away IS NOT NULL');
+  await cnt('  + creat inainte de ora meciului', 'SELECT count(*) n FROM predictions WHERE lambda_home IS NOT NULL AND lambda_away IS NOT NULL AND (match_date IS NULL OR created_at IS NULL OR created_at <= match_date)');
+  await cnt('fixtures FT (fixtures)', "SELECT count(*) n FROM fixtures WHERE status_short='FT'");
+  await cnt('fixtures FT (fixtures_history)', "SELECT count(*) n FROM fixtures_history WHERE status_short='FT'");
+  await cnt('meciuri distincte in live_stats', 'SELECT count(DISTINCT fixture_id) n FROM live_stats');
+  const BASE = `SELECT p.fixture_id, p.lambda_home AS lh, p.lambda_away AS la,
+           COALESCE(f.home_goals, h.home_goals) AS fh, COALESCE(f.away_goals, h.away_goals) AS fa
+      FROM predictions p
+      LEFT JOIN fixtures f ON f.fixture_id = p.fixture_id
+      LEFT JOIN fixtures_history h ON h.fixture_id = p.fixture_id
+     WHERE (f.status_short = 'FT' OR h.status_short = 'FT')
+       AND COALESCE(f.home_goals, h.home_goals) IS NOT NULL AND COALESCE(f.away_goals, h.away_goals) IS NOT NULL
+       AND p.lambda_home IS NOT NULL AND p.lambda_away IS NOT NULL`;
+  const GUARD = ' AND (p.match_date IS NULL OR p.created_at IS NULL OR p.created_at <= p.match_date)';
+  let fx = (await query(BASE + GUARD)).rows;
+  console.log(`  FT + λ + creat inainte de meci: ${fx.length}`);
+  if (!fx.length) {
+    fx = (await query(BASE)).rows;
+    console.log(`  ATENTIE: 0 cu garda "creat inainte de meci" -> folosesc λ din predictions FARA garda (${fx.length}); λ ar putea fi calculat dupa meci (backfill) — interpretare cu prudenta.`);
+  }
+  console.log('');
   console.log(`meciuri FT cu λ pre-meci inghetat: ${fx.length}`);
   const byId = new Map(fx.map(r => [r.fixture_id, r]));
   const ids = [...byId.keys()];
