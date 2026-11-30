@@ -237,6 +237,29 @@ def main():
             if s.sum():
                 print(f"   decila {i + 1:2d}  n={int(s.sum()):4d}  λ {m[s].mean():.2f}  real {(yh[te] + ya[te])[s].mean():.2f}")
 
+    # ── OVER 0.5 (piata ta): bate λ-ul ceva in plus fata de o simpla rata de baza? Fiabilitate pe intervalele mari + 0-0 ──
+    print("\n=== OVER 0.5 (test): Brier si fiabilitate ===")
+    o_all = ((yh + ya) >= 1).astype(np.float64)
+    lgi = np.array(H["lg"])[ev_pos]
+    base = float(o_all[tr].mean())
+    lg_rate = {L: (o_all[tr & (lgi == L)].sum() + 30 * base) / (int((tr & (lgi == L)).sum()) + 30) for L in np.unique(lgi)}
+    p_const = np.full(int(te.sum()), base)
+    p_liga = np.array([lg_rate.get(L, base) for L in lgi[te]])
+    o_te = o_all[te]
+    br05 = lambda pr: float(np.mean((pr - o_te) ** 2))
+    print(f"  rata reala Over 0.5 (vechi): {base:.4f} | 0-0 real (test): {1 - o_te.mean():.4f}")
+    print(f"  Brier O0.5:  CONSTANTA {br05(p_const):.4f} | RATA LIGII {br05(p_liga):.4f} | " + " | ".join(f"{k} {br05(probs(v[0], v[1])['o05']):.4f}" for k, v in P.items()))
+    bins = [0, .85, .88, .90, .92, .94, .96, 1.01]
+    for k in ("ORIG", "NOU", "STACK"):
+        pr = probs(P[k][0], P[k][1])["o05"]
+        print(f"  -- {k}: prezis -> real (n)")
+        for lo, hi in zip(bins[:-1], bins[1:]):
+            m = (pr >= lo) & (pr < hi)
+            if m.sum() >= 15:
+                print(f"     {lo * 100:4.0f}-{min(hi, 1) * 100:3.0f}%  n={int(m.sum()):4d}  prezis {pr[m].mean():.3f}  real {o_te[m].mean():.3f}")
+        z = np.exp(-(P[k][0] + P[k][1]))
+        print(f"     0-0 prezis (Poisson independent) {z.mean():.4f} vs real {1 - o_te.mean():.4f}")
+
     print("\n=== coeficienti (ln μ = intercept + ...) ===")
     print(f"  CURAT  (ln λ_echipa, ln λ_adv, gazda)                    intercept {m_clean.intercept_:+.3f} coef {[round(float(x), 3) for x in m_clean.coef_]}   [cartonas acum: +0.188 | 0.478 -0.058 0.03]")
     print(f"  NOU+cal (ln μ_echipa, ln μ_adv, gazda)                    intercept {m_newc.intercept_:+.3f} coef {[round(float(x), 3) for x in m_newc.coef_]}")
