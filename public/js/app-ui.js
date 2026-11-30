@@ -4158,12 +4158,14 @@ setTimeout(_pmLiveTick,1500);
 // PRE-LAMBDA: λ de dinainte de meci pe cartonasele LIVE si Polymarket (gazda | total | oaspete), din /api/pre-lambda (tabela predictions, inghetata la start).
 window._preLam=window._preLam||{};
 var _preLamTried={};
+window._preLamC=window._preLamC||{};   // λ CURAT (calibrat) per fixture, din /api/pre-lambda (lc)
+function _lamBase(fid){return (window._preLamC&&window._preLamC[fid])||(window._preLam&&window._preLam[fid]);}
 function _preLamInner(fid){
-  var v=window._preLam&&window._preLam[fid];
+  var v=_lamBase(fid);
   if(!v||v.length<2||!isFinite(v[0])||!isFinite(v[1]))return '';
-  return '<span class="lc-lam" title="λ gazdă, înainte de meci">λ '+v[0].toFixed(2)+'</span>'
-    +'<span class="lc-lam lc-lam-t" title="λ total, înainte de meci">λ '+(v[0]+v[1]).toFixed(2)+'</span>'
-    +'<span class="lc-lam" title="λ oaspete, înainte de meci">λ '+v[1].toFixed(2)+'</span>';
+  return '<span class="lc-lam" title="λ curat gazdă, înainte de meci">λ '+v[0].toFixed(2)+'</span>'
+    +'<span class="lc-lam lc-lam-t" title="λ curat total, înainte de meci">λ '+(v[0]+v[1]).toFixed(2)+'</span>'
+    +'<span class="lc-lam" title="λ curat oaspete, înainte de meci">λ '+v[1].toFixed(2)+'</span>';
 }
 // λ DINAMICA (live): aceeasi formula ca calcDynamicLambda din api/enrich.js / api/match.js (λ_baza * minute_ramase/90 * intensitate SOT + goluri marcate), aplicata pe λ pre-meci afisata deasupra.
 function _dynLamCalc(base,el,g,sot){
@@ -4172,7 +4174,7 @@ function _dynLamCalc(base,el,g,sot){
   return g+base*fr*it;
 }
 function _dynLamInner(fid,m){
-  var v=window._preLam&&window._preLam[fid];
+  var v=_lamBase(fid);
   if(!v||v.length<2||!m||typeof getStat!=='function')return '';
   var el=(m.fixture&&m.fixture.status&&m.fixture.status.elapsed)||0;
   if(el<=0)return '';
@@ -4208,6 +4210,7 @@ function _preLamTick(){
   fetch('/api/pre-lambda?ids='+ids.slice(0,300).join(',')).then(function(r){return r.json();}).then(function(d){
     if(!d||!d.ok||!d.lam)return;
     Object.keys(d.lam).forEach(function(k){window._preLam[k]=d.lam[k];});
+    if(d.lc)Object.keys(d.lc).forEach(function(k){window._preLamC[k]=d.lc[k];});
     _preLamPaint();
   }).catch(function(){});
 }
