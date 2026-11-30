@@ -278,7 +278,6 @@ function buildCardHtml(m,lgName){
     +'<div class="lc-team lc-a">'+(aRed?'<span class="lc-red">🟥</span>':'')+'<span class="lc-name">'+_aN+'</span>'+tLogo(m.teams&&m.teams.away,30)+'</div>'
     +'</div>';
   o+='<div class="lc-lam-row" data-lam="'+fid2+'">'+_preLamInner(fid2)+'</div>';   // λ pre-meci: gazda | total | oaspete (gol = ascuns)
-  o+='<div class="lc-lam-row lc-lam-dyn" data-lamd="'+fid2+'">'+_dynLamInner(fid2,m)+'</div>';   // λ dinamica (live) sub cea statica; gol pana apare λ pre-meci / minutul > 0
   o+='</div>';
   o+='<div class="card-footer lc-foot">';
   var _ngOk0=(typeof s.ng==='number')&&mn>=10;
@@ -4167,35 +4166,9 @@ function _preLamInner(fid){
     +'<span class="lc-lam lc-lam-t" title="λ curat total, înainte de meci">λ '+(v[0]+v[1]).toFixed(2)+'</span>'
     +'<span class="lc-lam" title="λ curat oaspete, înainte de meci">λ '+v[1].toFixed(2)+'</span>';
 }
-// λ DINAMICA (live): aceeasi formula ca calcDynamicLambda din api/enrich.js / api/match.js (λ_baza * minute_ramase/90 * intensitate SOT + goluri marcate), aplicata pe λ pre-meci afisata deasupra.
-function _dynLamCalc(base,el,g,sot){
-  if(!el||el<=0)return base;
-  var fr=Math.max(1,90-el)/90,sr=(sot/Math.max(el,1))*90,it=1+Math.min(sr/25,0.4);
-  return g+base*fr*it;
-}
-function _dynLamInner(fid,m){
-  var v=_lamBase(fid);
-  if(!v||v.length<2||!m||typeof getStat!=='function')return '';
-  var el=(m.fixture&&m.fixture.status&&m.fixture.status.elapsed)||0;
-  if(el<=0)return '';
-  var L=m._lst||null;   // live=all nu trimite statistics: sutaturile vin din scanner (m._lst, la ~60 s)
-  var hs=L?(Number(L.hsot)||0):getStat(m.statistics||[],0,'Shots on Goal');
-  var as=L?(Number(L.asot)||0):getStat(m.statistics||[],1,'Shots on Goal');
-  var h=_dynLamCalc(v[0],el,(m.goals&&m.goals.home)||0,hs);
-  var a=_dynLamCalc(v[1],el,(m.goals&&m.goals.away)||0,as);
-  if(!isFinite(h)||!isFinite(a))return '';
-  return '<span class="lc-lam" title="λ dinamică gazdă (live)">λ '+h.toFixed(2)+'</span>'
-    +'<span class="lc-lam lc-lam-t" title="λ dinamică total (live)">λ '+(h+a).toFixed(2)+'</span>'
-    +'<span class="lc-lam" title="λ dinamică oaspete (live)">λ '+a.toFixed(2)+'</span>';
-}
 function _preLamPaint(){
   var els=document.querySelectorAll('[data-lam]');
   for(var i=0;i<els.length;i++)els[i].innerHTML=_preLamInner(els[i].getAttribute('data-lam'));
-  var ds=document.querySelectorAll('[data-lamd]');
-  if(ds.length){
-    var idx={};((typeof ST!=='undefined'&&ST&&ST.ms)||[]).forEach(function(m){var f=m&&m.fixture&&m.fixture.id;if(f)idx[f]=m;});
-    for(var j=0;j<ds.length;j++){var id=ds[j].getAttribute('data-lamd');ds[j].innerHTML=_dynLamInner(id,idx[id]);}
-  }
 }
 function _preLamTick(){
   if(document.hidden)return;

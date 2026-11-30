@@ -596,8 +596,8 @@ async function scanLive10s() {
 
       // Priority throttling: medium every 2nd scan, low every 5th
       const priority = getMatchPriority(m);
-      if (priority === 'medium' && _scanCounter % 2 !== 0) { processedMatches.push({ ...m, _lst: liveCache[id]?.lst }); continue; }
-      if (priority === 'low'    && _scanCounter % 5 !== 0) { processedMatches.push({ ...m, _lst: liveCache[id]?.lst }); continue; }
+      if (priority === 'medium' && _scanCounter % 2 !== 0) { processedMatches.push(m); continue; }
+      if (priority === 'low'    && _scanCounter % 5 !== 0) { processedMatches.push(m); continue; }
 
       const currHome = m.goals?.home ?? 0;
       const currAway = m.goals?.away ?? 0;
@@ -681,7 +681,7 @@ async function scanLive10s() {
         ng_15min:     ng15,
       }).catch(e => log(`upsertSnapshot ${id}: ${e.message}`));
 
-      processedMatches.push({ ...m, _ng: ng, _ng15: ng15, _mk: mk, _lst: liveCache[id]?.lst });
+      processedMatches.push({ ...m, _ng: ng, _ng15: ng15, _mk: mk });
 
       // Alerte — poartă prag static 70; adaptiv opțional (flag ADAPTIVE_THRESHOLD).
       // OFF (default) → _ngThr=_o15Thr=70, zero query → comportament IDENTIC cu azi.
@@ -877,9 +877,6 @@ async function scanLiveStats() {
         statistics: stats,
       };
       const f = calcFeatures(fakeMatch, cached.formData || {});
-      // _lst = statistici live pentru λ dinamic pe cartonas (SOT/sut/xG). live=all NU trimite statistics, deci le luam de aici (la 60s).
-      // Camp SEPARAT: NU se pune in m.statistics ca sa nu schimbe NGP / alerte / calibrari existente.
-      cached.lst = { hsot: f.hSOT, asot: f.aSOT, hsh: f.hSh, ash: f.aSh, hxg: f.hxg, axg: f.axg, ts: Date.now() };
       saveLiveStats(fakeMatch, f, cached.status)
         .catch(e => log(`saveLiveStats ${id}: ${e.message}`));
     } catch (e) {
