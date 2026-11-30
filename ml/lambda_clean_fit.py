@@ -61,7 +61,7 @@ def load(conn, allowed):
            AND (p.created_at IS NULL OR p.created_at <= p.match_date)
          ORDER BY p.match_date
     """)
-    rows = [r for r in cur.fetchall() if (not allowed or r["league_id"] in allowed)]
+    rows = [r for r in cur.fetchall() if r["league_id"] != 10 and (not allowed or r["league_id"] in allowed)]   # amicale (10) excluse
     return {
         "lg": np.array([r["league_id"] or 0 for r in rows]),
         "lh": np.array([float(r["lh"]) for r in rows]), "la": np.array([float(r["la"]) for r in rows]),

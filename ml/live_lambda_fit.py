@@ -70,7 +70,7 @@ def load(conn, allowed):
     """)
     fx = {}
     for r in cur.fetchall():
-        if allowed and r["league_id"] not in allowed:
+        if r["league_id"] == 10 or (allowed and r["league_id"] not in allowed):   # amicale (10) excluse
             continue
         fx[r["fixture_id"]] = r
     print(f"meciuri FT cu λ pre-meci inghetat (ligi permise): {len(fx)}  {mem()}")
