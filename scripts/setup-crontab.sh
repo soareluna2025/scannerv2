@@ -84,6 +84,8 @@ NEW_CRONTAB=$(cat <<EOF
 */10 * * * * cd ${APP_DIR} && set -a && . ${APP_DIR}/.env && set +a && python3 ml/daily_picks.py --write >> ${APP_DIR}/logs/daily-picks.log 2>&1
 # λ STATIC NOU (rating-uri atac/aparare) -> lambda_v2, doar pt cartonase. La 6h (20 min) + dupa collect-daily 06:00; valoarea se ingheata la start; lipsa = fallback λ curat.
 20 */6 * * * cd ${APP_DIR} && set -a && . ${APP_DIR}/.env && set +a && node scripts/export-allowed-leagues.mjs && python3 -u ml/lambda_v2_daily.py >> ${APP_DIR}/logs/lambda-v2.log 2>&1
+# RAPORT DE STARE (read-only) -> branch GitHub `reports` (nu declanseaza deploy). 07:10 (dupa lambda_v2 06:20 si cron-urile de dimineata) + 19:10.
+10 7,19 * * * cd ${APP_DIR} && bash scripts/publish-report.sh >> ${APP_DIR}/logs/publish-report.log 2>&1
 # Coeficienți UEFA de club → uefa_club_coefficients. Săptămânal vineri 07:00 (DUPĂ
 # rundele europene Marți/Miercuri/Joi). dotenv citește .env din cwd (cd ${APP_DIR}).
 0 7 * * 5 cd ${APP_DIR} && node scripts/fetch-uefa-coefficients.js >> ${APP_DIR}/logs/uefa-coef.log 2>&1
