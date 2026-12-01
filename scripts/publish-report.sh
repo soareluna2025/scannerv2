@@ -14,6 +14,14 @@ flock -n 9 || { echo "[publish-report] ruleaza deja — sar peste"; exit 0; }
 
 URL=$(git -C "$APP_DIR" remote get-url origin 2>/dev/null)
 [ -n "$URL" ] || { echo "[publish-report] EROARE: nu gasesc remote-ul origin in $APP_DIR"; exit 1; }
+# Fara prompt de parola (in cron ar bloca). Daca exista cheia de deploy, push-ul merge pe SSH (doar pt acest repo).
+export GIT_TERMINAL_PROMPT=0
+KEY="/root/.ssh/reports_deploy"
+if [ -f "$KEY" ]; then
+  REPO=$(echo "$URL" | sed -E 's#^(https://github.com/|git@github.com:)##; s#\.git$##')
+  URL="git@github.com:${REPO}.git"
+  export GIT_SSH_COMMAND="ssh -i $KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new -o BatchMode=yes"
+fi
 
 rm -rf "$R" && mkdir -p "$R" && cd "$R" || exit 1
 git init -q && git remote add origin "$URL" || exit 1
