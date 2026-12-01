@@ -1251,3 +1251,18 @@ CREATE TABLE IF NOT EXISTS camera_entries (
     created_at    TIMESTAMPTZ DEFAULT now()
 );
 CREATE UNIQUE INDEX IF NOT EXISTS camera_entries_fx_market_active ON camera_entries (fixture_id, market) WHERE status IN ('waiting','triggered');
+
+-- λ STATIC NOU (rating-uri atac/aparare) pentru cartonase; scris de ml/lambda_v2_daily.py, inghetat la start (vezi api/pre-lambda.js)
+CREATE TABLE IF NOT EXISTS lambda_v2 (
+    fixture_id   INTEGER PRIMARY KEY,
+    league_id    INTEGER,
+    match_date   TIMESTAMPTZ NOT NULL,
+    lambda_home  NUMERIC(6,3) NOT NULL,
+    lambda_away  NUMERIC(6,3) NOT NULL,
+    games_home   INTEGER,
+    games_away   INTEGER,
+    version      TEXT,
+    created_at   TIMESTAMPTZ DEFAULT NOW(),
+    updated_at   TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_lambda_v2_match_date ON lambda_v2 (match_date);
