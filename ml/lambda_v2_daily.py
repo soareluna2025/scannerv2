@@ -39,7 +39,8 @@ def load_history(conn, since, allowed):
     cur = conn.cursor(cursor_factory=psycopg2.extras.DictCursor)
     sel = """SELECT fixture_id, league_id, match_date, home_team_id, away_team_id, home_goals, away_goals FROM {t}
               WHERE status_short = 'FT' AND home_goals IS NOT NULL AND away_goals IS NOT NULL AND league_id IS NOT NULL
-                AND league_id <> 10 AND home_team_id IS NOT NULL AND away_team_id IS NOT NULL AND match_date >= %s"""
+                AND league_id <> 10 AND home_team_id IS NOT NULL AND away_team_id IS NOT NULL AND match_date >= %s
+                AND match_date <= NOW()"""   # un meci terminat nu poate fi in viitor (date eronate nu intra in rating)
     seen, rows = set(), []
     for t in ("fixtures_history", "fixtures"):
         cur.execute(sel.format(t=t), (since,))

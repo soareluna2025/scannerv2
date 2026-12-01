@@ -81,7 +81,7 @@ await section('1. Stare aplicatie', async () => {
   const r = await query(`SELECT DISTINCT ON (job_name) job_name, ran_at, status, error_msg
                            FROM cron_logs ORDER BY job_name, ran_at DESC`);
   const e24 = await query(`SELECT job_name, COUNT(*) c FROM cron_logs
-                            WHERE ran_at > NOW() - INTERVAL '24 hours' AND (status='error' OR error_msg IS NOT NULL) GROUP BY job_name`);
+                            WHERE ran_at > NOW() - INTERVAL '24 hours' AND COALESCE(status,'ok') NOT IN ('ok','success') GROUP BY job_name`);
   const errMap = Object.fromEntries(e24.rows.map(x => [x.job_name, Number(x.c)]));
   table(['job', 'ultima rulare (UTC)', 'varsta', 'status', 'erori 24h'],
     r.rows.map(x => [x.job_name, new Date(x.ran_at).toISOString().replace('T', ' ').slice(0, 16),
@@ -91,7 +91,7 @@ await section('1. Stare aplicatie', async () => {
 
   w('**Ultimele erori din cron_logs (24h)**'); w();
   const er = await query(`SELECT job_name, ran_at, error_msg FROM cron_logs
-                           WHERE ran_at > NOW() - INTERVAL '24 hours' AND (status='error' OR error_msg IS NOT NULL)
+                           WHERE ran_at > NOW() - INTERVAL '24 hours' AND COALESCE(status,'ok') NOT IN ('ok','success')
                            ORDER BY ran_at DESC LIMIT 10`);
   if (!er.rows.length) w('- niciuna');
   er.rows.forEach(x => w(`- ${new Date(x.ran_at).toISOString().slice(5, 16).replace('T', ' ')} · ${x.job_name} · ${redact(x.error_msg || '')}`));
@@ -125,21 +125,26 @@ await section('2. Date si API', async () => {
                               AND NOT EXISTS (SELECT 1 FROM predictions p WHERE p.fixture_id = fixtures.fixture_id AND p.lambda_home IS NOT NULL)) AS no_lam,
            COUNT(*) FILTER (WHERE match_date > NOW() AND match_date < NOW() + INTERVAL '48 hours'
                               AND EXISTS (SELECT 1 FROM lambda_v2 v WHERE v.fixture_id = fixtures.fixture_id)) AS v2,
-           COUNT(*) FILTER (WHERE status_short IN ('NS','TBD') AND match_date < NOW() - INTERVAL '3 hours') AS stuck,
+           COUNT(*) FILTER (WHERE status_short IN ('NS','TBD') AND match_date < NOW() - INTERVAL '3 hours' AND match_date > NOW() - INTERVAL '7 days') AS stuck,
+           COUNT(*) FILTER (WHERE status_short IN ('NS','TBD') AND match_date <= NOW() - INTERVAL '7 days') AS stale_old,
+           COUNT(*) FILTER (WHERE status_short = 'FT' AND match_date > NOW()) AS ft_future,
            COUNT(*) AS total
       FROM fixtures WHERE league_id <> 10`);
   const x = c.rows[0];
   w(`- Meciuri in urmatoarele 48h (fara amicale): **${x.up48}**`);
   w(`  - fara λ in predictions: ${x.no_lam}`);
   w(`  - cu λ NOU (lambda_v2): ${x.v2} (${x.up48 > 0 ? (100 * x.v2 / x.up48).toFixed(0) : 0}%) · restul merg pe fallback λ curat`);
-  w(`- Meciuri "blocate" (NS dar ora de start trecuta de >3h, rezultat neactualizat): ${x.stuck}`);
+  w(`- Meciuri "blocate" in ultimele 7 zile (NS dar ora de start trecuta de >3h, rezultat neactualizat): ${x.stuck} · NS mai vechi de 7 zile (istoric nefinalizat): ${x.stale_old}`);
+  w(`- ANOMALIE date: meciuri FT cu data in viitor in fixtures: ${x.ft_future}`);
   w(`- Total in tabela fixtures: ${x.total}`);
   const h = await query(`SELECT MAX(match_date) AS mx, COUNT(*) AS n FROM fixtures_history WHERE status_short='FT'`);
   w(`- fixtures_history: ${h.rows[0].n} meciuri FT, ultimul din ${h.rows[0].mx ? new Date(h.rows[0].mx).toISOString().slice(0, 10) : 'n/a'}`);
+  const hf = await query(`SELECT COUNT(*) n FROM fixtures_history WHERE status_short='FT' AND match_date > NOW()`).catch(() => null);
+  if (hf) w(`- ANOMALIE date: meciuri FT cu data in viitor in fixtures_history: ${hf.rows[0].n}`);
   const lv = await query(`SELECT COUNT(*) n, MAX(updated_at) u, MIN(version) v FROM lambda_v2`).catch(() => null);
   if (lv) w(`- lambda_v2: ${lv.rows[0].n} randuri, ultima actualizare ${lv.rows[0].u ? new Date(lv.rows[0].u).toISOString().slice(0, 16).replace('T', ' ') : 'n/a'} UTC, versiune ${lv.rows[0].v || 'n/a'}`);
-  const al = await query(`SELECT COUNT(*) n, COUNT(*) FILTER (WHERE telegram_ok) ok FROM alerts WHERE sent_at > NOW() - INTERVAL '24 hours'`).catch(() => null);
-  if (al) w(`- Alerte NGP in ultimele 24h: ${al.rows[0].n} (trimise pe Telegram: ${al.rows[0].ok})`);
+  const al = await query(`SELECT COUNT(*) n FROM alerts WHERE sent_at > NOW() - INTERVAL '24 hours'`).catch(() => null);
+  if (al) w(`- Alerte salvate in ultimele 24h: ${al.rows[0].n} _(starea Telegram nu e urmarita in DB)_`);
   const ms = await query(`SELECT COUNT(*) n, MAX(updated_at) u FROM match_snapshots`).catch(() => null);
   if (ms) w(`- Scanner live: ${ms.rows[0].n} snapshot-uri in match_snapshots` + (ms.rows[0].u ? `, ultima scriere ${f((Date.now() - new Date(ms.rows[0].u)) / 60000, 0)} min in urma` : ''));
 });
