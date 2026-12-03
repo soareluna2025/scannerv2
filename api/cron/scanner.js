@@ -13,7 +13,7 @@ import { logPrediction } from '../log-prediction.js';
 import { ALLOWED_LEAGUE_IDS } from '../leagues.js';
 import { isAllowedMatch } from '../utils/league-filter.js';
 import { calcFeatures, calcNextGoal, calcNextGoalWindow, calcGG, calcMarkets } from '../utils/live-score.js';
-import { calibrateNgp, isShadowFixture, calibrateNgpWithTimedecay } from '../utils/ngp-calibration.js';
+import { calibrateNgp, isShadowFixture, calibrateNgpWithTimedecay, ngpFromTable } from '../utils/ngp-calibration.js';
 import { resolveThreshold } from '../adaptive-threshold.js';
 import { trackElapsed, freezeReason, maybeLogFrozen, clearFreeze, snapshotFreeze, restoreFreeze } from '../utils/freeze-state.js';
 
@@ -198,6 +198,25 @@ async function upsertSnapshot(row) {
       row.status_short, row.minute, row.home_goals, row.away_goals,
       row.ng, row.over15, row.outcome || 'LIVE', row.ng_15min ?? null,
     ]
+  );
+}
+
+// [FEATURE_NGP_TABLE_LOG] Jurnal de umbra: valoarea de pe card vs tabelul empiric, pe minut.
+// Doar INSERT intr-un tabel nou; NU schimba ce vede utilizatorul si nu intra in alerte.
+let _ngpShadowEnsured = false;
+const _ngpShadowLast = new Map();      // fixture_id -> ultimul minut logat (1 rand/minut)
+async function logNgpShadow(id, leagueId, minute, ngProd, ngRaw, ngTable, goals) {
+  if (!_ngpShadowEnsured) {
+    await query(`CREATE TABLE IF NOT EXISTS ngp_shadow (
+      fixture_id INTEGER NOT NULL, minute INTEGER NOT NULL, league_id INTEGER,
+      ng_prod INTEGER, ng_raw INTEGER, ng_table NUMERIC(5,1), goals_total INTEGER,
+      created_at TIMESTAMP DEFAULT NOW(), PRIMARY KEY (fixture_id, minute))`);
+    _ngpShadowEnsured = true;
+  }
+  await query(
+    `INSERT INTO ngp_shadow (fixture_id, minute, league_id, ng_prod, ng_raw, ng_table, goals_total)
+     VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (fixture_id, minute) DO NOTHING`,
+    [id, minute, leagueId ?? null, ngProd, ngRaw, ngTable, goals]
   );
 }
 
@@ -672,6 +691,15 @@ async function scanLive10s() {
       liveCache[id].ngLast = ng;
       liveCache[id].ng15Last = ng15;
       const mk = calcMarkets(f);
+      // [FEATURE_NGP_TABLE_LOG] default OFF. Doar logare; ng-ul afisat ramane neschimbat.
+      if (process.env.FEATURE_NGP_TABLE_LOG === 'true' && f.mn >= 1 && _ngpShadowLast.get(id) !== f.mn) {
+        const _ngT = ngpFromTable(f.mn, m.league?.id);
+        if (_ngT !== null) {
+          _ngpShadowLast.set(id, f.mn);
+          logNgpShadow(id, m.league?.id, f.mn, ng, ngRaw, _ngT, (currHome || 0) + (currAway || 0))
+            .catch(e => log(`ngp_shadow ${id}: ${e.message}`));
+        }
+      }
       upsertSnapshot({
         fixture_id:   id,            league_id:  m.league?.id,
         home_team:    m.teams?.home?.name,       away_team: m.teams?.away?.name,

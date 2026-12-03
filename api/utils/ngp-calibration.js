@@ -12,6 +12,10 @@
 // pentru 80-100 (forțare către max realist ~83). NU vom mai afișa niciodată
 // peste ~83% — peste pragul ăsta, datele istorice nu confirmă încrederea.
 
+import { readFileSync } from 'fs';
+import { fileURLToPath } from 'url';
+import path from 'path';
+
 const NGP_MAX_DISPLAY = 83;
 
 /**
@@ -66,6 +70,46 @@ export function calibrateNgpWithTimedecay(raw, elapsed) {
   const remXgBoosted = -Math.log(1 - p);
   const pDeBoosted   = 1 - Math.exp(-(remXgBoosted / boost));
   return calibrateNgp(Math.round(pDeBoosted * 100));
+}
+
+// ── [FEATURE_NGP_TABLE_LOG] Tabel empiric P(>=1 gol dupa minutul t) ────────────
+// Sursa: api/data/ngp-table.json (generat din fixtures_history + match_events,
+// test cronologic pe meciuri nevazute). Indexare: p_bucket[bucket_liga][minut-1].
+// PURA si NEACTIVA implicit: nu e apelata nicaieri decat cand flag-ul de logare e ON.
+let _ngpTable;                       // undefined = neincarcat, null = indisponibil
+function loadNgpTable() {
+  if (_ngpTable !== undefined) return _ngpTable;
+  try {
+    const f = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'ngp-table.json');
+    const t = JSON.parse(readFileSync(f, 'utf8'));
+    const ok = Array.isArray(t.p_bucket) && t.p_bucket.length === 5 && t.p_bucket.every(r => Array.isArray(r) && r.length >= 85)
+      && Array.isArray(t.lg_edges) && t.lg_edges.length === 4 && Number.isFinite(t.mu) && t.league_rate && typeof t.league_rate === 'object';
+    _ngpTable = ok ? t : null;
+  } catch (e) {
+    _ngpTable = null;
+  }
+  return _ngpTable;
+}
+
+/**
+ * NGP empiric din tabel: P(>=1 gol dupa minutul curent pana la final), in %, o zecimala.
+ * Bucket de liga = numarul de limite <= rata ligii (identic cu np.digitize din export).
+ * Liga necunoscuta -> rata medie (mu). Minut < 1 sau > 85 -> null (tabelul nu acopera finalul).
+ * @param {number} elapsedMin
+ * @param {number} leagueId
+ * @returns {number|null}
+ */
+export function ngpFromTable(elapsedMin, leagueId) {
+  const t = loadNgpTable();
+  if (!t) return null;
+  const mn = Math.floor(Number(elapsedMin));
+  if (!Number.isFinite(mn) || mn < 1 || mn > 85) return null;
+  const rate = t.league_rate[String(leagueId)];
+  const r = Number.isFinite(rate) ? rate : t.mu;
+  let b = 0;
+  for (const e of t.lg_edges) if (r >= e) b++;
+  const p = t.p_bucket[b][mn - 1];
+  return Number.isFinite(p) ? Math.round(p * 1000) / 10 : null;
 }
 
 export { NGP_MAX_DISPLAY };
