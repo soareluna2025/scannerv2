@@ -301,7 +301,7 @@ function dpRenderPage(){
     var mk=_dpEsc(p.market)+' ('+pct+'%)'+(p.lambda_total!=null?' <span style="opacity:.8;font-weight:600">· λ '+Number(p.lambda_total).toFixed(2)+'</span>':'');
     var lgName=p.league_name?_dpEsc(p.league_name):'';
     var ctry=p.country?(' · '+_dpEsc(p.country)):'';
-    var lgRow=lgName?('<div class="dp-league">'+flagHtml(p.flag, p.country)+lgName+ctry+(typeof risk00Badge==='function'?risk00Badge(p.league_id):'')+'</div>'):'';
+    var lgRow=lgName?('<div class="dp-league">'+flagHtml(p.flag, p.country)+lgName+ctry+'</div>'+(typeof risk00Badge==='function'&&risk00Badge(p.league_id)?'<div class="dp-risk">'+risk00Badge(p.league_id)+'</div>':'')):'';
     var _pcSent=!!(window.calEv&&calEv.sent(p.fixture_id));   // trimis în calendar → cartonaș verde
     var _pcCls='wc-pont'+(_pcSent?' pc-sent':'');
     out+=_dpCanOpen(p)

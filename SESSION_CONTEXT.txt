@@ -7841,3 +7841,5 @@ NU implementa fără parcurgerea pașilor de mai sus.
 [04.12 13:20] Eticheta "risc 0–0" extinsa de la 19 la 52 ligi: cele 56 din whitelist (206) cu cea mai mare rata 0-0 (1 ian 2025-4 dec 2026), minus 4 fara date (4, 9, 279, 1032). Sursa: clasamentul loc 151-206 din query-ul lui Vlad. Include si cateva cupe/competitii (12, 20, 5, 22, 19, 378). Titlul badge-ului schimbat. Excluderea din Ponturi ramane OFF.
 
 [04.12 13:25] deploy.yml scrie acum FEATURE_NGP_TABLE_LOG=true in .env la fiecare deploy (jurnalul ngp_shadow nu se mai pierde dupa push).
+
+[04.12 13:35] Ponturi: eticheta "risc 0–0" mutata pe rand separat sub liga (.dp-risk), putin mai mare. Live/Pre-meci/Polymarket neschimbate.
