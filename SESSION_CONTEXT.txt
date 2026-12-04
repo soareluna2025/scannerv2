@@ -7849,3 +7849,5 @@ NU implementa fără parcurgerea pașilor de mai sus.
 [04.12 14:05] Pre-meci (pm-card, app-ui.js buildPmCard): eticheta "risc 0–0" mutata pe ultimul rand (intre "STR: x vs y" si "(TARA)"); la meciuri neanalizate ramane in header. Live/Ponturi neschimbate.
 
 [04.12 14:20] Pre-meci: eticheta "risc 0–0" mutata langa "STR: x vs y" (stanga) si facuta de aceeasi marime (10px, padding 2px 7px, radius 6px). app-ui.js + cards.css (.pm-card .enrich-row .risk00-badge).
+
+[04.12 14:40] Eticheta "risc 0–0": culoare rosie + puls (glow 1.8s), peste tot (Live, Pre-meci, Polymarket, Ponturi); prefers-reduced-motion opreste animatia. Doar cards.css.
