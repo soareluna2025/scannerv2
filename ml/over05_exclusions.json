@@ -1,0 +1,6 @@
+{
+  "version": "2026-12-04",
+  "regula": "risk_leagues = ligi cu >=11% meciuri FT 0-0 in AMBII ani (2025 si 2026), min 100 meciuri/an. cups = cupe (din numele din tabelul leagues); rata lor de 0-0 e nesigura (prelungirile/penalty-urile lipsesc din fixtures_history). Lista se recalculeaza trimestrial. Folosita DOAR de ml/daily_picks.py cand OVER05_EXCLUSIONS=on; NU modifica whitelist-ul.",
+  "risk_leagues": [12, 76, 129, 131, 132, 134, 201, 202, 233, 243, 276, 288, 290, 291, 333, 386, 570, 887, 929],
+  "cups": [45, 48, 66, 73, 81, 90, 96, 105, 108, 115, 130, 137, 143, 171, 174, 199, 209, 212, 237, 241, 246, 257, 259, 267, 273, 285, 294, 298, 302, 321, 325, 335, 341, 347, 378, 385, 486, 491, 498, 556, 612, 667, 680, 713, 822, 917]
+}

@@ -186,7 +186,24 @@ def load_poly_ids(conn):
         return set()
 
 
-def select_today(hist, future, markets, min_n, min_rate, poly_ids=None, cap_poly=6, cap_other=2):
+OVER05_EXCLUSIONS_JSON = os.path.join(_THIS_DIR, "over05_exclusions.json")
+
+
+def load_over05_exclusions():
+    """Ligi unde Over 0.5 NU se recomanda (0-0 frecvent persistent + cupe). OPRIT implicit:
+    activ doar cu OVER05_EXCLUSIONS=on. Lipsa/eroare fisier -> set gol (comportament vechi)."""
+    if os.environ.get("OVER05_EXCLUSIONS", "").strip().lower() != "on":
+        return frozenset()
+    try:
+        with open(OVER05_EXCLUSIONS_JSON, encoding="utf-8") as f:
+            d = json.load(f)
+        return frozenset(int(x) for x in list(d.get("risk_leagues", [])) + list(d.get("cups", [])))
+    except Exception as e:
+        print(f"[over05] lista indisponibila ({e}); fara excluderi.")
+        return frozenset()
+
+
+def select_today(hist, future, markets, min_n, min_rate, poly_ids=None, cap_poly=6, cap_other=2, over05_excl=frozenset()):
     rel = {m: build_reliability(hist, m, min_n, min_rate) for m in markets}
     best_per_fixture = {}
     for _, row in future.iterrows():
@@ -203,6 +220,10 @@ def select_today(hist, future, markets, min_n, min_rate, poly_ids=None, cap_poly
             R, N = zone
             if best is None or R > best["R"]:
                 best = {"fixture_id": row["fixture_id"], "home_id": row.get("home_id"), "away_id": row.get("away_id"), "kickoff": (row.get("kickoff").isoformat() if hasattr(row.get("kickoff"),"isoformat") else None), "home": row["home_team"], "away": row["away_team"], "league_name": row.get("league_name"), "country": row.get("country"), "flag": row.get("flag"), "home_logo": row.get("home_logo"), "away_logo": row.get("away_logo"), "league_id": lid, "market": m, "R": R, "N": N, "band": band or "general", "lam_total": _lam_total(row)}
+        # Over 0.5 nerecomandat in ligile cu 0-0 frecvent / cupe: meciul nu mai primeste pont daca Over 0.5 era piata aleasa.
+        # Alte piete aleasa (gazde/oaspeti/over15) raman neschimbate -> mixul de piete nu se schimba.
+        if best is not None and best["market"] == "over05" and lid in over05_excl:
+            best = None
         if best is not None:
             best_per_fixture[row["fixture_id"]] = best
     poly_ids = poly_ids or set()
@@ -350,7 +371,8 @@ def main():
     future = load_future(conn, args.hours)
     poly_ids = load_poly_ids(conn)
     conn.close()
-    picks = select_today(hist, future, markets, args.min_n, args.min_rate, poly_ids, args.cap_poly)
+    picks = select_today(hist, future, markets, args.min_n, args.min_rate, poly_ids, args.cap_poly,
+                         over05_excl=load_over05_exclusions())
     if args.write:
         write_json(picks)
     else:
