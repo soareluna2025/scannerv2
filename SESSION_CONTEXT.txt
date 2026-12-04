@@ -7845,3 +7845,5 @@ NU implementa fără parcurgerea pașilor de mai sus.
 [04.12 13:35] Ponturi: eticheta "risc 0–0" mutata SUB pretul Polymarket (89c) din cartonas (coloana pret+eticheta). Live/Pre-meci/Polymarket neschimbate.
 
 [04.12 13:50] Live: eticheta "risc 0–0" mutata sub pastila de status din coltul dreapta sus (PAUZA·HT / LIVE R1·28') — app-ui.js buildCardHtml (.lc-right). Pre-meci/Polymarket (pm-card) si Ponturi neschimbate.
+
+[04.12 14:05] Pre-meci (pm-card, app-ui.js buildPmCard): eticheta "risc 0–0" mutata pe ultimul rand (intre "STR: x vs y" si "(TARA)"); la meciuri neanalizate ramane in header. Live/Ponturi neschimbate.

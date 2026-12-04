@@ -860,11 +860,12 @@ function renderPM(){
     var enr=_pmEnrich[fid];
     var isTop=enr&&probs.length&&(enr.over15Prob||0)>=topThresh&&topThresh<999;
     var _pmcc=(m.league&&m.league.country||'').substring(0,3).toUpperCase();
+    var _r00=(typeof risk00Badge==='function')?risk00Badge(m.league&&m.league.id):'';   // eticheta risc 0–0: pe analizate stă în rândul de jos (STR … țară), altfel în header
     var o='';
     o+='<div class="pm-card" onclick="mdOpen('+fid+','+hid+','+aid+',this)" style="cursor:pointer;position:relative">';
     if(m.polymarket_slug)o+='<a href="https://polym.trade/event/'+encodeURIComponent(m.polymarket_slug)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="position:absolute;top:8px;right:8px;z-index:5;display:flex;align-items:center;gap:4px;padding:3px 7px;border-radius:8px;background:#1e40af;text-decoration:none;color:#fff;font-size:10px;font-weight:700;line-height:1"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"><path d="M4 5l16-2v8L4 13zM4 13l16-2v8L4 21z"/></svg>Polymarket<svg width="10" height="10" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#22c55e"/><path d="M6.5 12.5l3.5 3.5 7.5-8" fill="none" stroke="#fff" stroke-width="3"/></svg></a>';
     o+='<div class="pm-header">';
-    o+='<div class="pm-kickoff"><button class="star-btn'+(isFav(fid)?' active':'')+'" onclick="event.stopPropagation();toggleFavPM('+fid+',this)">'+(isFav(fid)?'⭐':'☆')+'</button>'+flag+lg+(typeof risk00Badge==='function'?risk00Badge(m.league&&m.league.id):'')+' · '+matchStatusLabel(m)+'</div>';
+    o+='<div class="pm-kickoff"><button class="star-btn'+(isFav(fid)?' active':'')+'" onclick="event.stopPropagation();toggleFavPM('+fid+',this)">'+(isFav(fid)?'⭐':'☆')+'</button>'+flag+lg+(enr?'':_r00)+' · '+matchStatusLabel(m)+'</div>';
     o+=mrRow(
       {flag:tLogo(m.teams&&m.teams.home,32), name:htmlEsc(hn)},
       {flag:tLogo(m.teams&&m.teams.away,32), name:htmlEsc(an)},
@@ -899,13 +900,14 @@ function renderPM(){
           '</div>'+safeBadge+'</div>';
       }
       var _hasStr=enr.teamStrengthHome!=null||enr.teamStrengthAway!=null;
-      if(_hasStr||isTop||_pmcc){
+      if(_hasStr||isTop||_pmcc||_r00){
         o+='<div class="enrich-row" style="margin-top:6px;align-items:center">';
         if(_hasStr){
           var sh=enr.teamStrengthHome!=null?enr.teamStrengthHome:'?';
           var sa=enr.teamStrengthAway!=null?enr.teamStrengthAway:'?';
           o+='<span class="str-badge">STR: '+sh+' vs '+sa+'</span>';
         }
+        if(_r00)o+='<span style="margin-left:auto">'+_r00+'</span>';
         if(isTop||_pmcc){
           o+='<span style="margin-left:auto;display:flex;align-items:center;gap:6px">';
           if(_pmcc)o+='<span style="font-size:9px;color:var(--mu);font-weight:700">('+_pmcc+')</span>';
