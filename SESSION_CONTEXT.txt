@@ -7837,3 +7837,5 @@ NU implementa fără parcurgerea pașilor de mai sus.
  - Frontend: app-state.js (RISK00_LEAGUES, loadRisk00, risk00Badge), app-ui.js (buildCardHtml + pm-card), cards.css (.risk00-badge).
  - daily_picks.py citeste lista din public/ si scrie league_id in daily_picks.json (apare dupa urmatorul cron de 10 min).
  - Excluderea din Ponturi ramane OPRITA (enabled=false).
+
+[04.12 13:20] Eticheta "risc 0–0" extinsa de la 19 la 52 ligi: cele 56 din whitelist (206) cu cea mai mare rata 0-0 (1 ian 2025-4 dec 2026), minus 4 fara date (4, 9, 279, 1032). Sursa: clasamentul loc 151-206 din query-ul lui Vlad. Include si cateva cupe/competitii (12, 20, 5, 22, 19, 378). Titlul badge-ului schimbat. Excluderea din Ponturi ramane OFF.
