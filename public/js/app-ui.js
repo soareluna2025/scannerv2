@@ -907,7 +907,7 @@ function renderPM(){
           var sa=enr.teamStrengthAway!=null?enr.teamStrengthAway:'?';
           o+='<span class="str-badge">STR: '+sh+' vs '+sa+'</span>';
         }
-        if(_r00)o+='<span style="margin-left:auto">'+_r00+'</span>';
+        if(_r00)o+='<span style="margin-left:6px;display:flex;align-items:center">'+_r00+'</span>';
         if(isTop||_pmcc){
           o+='<span style="margin-left:auto;display:flex;align-items:center;gap:6px">';
           if(_pmcc)o+='<span style="font-size:9px;color:var(--mu);font-weight:700">('+_pmcc+')</span>';
