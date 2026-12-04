@@ -63,10 +63,10 @@ jobs:
               CRON_VAL="$EXISTING_CRON"
               CRON_STATUS="existent"
             fi
-            printf 'API_FOOTBALL_KEY=%s\nPOSTGRES_URL=%s\nANTHROPIC_API_KEY=%s\nXAI_API_KEY=%s\nADMIN_API_KEY=%s\nCRON_SECRET=%s\nFEATURE_NGP_TIMEDECAY=%s\nNGP_SHADOW_PCT=%s\n' \
+            printf 'API_FOOTBALL_KEY=%s\nPOSTGRES_URL=%s\nANTHROPIC_API_KEY=%s\nXAI_API_KEY=%s\nADMIN_API_KEY=%s\nCRON_SECRET=%s\nFEATURE_NGP_TIMEDECAY=%s\nNGP_SHADOW_PCT=%s\nFEATURE_NGP_TABLE_LOG=true\n' \
               "$API_FOOTBALL_KEY" "$POSTGRES_URL" "$ANTHROPIC_API_KEY" "$XAI_API_KEY" "$NEW_KEY" "$CRON_VAL" "${FEATURE_NGP_TIMEDECAY:-false}" "${NGP_SHADOW_PCT:-10}" \
               > /root/scannerv2/.env
-            echo "ENV scris: 8 chei, ADMIN_API_KEY: $KEY_STATUS, CRON_SECRET: $CRON_STATUS, NGP_TIMEDECAY: ${FEATURE_NGP_TIMEDECAY:-false}, NGP_SHADOW_PCT: ${NGP_SHADOW_PCT:-10}"
+            echo "ENV scris: 9 chei (inclusiv FEATURE_NGP_TABLE_LOG=true), ADMIN_API_KEY: $KEY_STATUS, CRON_SECRET: $CRON_STATUS, NGP_TIMEDECAY: ${FEATURE_NGP_TIMEDECAY:-false}, NGP_SHADOW_PCT: ${NGP_SHADOW_PCT:-10}"
             chmod 600 /root/scannerv2/.env
             echo "ENV OK: $(wc -l < /root/scannerv2/.env) chei"
 
