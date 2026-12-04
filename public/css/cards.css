@@ -735,3 +735,6 @@
 
 
 .wc-pont .risk00-badge{margin-left:0;}
+
+.card.lc .lc-right{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex-shrink:0}
+.card.lc .lc-right .risk00-badge{margin-left:0}

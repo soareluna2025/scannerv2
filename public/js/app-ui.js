@@ -267,8 +267,9 @@ function buildCardHtml(m,lgName){
   o+='<div class="card lc'+(goodLg?' card-good-lg':badLg?' card-bad-lg':'')+'" onclick="mdOpen('+fid2+','+hid2+','+aid2+',this)" style="cursor:pointer">';
   var _pmH=_pmInline(fid2,hg+ag);
   o+='<div class="card-league lc-head">';
-  o+='<div class="league-name"><button class="star-btn'+(isFav(fid2)?' active':'')+'" onclick="event.stopPropagation();toggleFav('+fid2+',this)">'+(isFav(fid2)?'⭐':'☆')+'</button>'+flag+(lgName||'')+lgBadge+(typeof risk00Badge==='function'?risk00Badge(lgId2):'')+'</div>';
-  o+='<div class="card-minute">'+'<div class="lc-status">'+(_b.dot?'<span class="lc-live">LIVE</span><div class="min-dot" style="background:'+_b.c+'"></div>':'')+'<div class="min-val" style="color:'+_b.c+'">'+_b.t+'</div></div></div>';
+  o+='<div class="league-name"><button class="star-btn'+(isFav(fid2)?' active':'')+'" onclick="event.stopPropagation();toggleFav('+fid2+',this)">'+(isFav(fid2)?'⭐':'☆')+'</button>'+flag+(lgName||'')+lgBadge+'</div>';
+  var _r00=(typeof risk00Badge==='function')?risk00Badge(lgId2):'';
+  o+='<div class="lc-right"><div class="card-minute">'+'<div class="lc-status">'+(_b.dot?'<span class="lc-live">LIVE</span><div class="min-dot" style="background:'+_b.c+'"></div>':'')+'<div class="min-val" style="color:'+_b.c+'">'+_b.t+'</div></div></div>'+_r00+'</div>';
   o+='</div>';
   o+='<div class="card-teams lc-teams">';
   var _hN=htmlEsc((m.teams&&m.teams.home&&m.teams.home.name)||'—'),_aN=htmlEsc((m.teams&&m.teams.away&&m.teams.away.name)||'—');
