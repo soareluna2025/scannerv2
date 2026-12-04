@@ -186,7 +186,7 @@ def load_poly_ids(conn):
         return set()
 
 
-OVER05_EXCLUSIONS_JSON = os.path.join(_THIS_DIR, "over05_exclusions.json")
+OVER05_EXCLUSIONS_JSON = os.path.join(os.path.dirname(_THIS_DIR), "public", "over05_exclusions.json")   # aceeasi lista o citeste si frontend-ul (/over05_exclusions.json)
 
 
 def load_over05_exclusions():
@@ -272,6 +272,7 @@ def write_json(picks, out_path=DAILY_PICKS_JSON):
     picks_list = [{
         "fixture_id": int(p["fixture_id"]), "kickoff": p.get("kickoff"),
         "home_id": _int_or_none(p.get("home_id")), "away_id": _int_or_none(p.get("away_id")),
+        "league_id": _int_or_none(p.get("league_id")),
         "home": p["home"], "away": p["away"],
         "league_name": _clean(p.get("league_name")),
         "country": _clean(p.get("country")), "flag": _clean(p.get("flag")),

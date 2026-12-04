@@ -73,6 +73,22 @@ function loadLearningLeagues(){
   }catch(e){}
 }
 loadLearningLeagues();
+// ── RISC 0–0: ligi cu >=11% meciuri FT 0–0 in AMBII ani (2025 si 2026). Lista = /over05_exclusions.json
+// (aceeasi pe care o citeste ml/daily_picks.py). Doar ETICHETA pe cartonase; nu ascunde nimic.
+var RISK00_LEAGUES={};
+function loadRisk00(){
+  try{
+    fetch('/over05_exclusions.json?ts='+Date.now()).then(function(r){return r.ok?r.json():null;}).then(function(d){
+      if(!d||!Array.isArray(d.risk_leagues))return;
+      var o={};d.risk_leagues.forEach(function(id){o[id]=1;});RISK00_LEAGUES=o;
+    }).catch(function(){});
+  }catch(e){}
+}
+function risk00Badge(lgId){
+  return RISK00_LEAGUES[lgId]?'<span class="risk00-badge" title="Ligă cu 0–0 frecvent (≥11% din meciuri în 2025 și 2026): risc mai mare la Over 0.5">⚠ risc 0–0</span>':'';
+}
+loadRisk00();
+setInterval(loadRisk00, 30*60*1000);
 // Refresh la 5 min sa fie sincronizat cu cache-ul server-side
 setInterval(loadLearningLeagues, 5*60*1000);
 
@@ -285,7 +301,7 @@ function dpRenderPage(){
     var mk=_dpEsc(p.market)+' ('+pct+'%)'+(p.lambda_total!=null?' <span style="opacity:.8;font-weight:600">· λ '+Number(p.lambda_total).toFixed(2)+'</span>':'');
     var lgName=p.league_name?_dpEsc(p.league_name):'';
     var ctry=p.country?(' · '+_dpEsc(p.country)):'';
-    var lgRow=lgName?('<div class="dp-league">'+flagHtml(p.flag, p.country)+lgName+ctry+'</div>'):'';
+    var lgRow=lgName?('<div class="dp-league">'+flagHtml(p.flag, p.country)+lgName+ctry+(typeof risk00Badge==='function'?risk00Badge(p.league_id):'')+'</div>'):'';
     var _pcSent=!!(window.calEv&&calEv.sent(p.fixture_id));   // trimis în calendar → cartonaș verde
     var _pcCls='wc-pont'+(_pcSent?' pc-sent':'');
     out+=_dpCanOpen(p)

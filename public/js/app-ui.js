@@ -267,7 +267,7 @@ function buildCardHtml(m,lgName){
   o+='<div class="card lc'+(goodLg?' card-good-lg':badLg?' card-bad-lg':'')+'" onclick="mdOpen('+fid2+','+hid2+','+aid2+',this)" style="cursor:pointer">';
   var _pmH=_pmInline(fid2,hg+ag);
   o+='<div class="card-league lc-head">';
-  o+='<div class="league-name"><button class="star-btn'+(isFav(fid2)?' active':'')+'" onclick="event.stopPropagation();toggleFav('+fid2+',this)">'+(isFav(fid2)?'⭐':'☆')+'</button>'+flag+(lgName||'')+lgBadge+'</div>';
+  o+='<div class="league-name"><button class="star-btn'+(isFav(fid2)?' active':'')+'" onclick="event.stopPropagation();toggleFav('+fid2+',this)">'+(isFav(fid2)?'⭐':'☆')+'</button>'+flag+(lgName||'')+lgBadge+(typeof risk00Badge==='function'?risk00Badge(lgId2):'')+'</div>';
   o+='<div class="card-minute">'+'<div class="lc-status">'+(_b.dot?'<span class="lc-live">LIVE</span><div class="min-dot" style="background:'+_b.c+'"></div>':'')+'<div class="min-val" style="color:'+_b.c+'">'+_b.t+'</div></div></div>';
   o+='</div>';
   o+='<div class="card-teams lc-teams">';
@@ -863,7 +863,7 @@ function renderPM(){
     o+='<div class="pm-card" onclick="mdOpen('+fid+','+hid+','+aid+',this)" style="cursor:pointer;position:relative">';
     if(m.polymarket_slug)o+='<a href="https://polym.trade/event/'+encodeURIComponent(m.polymarket_slug)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="position:absolute;top:8px;right:8px;z-index:5;display:flex;align-items:center;gap:4px;padding:3px 7px;border-radius:8px;background:#1e40af;text-decoration:none;color:#fff;font-size:10px;font-weight:700;line-height:1"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"><path d="M4 5l16-2v8L4 13zM4 13l16-2v8L4 21z"/></svg>Polymarket<svg width="10" height="10" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#22c55e"/><path d="M6.5 12.5l3.5 3.5 7.5-8" fill="none" stroke="#fff" stroke-width="3"/></svg></a>';
     o+='<div class="pm-header">';
-    o+='<div class="pm-kickoff"><button class="star-btn'+(isFav(fid)?' active':'')+'" onclick="event.stopPropagation();toggleFavPM('+fid+',this)">'+(isFav(fid)?'⭐':'☆')+'</button>'+flag+lg+' · '+matchStatusLabel(m)+'</div>';
+    o+='<div class="pm-kickoff"><button class="star-btn'+(isFav(fid)?' active':'')+'" onclick="event.stopPropagation();toggleFavPM('+fid+',this)">'+(isFav(fid)?'⭐':'☆')+'</button>'+flag+lg+(typeof risk00Badge==='function'?risk00Badge(m.league&&m.league.id):'')+' · '+matchStatusLabel(m)+'</div>';
     o+=mrRow(
       {flag:tLogo(m.teams&&m.teams.home,32), name:htmlEsc(hn)},
       {flag:tLogo(m.teams&&m.teams.away,32), name:htmlEsc(an)},
