@@ -7851,3 +7851,5 @@ NU implementa fără parcurgerea pașilor de mai sus.
 [04.12 14:20] Pre-meci: eticheta "risc 0–0" mutata langa "STR: x vs y" (stanga) si facuta de aceeasi marime (10px, padding 2px 7px, radius 6px). app-ui.js + cards.css (.pm-card .enrich-row .risk00-badge).
 
 [04.12 14:40] Eticheta "risc 0–0": culoare rosie + puls (glow 1.8s), peste tot (Live, Pre-meci, Polymarket, Ponturi); prefers-reduced-motion opreste animatia. Doar cards.css.
+
+[04.12 21:10] Audit catch-uri goale (401 gasite, raport RAPORT_AUDIT_CATCH.md). injuries inghetat din 22.05 din cauza SELECT MAX(updated_at) pe coloana inexistenta + catch gol (enrich.js fetchAndStoreInjuries). Reparat: throttle 6h prin api_markers('injuries_fetch') si console.error in catch; testat local (mock + SQL pe PG de test). create-tables.sql: pre_match_snapshots primeste outcome + composite_score (existau deja in baza VPS, lipseau din schema din repo; tipurile TEXT / NUMERIC(5,2) de verificat pe VPS).

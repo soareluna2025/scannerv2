@@ -472,7 +472,9 @@ CREATE TABLE IF NOT EXISTS pre_match_snapshots (
     confidence      NUMERIC(5,2),
     odds_snapshot   JSONB,
     weather         JSONB,
-    created_at      TIMESTAMPTZ DEFAULT NOW()
+    created_at      TIMESTAMPTZ DEFAULT NOW(),
+    outcome         TEXT,
+    composite_score NUMERIC(5,2)
 );
 
 -- ── 24. top_scorers ──────────────────────────────────────────────
