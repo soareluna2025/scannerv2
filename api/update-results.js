@@ -2,6 +2,7 @@
 // Fetches pending predictions (no result yet) and fills in real match outcomes.
 
 import { query } from './db.js';
+import { warnOnce, warnCatch } from './utils/warn.js';
 import { fetchApiFootball } from './utils/fetch-api.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -12,7 +13,7 @@ async function logCron(status, msg = '') {
       `INSERT INTO cron_logs (job_name, status, error_msg) VALUES ('update-results', $1, $2)`,
       [status, msg || null]
     );
-  } catch (_) {}
+  } catch (e) { warnOnce('update-results:cron_logs', e); }
 }
 
 // Rezolvă prediction_log DIRECT din fixtures_history (0 apeluri API, set-based).
@@ -183,7 +184,7 @@ export default async function handler(req, res) {
              END
              WHERE fixture_id = $2 AND outcome IS NULL`,
             [(hg + ag) >= 2, pred.fixture_id]
-          ).catch(() => {});
+          ).catch(warnCatch('update-results:pre_match_snapshots.outcome', 'fid=' + pred.fixture_id));
 
           // Resolve prediction_log outcomes for self-learning
           const isOver15 = (hg + ag) >= 2;
@@ -192,24 +193,24 @@ export default async function handler(req, res) {
 
           // Resolve OVER15 predictions
           query(`UPDATE prediction_log SET outcome=CASE WHEN $1 THEN 'WIN' ELSE 'LOSS' END, actual_value=$2, resolved_at=NOW() WHERE fixture_id=$3 AND module='OVER15' AND outcome='PENDING'`,
-            [isOver15, hg + ag, pred.fixture_id]).catch(() => {});
+            [isOver15, hg + ag, pred.fixture_id]).catch(warnCatch('update-results:prediction_log.OVER15', 'fid=' + pred.fixture_id));
           // Resolve OVER25
           query(`UPDATE prediction_log SET outcome=CASE WHEN $1 THEN 'WIN' ELSE 'LOSS' END, actual_value=$2, resolved_at=NOW() WHERE fixture_id=$3 AND module='OVER25' AND outcome='PENDING'`,
-            [isOver25, hg + ag, pred.fixture_id]).catch(() => {});
+            [isOver25, hg + ag, pred.fixture_id]).catch(warnCatch('update-results:prediction_log.OVER25', 'fid=' + pred.fixture_id));
           // Resolve GG
           query(`UPDATE prediction_log SET outcome=CASE WHEN $1 THEN 'WIN' ELSE 'LOSS' END, actual_value=$2, resolved_at=NOW() WHERE fixture_id=$3 AND module='GG' AND outcome='PENDING'`,
-            [isGG, isGG ? 1 : 0, pred.fixture_id]).catch(() => {});
+            [isGG, isGG ? 1 : 0, pred.fixture_id]).catch(warnCatch('update-results:prediction_log.GG', 'fid=' + pred.fixture_id));
           // Resolve CONFIDENCE — P0: prag UNIC 50 (fără banda moartă 45-55)
           query(`UPDATE prediction_log SET outcome=CASE WHEN (predicted_value>=50 AND $1) OR (predicted_value<50 AND NOT $1) THEN 'WIN' ELSE 'LOSS' END, actual_value=$2, resolved_at=NOW() WHERE fixture_id=$3 AND module='CONFIDENCE' AND outcome='PENDING'`,
-            [isOver15, hg + ag, pred.fixture_id]).catch(() => {});
+            [isOver15, hg + ag, pred.fixture_id]).catch(warnCatch('update-results:prediction_log.CONFIDENCE', 'fid=' + pred.fixture_id));
           // Resolve NGP — WIN if total goals at end > total goals at prediction time
           query(`UPDATE prediction_log SET
             outcome=CASE WHEN $1 > CAST(SPLIT_PART(score_at_prediction,'-',1) AS INT) + CAST(SPLIT_PART(score_at_prediction,'-',2) AS INT) THEN 'WIN' ELSE 'LOSS' END,
             actual_value=$1, resolved_at=NOW()
             WHERE fixture_id=$2 AND module='NGP' AND outcome='PENDING'`,
-            [hg + ag, pred.fixture_id]).catch(() => {});
+            [hg + ag, pred.fixture_id]).catch(warnCatch('update-results:prediction_log.NGP', 'fid=' + pred.fixture_id));
         }
-      } catch (_) { /* skip fixture, try next */ }
+      } catch (e) { warnOnce('update-results:fixture', e, 'fid=' + (pred && pred.fixture_id)); /* skip fixture, try next */ }
       // M4: 500ms pauza intre requesturi pentru a nu satura API-ul
       await sleep(500);
     }

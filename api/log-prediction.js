@@ -1,5 +1,6 @@
 // Helper: insert into prediction_log (fire-and-forget safe)
 import { query } from './db.js';
+import { warnOnce } from './utils/warn.js';
 
 export async function logPrediction(p) {
   try {
@@ -33,5 +34,5 @@ export async function logPrediction(p) {
         p.injuries_home ?? 0,  p.injuries_away ?? 0,
       ]
     );
-  } catch (_) { /* non-critical */ }
+  } catch (e) { warnOnce('prediction_log:insert', e, 'fid=' + (p && p.fixture_id) + ' module=' + (p && p.module)); }
 }

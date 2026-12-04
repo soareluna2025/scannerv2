@@ -4,6 +4,7 @@
 // + upcoming fixtures pentru azi + următoarele 7 zile (date picker calendar)
 
 import { query } from '../db.js';
+import { warnOnce } from '../utils/warn.js';
 import { ALLOWED_LEAGUE_IDS } from '../leagues.js';
 import { isAllowedMatch } from '../utils/league-filter.js';
 import { fetchApiFootball } from '../utils/fetch-api.js';
@@ -72,7 +73,7 @@ async function collectUpcomingFixtures(stats) {
              logo=EXCLUDED.logo, active=EXCLUDED.active, updated_at=EXCLUDED.updated_at`,
           [lg.id, lg.name, lg.country || null, lg.logo || null, true, new Date().toISOString()]
         );
-      } catch (_) { /* continuă — non-fatal */ }
+      } catch (e) { warnOnce('collect-daily:leagues', e, 'league=' + (lg && lg.id)); /* continuă — non-fatal */ }
     }
 
     for (const m of filtered) {
@@ -102,7 +103,8 @@ async function collectUpcomingFixtures(stats) {
         );
         totalUpserted++;
       } catch (e) {
-        // continuă peste eșecuri punctuale (FK, etc) — log silent
+        // continuă peste eșecuri punctuale (FK, etc) — acum cu log (throttled)
+        warnOnce('collect-daily:fixtures', e, 'fid=' + (m && m.fixture && m.fixture.id));
       }
     }
   }
@@ -281,7 +283,7 @@ async function computeUpcomingPredictions(stats) {
         ]
       );
       upserted++;
-    } catch (_) { /* skip eșecuri punctuale (FK etc.) */ }
+    } catch (e) { warnOnce('collect-daily:predictions', e, 'fid=' + (row && row.fixture_id)); /* skip eșecuri punctuale (FK etc.) */ }
   }
   stats.predictions_scanned  = rows.length;
   stats.predictions_upserted = upserted;

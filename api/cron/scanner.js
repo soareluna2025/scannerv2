@@ -9,6 +9,7 @@
 // scan.js rămâne neschimbat (disponibil manual la /api/cron/scan).
 
 import { query } from '../db.js';
+import { warnCatch } from '../utils/warn.js';
 import { logPrediction } from '../log-prediction.js';
 import { ALLOWED_LEAGUE_IDS } from '../leagues.js';
 import { isAllowedMatch } from '../utils/league-filter.js';
@@ -453,7 +454,7 @@ async function resolveNGPOutcomes(liveMatches) {
       const alertTotal = (ah || 0) + (aa || 0);
       const curTotal   = (liveMatch.goals?.home || 0) + (liveMatch.goals?.away || 0);
       if (curTotal > alertTotal) {
-        query(`UPDATE predictions SET outcome_ngp='WIN', updated_at=NOW() WHERE fixture_id=$1 AND outcome_ngp='PENDING'`, [fid]).catch(() => {});
+        query(`UPDATE predictions SET outcome_ngp='WIN', updated_at=NOW() WHERE fixture_id=$1 AND outcome_ngp='PENDING'`, [fid]).catch(warnCatch('scanner:predictions.outcome_ngp', 'fid=' + fid));
       }
     } else {
       // Meciul a dispărut din live — verifică în fixtures_history dacă e FT
@@ -464,12 +465,12 @@ async function resolveNGPOutcomes(liveMatches) {
 
       if (ftRows[0]?.status_short === 'FT') {
         // Confirmat terminat — LOSS (nu s-a marcat gol după alertă — altfel era WIN deja)
-        query(`UPDATE predictions SET outcome_ngp='LOSS', updated_at=NOW() WHERE fixture_id=$1 AND outcome_ngp='PENDING'`, [fid]).catch(() => {});
+        query(`UPDATE predictions SET outcome_ngp='LOSS', updated_at=NOW() WHERE fixture_id=$1 AND outcome_ngp='PENDING'`, [fid]).catch(warnCatch('scanner:predictions.outcome_ngp', 'fid=' + fid));
       } else {
         // Status necunoscut — aşteaptă max 3h, apoi forţează LOSS
         const ageH = (Date.now() - new Date(pred.created_at).getTime()) / 3_600_000;
         if (ageH > 3) {
-          query(`UPDATE predictions SET outcome_ngp='LOSS', updated_at=NOW() WHERE fixture_id=$1 AND outcome_ngp='PENDING'`, [fid]).catch(() => {});
+          query(`UPDATE predictions SET outcome_ngp='LOSS', updated_at=NOW() WHERE fixture_id=$1 AND outcome_ngp='PENDING'`, [fid]).catch(warnCatch('scanner:predictions.outcome_ngp', 'fid=' + fid));
         }
       }
     }
@@ -733,7 +734,7 @@ async function scanLive10s() {
             `INSERT INTO signal_observations (fixture_id, alert_type, market, message, confidence, data_completeness, minute)
              VALUES ($1,$2,$3,$4,$5,'partial',$6)`,
             [id, alertType, ng > _ngThr ? 'ng' : 'over15', msg, conf, currMin]
-          ).catch(() => {});
+          ).catch(warnCatch('scanner:signal_observations', 'fid=' + id));
         } else {
           saveAlert(id, alertType, ng > _ngThr ? 'ng' : 'over15', msg, conf).catch(() => {});
 
