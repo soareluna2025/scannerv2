@@ -6,6 +6,7 @@ import { fetchApiFootball } from './utils/fetch-api.js';
 import { getWeight } from './weights.js';
 import { timingBody } from './utils/goal-timing-sql.js';
 import { seasonForDate } from './utils/season.js';
+import { isMarkerFresh, setMarker } from './utils/markers.js';
 import { calibrateGg } from './utils/gg-calibration.js';
 
 const PRE_MATCH_STATUSES = new Set(['NS']);
@@ -995,13 +996,10 @@ async function getInjuriesFromDB(fixtureId) {
 
 async function fetchAndStoreInjuries(fixtureId) {
   try {
-    // M6: verifica DB înainte de API — skip dacă există date mai recente de 6h
-    const existing = await query(
-      `SELECT COUNT(*) AS cnt, MAX(updated_at) AS last_update FROM injuries WHERE fixture_id = $1`,
-      [fixtureId]
-    );
-    const lastUpdate = existing.rows[0]?.last_update;
-    if (lastUpdate && new Date(lastUpdate) > new Date(Date.now() - 6 * 60 * 60 * 1000)) return;
+    // Throttle 6h per meci prin api_markers (kind 'injuries_fetch'), valabil și pentru
+    // răspunsuri GOALE (majoritatea meciurilor n-au indisponibili → fără rânduri în `injuries`,
+    // deci un test pe rânduri nu le-ar proteja). Markerul se pune DOAR după un apel reușit.
+    if (await isMarkerFresh('injuries_fetch', fixtureId, 0.25)) return;
 
     const r = await fetchApiFootball(`/injuries?fixture=${fixtureId}`);
     const data = await r.json();
@@ -1026,7 +1024,11 @@ async function fetchAndStoreInjuries(fixtureId) {
         ]
       );
     }
-  } catch (_) {}
+    await setMarker('injuries_fetch', fixtureId);
+  } catch (e) {
+    // NU mai înghițim tăcut (cauza tabelului `injuries` înghețat din 22.05.2026).
+    console.error('[enrich] fetchAndStoreInjuries fid=' + fixtureId + ': ' + (e && e.message ? e.message : e));
+  }
 }
 
 async function getStandingsForTeam(teamId, leagueId) {
