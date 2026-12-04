@@ -190,13 +190,14 @@ OVER05_EXCLUSIONS_JSON = os.path.join(_THIS_DIR, "over05_exclusions.json")
 
 
 def load_over05_exclusions():
-    """Ligi unde Over 0.5 NU se recomanda (0-0 frecvent persistent + cupe). OPRIT implicit:
-    activ doar cu OVER05_EXCLUSIONS=on. Lipsa/eroare fisier -> set gol (comportament vechi)."""
-    if os.environ.get("OVER05_EXCLUSIONS", "").strip().lower() != "on":
-        return frozenset()
+    """Ligi unde Over 0.5 NU se recomanda (0-0 frecvent persistent + cupe). OPRIT implicit.
+    Activ doar daca "enabled": true in ml/over05_exclusions.json (supravietuieste deploy-ului, spre deosebire
+    de .env care e rescris de deploy.yml) SAU env OVER05_EXCLUSIONS=on. Lipsa/eroare fisier -> set gol."""
     try:
         with open(OVER05_EXCLUSIONS_JSON, encoding="utf-8") as f:
             d = json.load(f)
+        if not (d.get("enabled") is True or os.environ.get("OVER05_EXCLUSIONS", "").strip().lower() == "on"):
+            return frozenset()
         return frozenset(int(x) for x in list(d.get("risk_leagues", [])) + list(d.get("cups", [])))
     except Exception as e:
         print(f"[over05] lista indisponibila ({e}); fara excluderi.")
