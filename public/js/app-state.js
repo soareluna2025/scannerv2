@@ -301,7 +301,7 @@ function dpRenderPage(){
     var mk=_dpEsc(p.market)+' ('+pct+'%)'+(p.lambda_total!=null?' <span style="opacity:.8;font-weight:600">· λ '+Number(p.lambda_total).toFixed(2)+'</span>':'');
     var lgName=p.league_name?_dpEsc(p.league_name):'';
     var ctry=p.country?(' · '+_dpEsc(p.country)):'';
-    var lgRow=lgName?('<div class="dp-league">'+flagHtml(p.flag, p.country)+lgName+ctry+'</div>'+(typeof risk00Badge==='function'&&risk00Badge(p.league_id)?'<div class="dp-risk">'+risk00Badge(p.league_id)+'</div>':'')):'';
+    var lgRow=lgName?('<div class="dp-league">'+flagHtml(p.flag, p.country)+lgName+ctry+'</div>'):'';
     var _pcSent=!!(window.calEv&&calEv.sent(p.fixture_id));   // trimis în calendar → cartonaș verde
     var _pcCls='wc-pont'+(_pcSent?' pc-sent':'');
     out+=_dpCanOpen(p)
@@ -318,7 +318,7 @@ function dpRenderPage(){
     // Rând jos: stânga = butoane calendar (verde/roșu), dreapta = countdown + badge Polymarket.
     out+='<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:8px">'
       +(window.calEv?calEv.btns(p.fixture_id):'<span></span>')
-      +_dpPxHtml(p.fixture_id)
+      +'<div style="display:flex;flex-direction:column;align-items:center;gap:6px">'+_dpPxHtml(p.fixture_id)+(typeof risk00Badge==='function'?risk00Badge(p.league_id):'')+'</div>'
       +'<div style="display:flex;flex-direction:column;align-items:center;gap:14px;width:fit-content">'+_dpTimeHtml(p)+(typeof _pmInline==='function'?_pmInline(p.fixture_id):'')+'</div></div>';
     out+='</div>';
   });

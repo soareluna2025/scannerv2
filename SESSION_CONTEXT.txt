@@ -7842,4 +7842,4 @@ NU implementa fără parcurgerea pașilor de mai sus.
 
 [04.12 13:25] deploy.yml scrie acum FEATURE_NGP_TABLE_LOG=true in .env la fiecare deploy (jurnalul ngp_shadow nu se mai pierde dupa push).
 
-[04.12 13:35] Ponturi: eticheta "risc 0–0" mutata pe rand separat sub liga (.dp-risk), putin mai mare. Live/Pre-meci/Polymarket neschimbate.
+[04.12 13:35] Ponturi: eticheta "risc 0–0" mutata SUB pretul Polymarket (89c) din cartonas (coloana pret+eticheta). Live/Pre-meci/Polymarket neschimbate.

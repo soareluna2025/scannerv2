@@ -733,5 +733,5 @@
 .card.lc .lc-lam:last-child{justify-self:end}
 .card.lc .lc-lam-t{justify-self:center}
 
-.dp-risk{margin:5px 0 2px;}
-.dp-risk .risk00-badge{margin-left:0;font-size:11px;padding:3px 10px;}
+
+.wc-pont .risk00-badge{margin-left:0;}
