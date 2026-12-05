@@ -6,7 +6,7 @@ import { fetchApiFootball } from './utils/fetch-api.js';
 import { getWeight } from './weights.js';
 import { timingBody } from './utils/goal-timing-sql.js';
 import { seasonForDate } from './utils/season.js';
-import { isMarkerFresh, setMarker } from './utils/markers.js';
+import { fetchAndStoreInjuries } from './utils/injuries.js';
 import { calibrateGg } from './utils/gg-calibration.js';
 
 const PRE_MATCH_STATUSES = new Set(['NS']);
@@ -992,43 +992,6 @@ async function getInjuriesFromDB(fixtureId) {
       return o;
     }).filter(p => p.severity !== 'NATIONAL');
   } catch (_) { return []; }
-}
-
-async function fetchAndStoreInjuries(fixtureId) {
-  try {
-    // Throttle 6h per meci prin api_markers (kind 'injuries_fetch'), valabil și pentru
-    // răspunsuri GOALE (majoritatea meciurilor n-au indisponibili → fără rânduri în `injuries`,
-    // deci un test pe rânduri nu le-ar proteja). Markerul se pune DOAR după un apel reușit.
-    if (await isMarkerFresh('injuries_fetch', fixtureId, 0.25)) return;
-
-    const r = await fetchApiFootball(`/injuries?fixture=${fixtureId}`);
-    const data = await r.json();
-    const list = data.response || [];
-    for (const item of list) {
-      await query(
-        `INSERT INTO injuries
-           (fixture_id, league_id, season, team_id, team_name,
-            player_id, player_name, type, reason)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-         ON CONFLICT (fixture_id, player_id) DO NOTHING`,
-        [
-          fixtureId,
-          item.league?.id      || null,
-          item.league?.season  || null,
-          item.team?.id        || null,
-          item.team?.name      || null,
-          item.player?.id      || null,
-          item.player?.name    || null,
-          item.player?.type    || null,
-          item.player?.reason  || null,
-        ]
-      );
-    }
-    await setMarker('injuries_fetch', fixtureId);
-  } catch (e) {
-    // NU mai înghițim tăcut (cauza tabelului `injuries` înghețat din 22.05.2026).
-    console.error('[enrich] fetchAndStoreInjuries fid=' + fixtureId + ': ' + (e && e.message ? e.message : e));
-  }
 }
 
 async function getStandingsForTeam(teamId, leagueId) {

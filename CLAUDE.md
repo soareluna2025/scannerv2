@@ -113,10 +113,12 @@ propriul shell nu sunt afectate de regulă.
 
 ## DECIZII PERMANENTE
 
-- **injuries = OFF intenționat (12.07.2026)**: API `/injuries` întoarce gol pe probele
-  recente, tabela nefolosită în scoring, redundantă cu `prematch_data` (types injuries).
-  Writer-ul din `enrich.js:2023` rămâne în cod (inofensiv); reactivare doar cu decizie
-  explicită + re-probare API pe ligi top.
+- **injuries = REACTIVAT (05.12.2026)**: tabela fusese înghețată din 22.05.2026 (bug: coloană inexistentă
+  `updated_at` + `catch` gol, NU decizie). Writer-ul e acum în `api/utils/injuries.js` (throttle 6h/meci, `match_date`
+  din `fixtures`), apelat din `api/enrich.js` și din cron-ul `collect-injuries` (07:30 și 16:30, meciurile din
+  următoarele 24h). Doar COLECTARE: scoringul principal NU folosește tabela; intrarea ca factor în scoring doar
+  după 3–4 săptămâni de măsurători (golurile/Over 1.5 vs număr de indisponibili). Decizia veche din 12.07.2026
+  („API întoarce gol, redundant cu prematch_data") nu s-a mai confirmat: API-ul întoarce date reale pe ligi top.
 
 ---
 
