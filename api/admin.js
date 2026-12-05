@@ -6,6 +6,7 @@ import http         from 'node:http';
 import { query }    from './db.js';
 import { getScannerPaused, setScannerPaused } from './cron/scanner.js';
 import { fetchApiFootball } from './utils/fetch-api.js';
+import { checkTableFreshness } from './utils/table-freshness.js';
 
 // Apel HTTP local cu timeout EFECTIV pe inactivitate (node:http), NU fetch global
 // (undici) — care are headersTimeout implicit de 300s și ar aborta pașii lungi
@@ -308,6 +309,17 @@ router.get('/cron-status', async (req, res) => {
     }));
 
     res.json({ ok: true, jobs: result });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+// ── GET /api/admin/table-freshness — proaspătimea tabelelor (READ-ONLY) ───────
+// Pentru fiecare tabel important: vârsta ultimei scrieri, rânduri noi în 24h, status
+// OK/STALE/EMPTY/ERR. Rulat la cerere (buton în admin), NU la auto-refresh (scanează tabele mari).
+router.get('/table-freshness', async (req, res) => {
+  try {
+    res.json({ ok: true, ...(await checkTableFreshness()) });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
   }
