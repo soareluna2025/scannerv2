@@ -46,6 +46,15 @@ Concluzie provizorie: tabelul câștigă clar la 0–29 (cardul subestimează ma
 
 ---
 
+## 2b. λ v2 în backend și scoring — DE DISCUTAT (nu implementat)
+**Stare 05.12.2026:** toate cartonașele (Ponturi, Live, Polymarket, Pre-meci, Favorite) afișează EXCLUSIV λ v2 (`lambda_v2`, via `/api/pre-lambda` câmpul `v2`);
+fără v2 nu se afișează nimic. Backend-ul și scoring-ul folosesc în continuare λ clasic (`predictions.lambda_*`, `calcPoisson6x6`, confidence).
+**De discutat înainte de orice schimbare:** ar îmbunătăți λ v2 scoring-ul/piețele, sau nu? Măsurat before/after pe Brier, out-of-sample temporal (regula ML din `CLAUDE.md`);
+`lambda_v2` e înghețat la startul meciului, acoperă 100% din meciurile următoarelor 3 zile (verificat 05.12). Formulele lambda Poisson sunt cod INTANGIBIL (`CLAUDE.md`) —
+orice atingere doar după decizie explicită. Rămase pe λ clasic (nu cartonașe): fereastra de detaliu a meciului (λ total/gazdă/oaspete, „λ calibrat") și calculele interne.
+
+---
+
 ## 3. Verificări rapide (VPS)
 - `teams_stats` zilnic automat (cron 07:00): `cd /root/scannerv2 && bash scripts/table-freshness.sh | grep -E "teams_stats|REZUMAT"` — vârstă sub ~2h după 07:00. De confirmat prima dată pe 06.12.
 - `injuries`: `sudo -u postgres psql -X -P pager=off -d elefant -c "SELECT count(*) AS randuri, count(DISTINCT fixture_id) AS meciuri, max(created_at)::timestamp(0) AS ultima FROM injuries WHERE created_at > now() - interval '24 hours'"` — `ultima` de după 07:30. De confirmat pe 06.12.
