@@ -231,6 +231,7 @@ Tabele cheie: `fixtures`, `fixtures_history`, `live_stats`, `match_snapshots`, `
 
 ## Pointeri documentație
 - `SESSION_CONTEXT.txt` — istoric, stare DB, probleme cunoscute, task-uri în curs (citește la start).
+- `TODO_VIITOR.md` — ce avem de urmărit/decis (NGP zilnic 1–2 săptămâni → promovare; injuries → măsurătoare ~02.01.2027; verificări rapide; puncte deschise). Citește la start, actualizează la fiecare bifare.
 - `ARHITECT.md` — arhitectură completă, formule, contracte de tip, bugtracker live.
 - `ROADMAP_CALIBRARE.md` — planul de calibrare în 5 faze.
 - `CHANGELOG.md` — istoric decizii/sprint-uri/sesiuni (datat).
