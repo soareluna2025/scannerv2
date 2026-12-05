@@ -49,6 +49,14 @@ Concluzie provizorie: tabelul câștigă clar la 0–29 (cardul subestimează ma
 ## 2b. λ v2 în backend și scoring — DE DISCUTAT (nu implementat)
 **Stare 05.12.2026:** toate cartonașele (Ponturi, Live, Polymarket, Pre-meci, Favorite) afișează EXCLUSIV λ v2 (`lambda_v2`, via `/api/pre-lambda` câmpul `v2`);
 fără v2 nu se afișează nimic. Backend-ul și scoring-ul folosesc în continuare λ clasic (`predictions.lambda_*`, `calcPoisson6x6`, confidence).
+**Rezultate 05.12.2026 (backtest, doar citire):** `ml/lambda_static_v2.py` (2910 meciuri test): v2 deviance 1,1745 vs clasic 1,2967 / curat 1,2334; Brier v2 vs clasic:
+Over 1.5 −3,2%, Over 2.5 −4,5%, GG −4,4%, 1X2 −3,2%, Over 0.5 ~0; λ clasic supraestimează cu +0,31 goluri/meci. `ml/lambda_v2_vs_shipped.py` (2721 meciuri): v2 calibrat vs probabilitățile
+AFIȘATE de aplicație: Over 1.5 −1,6% (IC95 abia peste 0), Over 2.5 −3,3%, GG −2,4%, 1X2 −3,7% — toate semnificative; media aplicație+v2 câștigă aproape la fel, cu IC mai îngust.
+Observație de investigat separat: pe 1X2, λ clasic BRUT bate probabilitățile afișate de aplicație (cu 0,0066) — ceva din calculul 1X2 din aplicație le înrăutățește.
+**Pasul următor (test pe viitor, fără modificări în aplicație):** `ml/lambda_v2_forward.py` folosește λ v2 ÎNGHEȚAT din `lambda_v2` (colectat din 01.12.2026) pe meciuri terminate ulterior;
+rulează-l la ~2–3 săptămâni (când are ≥ ~1000–3000 de meciuri): `cd /root/scannerv2 && git pull -q && python3 ml/lambda_v2_forward.py`. Se uită la IC95 și la stabilitatea pe săptămâni.
+Doar după asta: ce intră în backend (înlocuire / medie / doar anumite piețe), recalibrarea pragurilor, atingerea codului intangibil.
+
 **De discutat înainte de orice schimbare:** ar îmbunătăți λ v2 scoring-ul/piețele, sau nu? Măsurat before/after pe Brier, out-of-sample temporal (regula ML din `CLAUDE.md`);
 `lambda_v2` e înghețat la startul meciului, acoperă 100% din meciurile următoarelor 3 zile (verificat 05.12). Formulele lambda Poisson sunt cod INTANGIBIL (`CLAUDE.md`) —
 orice atingere doar după decizie explicită. Rămase pe λ clasic (nu cartonașe): fereastra de detaliu a meciului (λ total/gazdă/oaspete, „λ calibrat") și calculele interne.
