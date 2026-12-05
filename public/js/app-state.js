@@ -298,7 +298,7 @@ function dpRenderPage(){
   _dpPolyOnly().forEach(function(p){
     var pct=Math.round((p.p_cal!=null?p.p_cal:0)*100);
     var conf=(p.confidence!=null?Math.round(p.confidence)+'%':'—');
-    var mk=_dpEsc(p.market)+' ('+pct+'%)'+(p.lambda_total!=null?' <span style="opacity:.8;font-weight:600">· λ '+Number(p.lambda_total).toFixed(2)+'</span>':'');
+    var mk=_dpEsc(p.market)+' ('+pct+'%)'+(typeof _lamV2Span==='function'?' '+_lamV2Span(p.fixture_id,'opacity:.8;font-weight:600','· λ ',''):'');
     var lgName=p.league_name?_dpEsc(p.league_name):'';
     var ctry=p.country?(' · '+_dpEsc(p.country)):'';
     var lgRow=lgName?('<div class="dp-league">'+flagHtml(p.flag, p.country)+lgName+ctry+'</div>'):'';

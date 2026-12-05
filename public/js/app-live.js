@@ -896,9 +896,8 @@ function renderFavs(){
       timeStr=m.fixture&&m.fixture.date?'<span style="font-size:10px;color:var(--mu)">🕐 '+new Date(m.fixture.date).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+'</span>':'';
     }
     // λ de dinainte de meci (din pontul salvat; fallback: pontul de azi din _dpPicks pentru favoritele salvate înainte)
-    var lam=item.pickContext&&item.pickContext.lambda;
-    if(lam==null&&typeof _dpPicks!=='undefined'){for(var _i=0;_i<_dpPicks.length;_i++){if(_dpPicks[_i].fixture_id==fid){lam=_dpPicks[_i].lambda_total;break;}}}
-    var lamHtml=(lam!=null&&!isNaN(Number(lam)))?'<span style="position:absolute;top:10px;right:14px;font-size:13px;font-weight:700;color:var(--gold)">λ '+Number(lam).toFixed(2)+'</span>':'';
+    // λ v2 exclusiv (nu mai folosim λ clasic din pontul salvat / _dpPicks); gol dacă lipsește v2.
+    var lamHtml=(typeof _lamV2Span==='function')?_lamV2Span(fid,'position:absolute;top:10px;right:14px;font-size:13px;font-weight:700;color:var(--gold)','λ ',''):'';
     var s='<div class="pm-card">';
     s+='<div class="pm-header" style="cursor:pointer;position:relative" onclick="mdOpen('+fid+','+hid+','+aid+',this)">'+lamHtml;
     s+='<div class="pm-kickoff"><button class="star-btn active" onclick="event.stopPropagation();removeFav('+fid+')">⭐</button>'+flag+lg+' · '+timeStr+'</div>';

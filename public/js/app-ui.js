@@ -315,7 +315,7 @@ function buildCardHtml(m,lgName){
     o+='<div class="enrich-row">';
     // [P24] O1.5 nu se mai dublează aici — apare o singură dată în „markets" (din enrich).
     if(ed.ggProb!=null)o+='<span class="enr" style="color:'+ec(ed.ggProb)+'">GG '+pctTxt(ed.ggProb)+'</span>';
-    if(ed.lambdaTotal!=null)o+='<span class="enr" style="color:var(--mu2)">λ '+Number(ed.lambdaTotal).toFixed(2)+'</span>';
+    o+=_lamV2Span(fid2,'color:var(--mu2)','λ ','','enr');   // λ v2 total (exclusiv v2; gol dacă lipsește)
     // Badge LOW/MED/HIGH derivat din confidenceScore (pragurile noi 70/55)
     if(ed.confidenceScore!=null){
       var _cs=ed.confidenceScore;
@@ -877,7 +877,7 @@ function renderPM(){
       o+='<div class="pm-meter-row"><div class="pm-meter-label">Over 1.5</div><div class="pm-meter-bar"><div class="pm-meter-fill" style="width:'+Math.min(enr.over15Prob||0,100)+'%;background:'+ec(enr.over15Prob)+'"></div></div><div class="pm-meter-pct" style="color:'+ec(enr.over15Prob)+'">'+Math.round(enr.over15Prob||0)+'%</div></div>';
       o+='<div class="pm-meter-row"><div class="pm-meter-label">GG</div><div class="pm-meter-bar"><div class="pm-meter-fill" style="width:'+Math.min(enr.ggProb||0,100)+'%;background:'+ec(enr.ggProb)+'"></div></div><div class="pm-meter-pct" style="color:'+ec(enr.ggProb)+'">'+Math.round(enr.ggProb||0)+'%</div></div>';
       o+='<div class="pm-stats">';
-      o+='<span class="pm-stat">λ <span>'+Number(enr.lambdaTotal||0).toFixed(2)+'</span></span>';
+      o+='<span class="pm-stat">λ '+_lamV2Span(fid,'','','—')+'</span>';   // λ v2 total (exclusiv v2; „—" dacă lipsește)
       o+='<span class="pm-stat">Gazde <span style="color:'+ec(enr.homeScoreRate)+'">'+( enr.homeScoreRate!=null?enr.homeScoreRate+'%':'—')+'</span></span>';
       o+='<span class="pm-stat">Oaspeti <span style="color:'+ec(enr.awayScoreRate)+'">'+( enr.awayScoreRate!=null?enr.awayScoreRate+'%':'—')+'</span></span>';
       // Badge LOW/MED/HIGH derivat din confidenceScore (pragurile noi 70/55)
@@ -4161,14 +4161,24 @@ setTimeout(_pmLiveTick,1500);
 // PRE-LAMBDA: λ de dinainte de meci pe cartonasele LIVE si Polymarket (gazda | total | oaspete), din /api/pre-lambda (tabela predictions, inghetata la start).
 window._preLam=window._preLam||{};
 var _preLamTried={};
-window._preLamC=window._preLamC||{};   // λ CURAT (calibrat) per fixture, din /api/pre-lambda (lc)
-function _lamBase(fid){return (window._preLamC&&window._preLamC[fid])||(window._preLam&&window._preLam[fid]);}
+window._preLamC=window._preLamC||{};   // λ CURAT (calibrat) per fixture, din /api/pre-lambda (lc) — NEFOLOSIT pe cartonase
+window._preLamV2=window._preLamV2||{}; // λ v2 (DOAR lambda_v2, fara fallback) per fixture, din /api/pre-lambda (v2)
+// Cartonasele afiseaza EXCLUSIV λ v2. Lipsa v2 = nimic afisat (nu cadem pe λ clasic/curat).
+function _lamBase(fid){return window._preLamV2&&window._preLamV2[fid];}
+function _lamV2Total(fid){var v=_lamBase(fid);return(v&&v.length>1&&isFinite(v[0])&&isFinite(v[1]))?(v[0]+v[1]):null;}
+function _lamV2Txt(fid,pre,empty){var t=_lamV2Total(fid);return t!=null?(pre||'')+t.toFixed(2):(empty||'');}
+// Span cu λ v2 TOTAL (gazda+oaspete), umplut/actualizat de _lamV2Paint din cache-ul /api/pre-lambda.
+function _lamV2Span(fid,style,pre,empty,cls){return '<span'+(cls?' class="'+cls+'"':'')+(style?' style="'+style+'"':'')+' data-lamv2="'+fid+'" data-pre="'+(pre||'')+'" data-empty="'+(empty||'')+'">'+_lamV2Txt(fid,pre,empty)+'</span>';}
+function _lamV2Paint(){
+  var els=document.querySelectorAll('[data-lamv2]');
+  for(var i=0;i<els.length;i++){var e=els[i];e.textContent=_lamV2Txt(e.getAttribute('data-lamv2'),e.getAttribute('data-pre'),e.getAttribute('data-empty'));}
+}
 function _preLamInner(fid){
   var v=_lamBase(fid);
   if(!v||v.length<2||!isFinite(v[0])||!isFinite(v[1]))return '';
-  return '<span class="lc-lam" title="λ curat gazdă, înainte de meci">λ '+v[0].toFixed(2)+'</span>'
-    +'<span class="lc-lam lc-lam-t" title="λ curat total, înainte de meci">λ '+(v[0]+v[1]).toFixed(2)+'</span>'
-    +'<span class="lc-lam" title="λ curat oaspete, înainte de meci">λ '+v[1].toFixed(2)+'</span>';
+  return '<span class="lc-lam" title="λ v2 gazdă, înainte de meci">λ '+v[0].toFixed(2)+'</span>'
+    +'<span class="lc-lam lc-lam-t" title="λ v2 total, înainte de meci">λ '+(v[0]+v[1]).toFixed(2)+'</span>'
+    +'<span class="lc-lam" title="λ v2 oaspete, înainte de meci">λ '+v[1].toFixed(2)+'</span>';
 }
 function _preLamPaint(){
   var els=document.querySelectorAll('[data-lam]');
@@ -4177,19 +4187,25 @@ function _preLamPaint(){
 function _preLamTick(){
   if(document.hidden)return;
   var ms=(typeof ST!=='undefined'&&ST&&ST.ms)||[],ids=[],now=Date.now();
-  for(var i=0;i<ms.length;i++){
-    var f=ms[i]&&ms[i].fixture&&ms[i].fixture.id;
-    if(!f||window._preLam[f])continue;
-    if(_preLamTried[f]&&now-_preLamTried[f]<5*60e3)continue;   // fara λ pre-meci: reincercam la 5 min
+  var seen={};
+  function _add(f){
+    if(!f||seen[f]||window._preLamV2[f])return;   // deja avem λ v2
+    seen[f]=1;
+    if(_preLamTried[f]&&now-_preLamTried[f]<5*60e3)return;   // fara λ v2: reincercam la 5 min
     _preLamTried[f]=now;ids.push(f);
   }
+  for(var i=0;i<ms.length;i++)_add(ms[i]&&ms[i].fixture&&ms[i].fixture.id);
+  // + orice cartonas din DOM cu λ v2 (Ponturi, Pre-meci, Favorite, Live, Polymarket)
+  var dom=document.querySelectorAll('[data-lam],[data-lamv2]');
+  for(var j=0;j<dom.length;j++)_add(dom[j].getAttribute('data-lam')||dom[j].getAttribute('data-lamv2'));
   if(!ids.length)return;
   fetch('/api/pre-lambda?ids='+ids.slice(0,300).join(',')).then(function(r){return r.json();}).then(function(d){
-    if(!d||!d.ok||!d.lam)return;
-    Object.keys(d.lam).forEach(function(k){window._preLam[k]=d.lam[k];});
+    if(!d||!d.ok)return;
+    if(d.lam)Object.keys(d.lam).forEach(function(k){window._preLam[k]=d.lam[k];});
     if(d.lc)Object.keys(d.lc).forEach(function(k){window._preLamC[k]=d.lc[k];});
-    _preLamPaint();
+    if(d.v2)Object.keys(d.v2).forEach(function(k){window._preLamV2[k]=d.v2[k];});
+    _preLamPaint();_lamV2Paint();
   }).catch(function(){});
 }
-setInterval(_preLamTick,8000);
+setInterval(_preLamTick,3000);
 setTimeout(_preLamTick,2000);
