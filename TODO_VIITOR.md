@@ -61,4 +61,12 @@ Concluzie provizorie: tabelul câștigă clar la 0–29 (cardul subestimează ma
 - ID-uri de ligă duplicate (Serbia 287/393, 380/499, Hong Kong); MLS Next Pro fără niciun 0–0.
 - `scripts/create-tables.sql` rămas în urmă față de baza reală (ex. `match_snapshots` fără `updated_at`); `scripts/status-report.js:148` folosește `match_snapshots.updated_at`.
 - Excluderea ligilor cu risc 0–0 din Ponturi: rămâne OFF (`enabled:false` în `public/over05_exclusions.json`) până decide Vlad.
-- Per-job: număr de rânduri scrise în `cron_logs` (ca „0 procesate" să devină alertă).
+- **Numărul de elemente procesate în `cron_logs` (decis „altădată", 05.12.2026):** `items_processed` e gol la toate joburile, pentru că
+  `logCron` din joburile de colectare e un schelet gol (`Promise.resolve(/* cron_logs → dispecer */)`), iar dispecerul din `server.js` scrie doar
+  `ok`/`error` după codul HTTP. Propunere: o singură schimbare în dispecer — citește numărul principal din răspunsul JSON al jobului
+  (`upserted`, `inserted`, `saved`, `scorers`, `teams`, `fetched` etc.) și îl scrie în `items_processed`; statusul rămâne ok/error. Se aplică tuturor
+  joburilor fără să le modificăm logica. De testat cu răspunsuri simulate; după deploy, verificat o rulare. Atinge dispecerul tuturor cron-urilor.
+- **Loturi (`collect-squads`):** `LIMIT 300` fără ORDER BY pe echipele cu meci în 30 de zile (doar 6.12 sunt ~550 de echipe) → multe echipe nu primesc niciodată lot;
+  loturile nu sunt citite în aplicație (impact mic). Un rând din `cron_logs` a lipsit pe 04.12 deși jobul a rulat (scrierea în log e fire-and-forget cu `catch` gol).
+- **Cele 12 `catch`-uri goale din golgheteri/jucători/loturi/antrenori/arbitru/backfill/formații:** testate 05.12, fără dovadă de pierdere de date; `warnOnce` pe ele — prioritate mică.
+  (`collect-coaches` ia doar echipele FĂRĂ antrenor, nu reîmprospătează; formațiile se salvează doar când cineva deschide meciul — așa sunt construite.)
