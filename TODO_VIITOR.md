@@ -1,7 +1,20 @@
 # TODO VIITOR — lucruri de urmărit și decis (AlohaScan V2)
 
-> Ultima actualizare: 05.12.2026. Fișierul e cu pointer din `CLAUDE.md`. Se actualizează la fiecare bifare/decizie.
+> Ultima actualizare: 05.12.2026 (seara). Fișierul e cu pointer din `CLAUDE.md`. Se actualizează la fiecare bifare/decizie.
 > Regulă: nimic de aici nu se aplică în producție fără „da, push" de la Vlad și fără discuție prealabilă.
+
+---
+
+## ⭐ PRIORITĂȚI — în ordine cronologică (bifează când e făcut)
+
+1. [ ] **Duminică 06.12.2026, după 07:00 — `teams_stats`** (cron zilnic nou): `cd /root/scannerv2 && bash scripts/table-freshness.sh | grep -E "teams_stats|REZUMAT"` → vârstă sub ~2h. Dacă nu: `pm2 logs alohascan --lines 2000 --nostream | grep -i teams-stats`.
+2. [ ] **06.12.2026, după 07:30 — `injuries`** (cron nou 07:30 și 16:30): comanda din secțiunea 3 → `ultima` de după 07:30, câteva sute de rânduri noi.
+3. [ ] **06.12.2026 — prima rulare zilnică a comparației NGP** (comanda din secțiunea 1); apoi zilnic până pe ~19.12.2026.
+4. [ ] **~19.12.2026 — decizia NGP** (≥200–300 de meciuri): criteriile din secțiunea 1; fără ele aplicația rămâne neschimbată.
+5. [ ] **~19–26.12.2026 (la 2–3 săptămâni) — testul pe viitor pentru λ v2:** `cd /root/scannerv2 && git pull -q && python3 ml/lambda_v2_forward.py` (refuză singur sub 300 de meciuri). Rezultatele de pornire sunt în secțiunea 2b. Doar după el discutăm λ v2 în backend/scoring.
+6. [ ] **~02.01.2027 — măsurătoarea `injuries`** (3–4 săptămâni de date): secțiunea 2.
+
+Mai târziu, fără dată: dispecerul cron → `items_processed` (secțiunea 4), cele 2 rânduri false din `fixtures_history` (doar dacă se repetă), probabilitățile 1X2 din aplicație (λ clasic brut le bate — de investigat), verificatorul de tabele zilnic din cron.
 
 ---
 
