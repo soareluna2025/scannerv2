@@ -288,7 +288,7 @@ router.get('/cron-status', async (req, res) => {
   const jobs = [
     'auto-predict', 'update-results', 'learning-analysis',
     'league-stats', 'referee-stats', 'collect-daily',
-    'collect-finished', 'prematch-enrichment',
+    'collect-finished', 'prematch-enrichment', 'collect-teams-stats',
   ];
   try {
     const { rows } = await query(`
@@ -450,6 +450,7 @@ const ALLOWED_JOBS = {
   'collect-coaches':    '/api/cron/collect-coaches',
   'coach-stats':        '/api/cron/coach-stats',
   'referee-extended':   '/api/cron/referee-extended',
+  'collect-teams-stats':'/api/cron/collect-teams-stats',
 };
 
 router.post('/trigger-cron', async (req, res) => {
@@ -616,7 +617,7 @@ const ACTIVE_CRON_JOBS = new Set([
   'collect-daily', 'collect-finished', 'prematch-enrichment', 'league-stats', 'referee-stats',
   'learning-analysis', 'recalibrate-tables', 'calibrate-live', 'collect-venues', 'collect-coaches',
   'coach-stats', 'referee-extended', 'collect-top-scorers', 'collect-players-season', 'collect-squads',
-  'cazarma-router', 'auto-predict', 'backfill-pass-shots', 'backfill-players', 'extract-team',
+  'cazarma-router', 'auto-predict', 'backfill-pass-shots', 'backfill-players', 'extract-team', 'collect-teams-stats',
   'collect-national-history', 'collect-wc-qualifiers', 'build-elo', 'cleanup-settings',
   'build-ml-features', 'train-model', 'train-live', 'optimize-db',
   'update-results',                                  // /api/update-results (02:00)

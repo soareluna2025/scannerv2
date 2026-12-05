@@ -46,6 +46,8 @@ NEW_CRONTAB=$(cat <<EOF
 5 2 * * * curl -sf -H "${HDR}" ${BASE}/api/cron/collect-squads >> ${LOG} 2>&1
 0 23 * * * curl -sf -H "${HDR}" ${BASE}/api/cron/collect-finished >> ${LOG} 2>&1
 0 6 * * * curl -sf -H "${HDR}" ${BASE}/api/cron/collect-daily >> ${LOG} 2>&1
+# teams_stats zilnic: echipele cu meci in 3 zile, 1 apel /teams/statistics per echipa (~1-2k apeluri/zi). 07:00, DUPA collect-daily (06:00).
+0 7 * * * curl -sf -H "${HDR}" ${BASE}/api/cron/collect-teams-stats >> ${LOG} 2>&1
 0 1 * * * curl -sf -H "${HDR}" ${BASE}/api/cron/collect-top-scorers >> ${LOG} 2>&1
 30 1 * * * curl -sf -H "${HDR}" ${BASE}/api/cron/collect-players-season >> ${LOG} 2>&1
 0 4 * * * curl -sf -H "${HDR}" ${BASE}/api/cron/league-stats >> ${LOG} 2>&1

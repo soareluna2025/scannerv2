@@ -12,11 +12,10 @@ export const FRESHNESS_TABLES = [
   ['fixtures',                'updated_at',   30,  'meciuri viitoare'],
   ['fixtures_history',        'match_date',   72,  'meciuri terminate (umplere cu întârziere)'],
   ['live_stats',              'created_at',   48,  'statistici live'],
-  ['match_snapshots',         'updated_at',   30,  'scanner live'],
+  ['match_snapshots',         'created_at',   30,  'scanner live'],
   ['predictions',             'created_at',   30,  'predicții zilnice'],
   ['prediction_log',          'created_at',   30,  'jurnal predicții'],
   ['pre_match_snapshots',     'created_at',   30,  'snapshot prematch'],
-  ['signal_observations',     'created_at',   168, 'observații semnal'],
   ['ngp_shadow',              'created_at',   30,  'jurnal NGP în umbră'],
   ['odds',                    'collected_at', 48,  'cote'],
   ['standings',               'updated_at',   48,  'clasamente'],
@@ -28,7 +27,7 @@ export const FRESHNESS_TABLES = [
   ['injuries',                'created_at',   168, 'indisponibili (rar: majoritatea meciurilor n-au)'],
   ['api_markers',             'created_at',   30,  'markeri API'],
   ['referee_stats',           'updated_at',   168, 'arbitri'],
-  ['teams_stats',             'updated_at',   168, 'statistici echipe'],
+  ['teams_stats',             'updated_at',   48,  'statistici echipe (zilnic, 07:00)'],
   ['top_scorers',             'updated_at',   168, 'golgheteri'],
   ['ml_features',             'computed_at',  168, 'feature-uri ML'],
 ];
@@ -46,7 +45,7 @@ export async function checkTableFreshness() {
       try {
         if (!IDENT.test(tbl) || !IDENT.test(col)) throw new Error('identificator invalid');
         const r = await client.query(
-          `SELECT round((extract(epoch FROM (now() - max(${col}::timestamptz)))/3600)::numeric, 1) AS age_h,
+          `SELECT round((extract(epoch FROM (now() - max(${col}::timestamptz) FILTER (WHERE ${col}::timestamptz <= now())))/3600)::numeric, 1) AS age_h,
                   count(*) FILTER (WHERE ${col}::timestamptz > now() - interval '24 hours')::int AS n24,
                   EXISTS (SELECT 1 FROM ${tbl} LIMIT 1) AS has_rows
              FROM ${tbl}`);
