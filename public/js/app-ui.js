@@ -4124,7 +4124,8 @@ function _pmLiveTxt(fid,g){
 function _pmLiveCls(fid,g){
   var c=_pmLiveC(fid,g);
   if(c==null)return 'pm-lpx na';
-  return c<=85?'pm-lpx lo':'pm-lpx';   // la 85c sau sub = rosu intermitent
+  // 86-99c = albastru FIX; 78-85c = verde intermitent; 77c sau sub = rosu intermitent (cardurile LIVE/Polymarket; Ponturi are regula proprie _dpPxClass)
+  return c>=86?'pm-lpx':(c>=78?'pm-lpx gr':'pm-lpx lo');
 }
 function _pmLivePx(fid,goals){
   if(goals===undefined)return '';   // doar pe cardurile live (primesc numarul de goluri)
