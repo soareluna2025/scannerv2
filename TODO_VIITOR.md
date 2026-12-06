@@ -1,16 +1,16 @@
 # TODO VIITOR — lucruri de urmărit și decis (AlohaScan V2)
 
-> Ultima actualizare: 05.12.2026 (seara). Fișierul e cu pointer din `CLAUDE.md`. Se actualizează la fiecare bifare/decizie.
+> Ultima actualizare: 06.12.2026 (după-amiază). Fișierul e cu pointer din `CLAUDE.md`. Se actualizează la fiecare bifare/decizie.
 > Regulă: nimic de aici nu se aplică în producție fără „da, push" de la Vlad și fără discuție prealabilă.
 
 ---
 
 ## ⭐ PRIORITĂȚI — în ordine cronologică (bifează când e făcut)
 
-1. [ ] **Duminică 06.12.2026, după 07:00 — `teams_stats`** (cron zilnic nou): `cd /root/scannerv2 && bash scripts/table-freshness.sh | grep -E "teams_stats|REZUMAT"` → vârstă sub ~2h. Dacă nu: `pm2 logs alohascan --lines 2000 --nostream | grep -i teams-stats`.
-2. [ ] **06.12.2026, după 07:30 — `injuries`** (cron nou 07:30 și 16:30): comanda din secțiunea 3 → `ultima` de după 07:30, câteva sute de rânduri noi.
-3. [ ] **06.12.2026 — prima rulare zilnică a comparației NGP** (comanda din secțiunea 1); apoi zilnic până pe ~19.12.2026.
-4. [ ] **~19.12.2026 — decizia NGP** (≥200–300 de meciuri): criteriile din secțiunea 1; fără ele aplicația rămâne neschimbată.
+1. [x] **06.12.2026 — `teams_stats`** (cron zilnic 07:00): verificat 06.12 la 15:11 — OK, vârstă 8,2h (= rulat la 07:00 CET), 283 rânduri în 24h, 24 tabele OK / 0 probleme. (Pragul „sub ~2h” era valabil doar imediat după 07:00.)
+2. [x] **06.12.2026 — `injuries`** (cron 07:30 și 16:30 CET): verificat 06.12 — 321 rânduri, 42 meciuri în 24h, `ultima` 06:30:49 UTC = 07:30:49 CET (baza afișează UTC, serverul e pe CET). Atenție: fereastra de 24h include și rularea de 16:30 din ziua precedentă.
+3. [x] **06.12.2026 — prima comparație NGP** (402 meciuri, 29.544 observații de la minutul 11): practic egalitate card vs tabel, vezi secțiunea 1. Comparația zilnică nu mai e necesară.
+4. [ ] **Decizia NGP — în curs:** de rulat pe VPS `cd /root/scannerv2 && git pull -q && python3 ml/ngp_raw_calibration.py` (calibrare izotonică brut→real, pe faze, test out-of-sample temporal cu IC95); apoi discuție. Fără „da, push” aplicația rămâne neschimbată.
 5. [ ] **~19–26.12.2026 (la 2–3 săptămâni) — testul pe viitor pentru λ v2:** `cd /root/scannerv2 && git pull -q && python3 ml/lambda_v2_forward.py` (refuză singur sub 300 de meciuri). Rezultatele de pornire sunt în secțiunea 2b. Doar după el discutăm λ v2 în backend/scoring.
 6. [ ] **~02.01.2027 — măsurătoarea `injuries`** (3–4 săptămâni de date): secțiunea 2.
 
@@ -18,12 +18,12 @@ Mai târziu, fără dată: dispecerul cron → `items_processed` (secțiunea 4),
 
 ---
 
-## 1. NGP — verificare ZILNICĂ 1–2 săptămâni, apoi decizie de promovare
+## 1. NGP — test card vs tabel încheiat 06.12 (egalitate); calibrare învățată în curs
 **Ce e:** cardul NEXT GOAL (formula veche cu decădere în timp) vs tabelul empiric (`api/data/ngp-table.json`, `ngpFromTable()`),
 comparate în jurnalul `ngp_shadow` (flag `FEATURE_NGP_TABLE_LOG=true`, scris în `.env` la fiecare deploy).
-**Perioadă:** zilnic de la 06.12.2026 până pe ~19.12.2026 (sau până la ~300 de meciuri evaluate), apoi decizia.
+**Perioadă:** planificat zilnic până pe ~19.12.2026; la 06.12.2026 s-au atins 402 meciuri, comparația corectă (de la minutul 11) arată egalitate, deci testul zilnic nu mai e necesar (jurnalul continuă să colecteze).
 
-**Comanda zilnică (VPS, citește doar):**
+**Comanda de comparație (VPS, citește doar) — atenție: adaugă `AND n.minute>=11` în WHERE, minutele 1–10 nu sunt comparabile (vezi corecția de mai jos):**
 `sudo -u postgres psql -X -P pager=off -d elefant -c "WITH s AS (SELECT n.fixture_id, n.minute, n.ng_prod/100.0 AS p, n.ng_table/100.0 AS t, (CASE WHEN h.home_goals+h.away_goals > n.goals_total THEN 1 ELSE 0 END) AS r FROM ngp_shadow n JOIN fixtures_history h ON h.fixture_id=n.fixture_id WHERE h.status_short IN ('FT','AET','PEN') AND n.ng_table IS NOT NULL AND n.ng_prod IS NOT NULL AND n.goals_total IS NOT NULL) SELECT CASE WHEN minute<30 THEN '1) 0-29' WHEN minute<60 THEN '2) 30-59' WHEN minute<75 THEN '3) 60-74' WHEN minute<=85 THEN '4) 75-85' ELSE '5) 86+' END AS faza, count(DISTINCT fixture_id) AS meciuri, count(*) AS n, round(avg(r)*100,1) AS real_pct, round(avg(p)*100,1) AS card_pct, round(avg(t)*100,1) AS tabel_pct, round(avg((p-r)^2)::numeric,4) AS brier_card, round(avg((t-r)^2)::numeric,4) AS brier_tabel FROM s GROUP BY ROLLUP(1) ORDER BY 1"`
 (real = scor final > goluri la momentul observației; verificat 05.12 cu `match_events`: diferă doar 0,9%.)
 
@@ -35,14 +35,35 @@ comparate în jurnalul `ngp_shadow` (flag `FEATURE_NGP_TABLE_LOG=true`, scris î
 | 60–74 | 54,9% | 60,9% | 59,6% | 0,2596 | 0,2474 |
 | 75–85 | 33,6% | 34,0% | 40,0% | 0,2335 | 0,2283 |
 | Total | 69,4% | 61,2% | 74,5% | 0,2778 | 0,1812 |
-Concluzie provizorie: tabelul câștigă clar la 0–29 (cardul subestimează masiv), puțin în rest; tabelul supraestimează ~5 puncte peste tot.
+~~Concluzie provizorie (05.12): tabelul câștigă clar la 0–29.~~ **CORECTATĂ 06.12.2026** — comparația 0–29 era nedreaptă: cardul nu afișează nimic în minutele 1–9 (`f.mn < 10 → ng = 0`, dar jurnalul înregistra acel 0), iar la minutul 10 jurnalul prinde valoarea 5 (smoothing-ul ±5 pornește de la 0 și ajunge la valoarea reală în cel mult un minut, deoarece se aplică la fiecare scanare, nu la fiecare minut). Comparația corectă începe de la **minutul 11** (comanda de mai sus trebuie rulată cu `AND n.minute>=11`).
 
-**Criterii de promovare (toate):**
-1. ≥ 200–300 de meciuri evaluate, tabelul mai bun la Brier și în fazele 30–85, nu doar la 0–29.
-2. Supraestimarea de ~5 puncte corectată (calibrare fitată pe jumătate din date, verificată pe cealaltă jumătate — out-of-sample temporal).
-3. **Pragul alertei Telegram (70) regândit pe faze** — tabelul dă ~90% la început și ar declanșa alerte la aproape fiecare meci.
-4. Minutele 86–90: tabelul nu le acoperă (null) — se decide separat ce afișează cardul acolo.
-5. Promovare în pas separat, cu flag (rollback ușor), după „da, push". Până atunci aplicația rămâne neschimbată.
+**Rezultate 06.12.2026 (402 meciuri, 29.544 observații, minutele 11–85):**
+| Fază | Real | Card | Tabel | Brier card | Brier tabel |
+|---|---|---|---|---|---|
+| 11–19 | 86,0% | 82,3% | 90,5% | 0,1231 | 0,1223 |
+| 20–29 | 83,6% | 82,1% | 88,1% | 0,1379 | 0,1386 |
+| 30–59 | 72,7% | 77,8% | 78,7% | 0,1994 | 0,1977 |
+| 60–74 | 54,4% | 59,6% | 58,8% | 0,2544 | 0,2471 |
+| 75–85 | 36,0% | 33,1% | 39,4% | 0,2316 | 0,2293 |
+| Total | 66,7% | 68,7% | 71,6% | 0,1978 | 0,1953 |
+Egalitate practică (tabelul −0,0025 Brier total, în zona zgomotului; ~75 de observații corelate pe meci). Cardul e mai bine calibrat în total (+2,0 puncte vs +4,9 la tabel); ambele supraestimează ~5 puncte la minutele 30–74.
+
+**Cardul are semnal real** (30–59, pe grupe de valori afișate): card 45,5 → real 58,6; 55,6 → 61,8; 65,3 → 65,2; 75,0 → 69,0; 82,1 → 75,9 (monoton). Tabelul stă între 67% și 81% în toate grupele, deci nu separă meciurile (nu folosește datele live ale meciului). **Nu înlocuim cardul cu tabelul.**
+
+**Problema reală a cardului:** `calibrateNgp` (pass-through <80, compresie 80–90, plafon 83) aplatizează partea de sus. Pe valoarea BRUTĂ (30–59): <60 → real 60,2%; 60–69 → 65,2%; 70–79 → 69,0%; 80–89 → 72,7%; 90–94 → 78,7%; 95+ → 83,3% — dar toate de la 80 în sus se afișează 81–83. În plus, formula brută e supraîncrezătoare (brut 96 → real 83; brut 85 → real 73). Aproape două treimi din observațiile 30–59 (7578 din 11795) cad în grupa 80–83.
+
+**Plan NGP (în ordine):**
+1. Calibrare învățată brut→real, pe faze, monotonă, fără plafon (`ml/ngp_raw_calibration.py`, read-only); câștig estimat ~0,004 Brier la 30–59 (~2%) + separare vizibilă. Promovare doar cu flag, după „da, push”.
+2. Model cu informație nouă (scor, cartonașe roșii, λ v2 pe echipe, rata ligii; țintă și „gol în următoarele 15 min”), antrenat pe istoric (match_events), validat temporal; în paralel salvăm vectorul complet pe minut (șuturi, pe poartă, xG, atacuri periculoase) ca să putem adăuga datele live.
+3. Model combinat (valoare brută + informație nouă), comparat out-of-sample cu pasul 1.
+
+**Alerta `HIGH_NGP` (nu există Telegram):** `api/telegram.js` nu există în repo, `telegram_ok` e mereu FALSE. Există însă alerta internă din `scanner.js` — dacă NGP > prag (`resolveThreshold('NGP', …, 70, …)`) se salvează în `alerts` și `signal_observations`, iar `resolveNGPOutcomes` stabilește WIN/LOSS. Orice schimbare de scară a NGP (mapare nouă) cere regândirea pragului 70 pe faze, ca să nu inunde `alerts` și să nu strice statisticile WIN/LOSS.
+
+**Criterii pentru orice promovare:**
+1. Maparea/modelul nou bate cardul actual pe jumătatea de test (out-of-sample temporal), cu IC95 care nu conține 0, în fazele 30–85 și nu doar în medie.
+2. Pragul `HIGH_NGP` (70) regândit pe faze pentru noua scară.
+3. Minutele 86–90 (tabelul nu le acoperă) — se decide separat ce afișează cardul acolo.
+4. Promovare în pas separat, cu flag (rollback ușor), după „da, push”. Până atunci aplicația rămâne neschimbată.
 
 ---
 
