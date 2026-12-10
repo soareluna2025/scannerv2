@@ -134,7 +134,7 @@ function loadDailyPicks(){
       }).catch(function(){ _dpPicks=[]; dpRenderTicker(); });
   }catch(e){}
 }
-function _dpTickerList(){var m=window._pmLinks||{},by={};_dpPicks.forEach(function(p){if(!m[p.fixture_id])return;var k=(p.country||'')+'|'+(p.league_name||'');(by[k]=by[k]||[]).push(p);});var out=[];Object.keys(by).forEach(function(k){by[k].sort(function(a,b){return (b.p_cal||0)-(a.p_cal||0);});out=out.concat(by[k].slice(0,2));});return out.sort(function(a,b){return (_dpKo(a)||9e15)-(_dpKo(b)||9e15);});}
+function _dpTickerList(){return _dpPolyOnly();}   // 10.12.2026: TOATE ponturile cu Polymarket (fara plafon 2/liga), ordine cronologica
 function dpRenderTicker(){
   var tk=document.getElementById('dp-ticker'), tr=document.getElementById('dp-track');
   if(!tk||!tr)return;

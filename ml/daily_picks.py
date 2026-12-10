@@ -6,8 +6,17 @@ CONCEPT: pentru fiecare meci viitor ne uităm la rata REALĂ istorică a pieței
 DOAR dacă zona e dovedit fiabilă (N mare + rată mare). Zero model ML, zero cote —
 doar istoric real.
 
-Banding-ul folosește predictions.lambda_* (NU ml_features.xg) — fixturile VIITOARE
-n-au rânduri în ml_features, dar AU lambda în predictions.
+LAMBDA = EXCLUSIV λ v2 (decizie 10.12.2026, aceeași valoare ca pe cartonașe):
+  - meciuri VIITOARE: tabela lambda_v2 (scrisă de ml/lambda_v2_daily.py, înghețată la start);
+  - ISTORIC (benzi): λ v2 PRE-MECI recalculat aici, cronologic, cu EXACT modelul din
+    lambda_v2_daily.py (aceleași constante/actualizări). Valoarea unui meci se ia ÎNAINTE de a-i
+    folosi rezultatul (point-in-time, zero leakage). Echipă cu < MIN_GAMES meciuri → fără λ v2.
+
+DOUĂ PORȚI (doar meciuri cu Polymarket):
+  A) λ v2 total ≥ 3.0  → intră automat, piața Over 0.5 (procentul = rata istorică Over 0.5 în
+     banda λ v2 a meciului: ligă×bandă dacă are ≥ GATE_A_MIN_N meciuri, altfel toate ligile).
+  B) benzile ligă×bandă λ v2 (N ≥ --min-n, rată ≥ --min-rate) — logica veche, mutată pe λ v2.
+Fără plafon de număr pe țară pentru ponturile cu Polymarket (--cap-poly 0 = nelimitat).
 
 READ-ONLY pe DB (doar SELECT). NU atinge enrich/ml-predict/scoring/calibrare/
 frontend/cron. Conexiunea (.env + psycopg2) e REFOLOSITĂ din ml/test_accuracy.py.
@@ -20,10 +29,12 @@ Rulare:
   python3 ml/daily_picks.py --write [--market all|gazde|oaspeti|over15] [--min-n 200] [--min-rate 0.80] [--hours 24]
   python3 ml/daily_picks.py                 # DIAGNOSTIC (tabel ponturi azi, nu scrie)
   python3 ml/daily_picks.py --backtest      # stabilitate zone (split temporal 80/20)
+  python3 ml/daily_picks.py --gate-a-report # rata istorică Over 0.5 pe benzi λ v2 (validare prag 3.0)
 """
 
 import os
 import json
+import math
 import argparse
 from datetime import datetime, timezone
 import numpy as np
@@ -31,9 +42,15 @@ import pandas as pd
 
 # REFOLOSIRE conexiune DB (.env, psycopg2) — exact ca în test_accuracy.py.
 import test_accuracy as ta
+# λ v2: ACELAȘI model/constante ca writer-ul de producție (nu se modifică nimic acolo).
+import lambda_v2_daily as lv2
 
 _THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 DAILY_PICKS_JSON = os.path.join(os.path.dirname(_THIS_DIR), "public", "daily_picks.json")
+
+GATE_A_MIN_LAMBDA = 3.0   # poarta A: λ v2 total minim
+GATE_A_MIN_N = 30         # sub atâtea meciuri în ligă×bandă, procentul porții A vine din banda pe toate ligile
+V2_SINCE = "2021-01-01"   # identic cu lambda_v2_daily.py
 
 # Benzi de goluri-așteptate (lambda). Half-open [lo, hi); ultima prinde restul.
 TEAM_BANDS = [
@@ -57,18 +74,10 @@ MARKET_LABEL = {"gazde": "Gazde marchează", "oaspeti": "Oaspeții marchează", 
 ALL_MARKETS = ["gazde", "oaspeti", "over15", "over05"]
 
 
-QUERY_HISTORY = """
-SELECT fh.fixture_id, fh.league_id, fh.match_date, fh.home_goals, fh.away_goals, p.lambda_home, p.lambda_away
-FROM fixtures_history fh
-LEFT JOIN LATERAL (SELECT lambda_home, lambda_away FROM predictions WHERE fixture_id=fh.fixture_id ORDER BY updated_at DESC NULLS LAST, id DESC LIMIT 1) p ON TRUE
-WHERE fh.status_short = $ft$FT$ft$ AND fh.home_goals IS NOT NULL AND fh.away_goals IS NOT NULL
-ORDER BY fh.match_date ASC
-"""
-
 QUERY_FUTURE = """
-SELECT f.fixture_id, f.match_date AS kickoff, f.home_team_id AS home_id, f.away_team_id AS away_id, f.home_team_name AS home_team, f.away_team_name AS away_team, f.league_id, l.name AS league_name, l.country AS country, l.flag AS flag, th.logo AS home_logo, ta.logo AS away_logo, p.lambda_home, p.lambda_away
+SELECT f.fixture_id, f.match_date AS kickoff, f.home_team_id AS home_id, f.away_team_id AS away_id, f.home_team_name AS home_team, f.away_team_name AS away_team, f.league_id, l.name AS league_name, l.country AS country, l.flag AS flag, th.logo AS home_logo, ta.logo AS away_logo, v.lambda_home, v.lambda_away
 FROM fixtures f
-LEFT JOIN LATERAL (SELECT lambda_home, lambda_away FROM predictions WHERE fixture_id=f.fixture_id ORDER BY updated_at DESC NULLS LAST, id DESC LIMIT 1) p ON TRUE
+LEFT JOIN lambda_v2 v ON v.fixture_id=f.fixture_id
 LEFT JOIN leagues l ON l.league_id=f.league_id
 LEFT JOIN LATERAL (SELECT logo FROM teams WHERE name=f.home_team_name LIMIT 1) th ON TRUE
 LEFT JOIN LATERAL (SELECT logo FROM teams WHERE name=f.away_team_name LIMIT 1) ta ON TRUE
@@ -116,15 +125,72 @@ def _future_lam(row, market):
     return float(v) if (v is not None and not pd.isna(v)) else None
 
 
+def replay_v2_prematch(rows):
+    """λ v2 PRE-MECI pentru fiecare meci terminat. Bucla e IDENTICĂ cu lv2.fit_ratings (aceleași
+    constante, aceeași inițializare, aceleași actualizări); în plus, ÎNAINTE de actualizare, notăm
+    ce ar fi dat lv2.predict() în acel moment (MIN_GAMES, limitele MU_MIN/MU_MAX). Fără leakage:
+    rezultatul meciului intră în rating DOAR după ce i-am notat λ."""
+    N = len(rows)
+    gh = sum(r[5] for r in rows) / max(N, 1)
+    ga = sum(r[6] for r in rows) / max(N, 1)
+    b0h, b0a = math.log(max(gh, 0.3)), math.log(max(ga, 0.3))
+    bh, ba, att, dfn, gms = {}, {}, {}, {}, {}
+    exp = math.exp
+    out = []
+    for md, fid, L, h, a, yh, ya in rows:
+        if L not in bh:
+            bh[L], ba[L] = b0h, b0a
+        for t in (h, a):
+            if t not in att:
+                att[t], dfn[t], gms[t] = 0.0, 0.0, 0
+        mh = exp(bh[L] + att[h] + dfn[a])
+        ma = exp(ba[L] + att[a] + dfn[h])
+        if gms[h] >= lv2.MIN_GAMES and gms[a] >= lv2.MIN_GAMES and math.isfinite(mh) and math.isfinite(ma):
+            lh = min(max(mh, lv2.MU_MIN), lv2.MU_MAX)
+            la = min(max(ma, lv2.MU_MIN), lv2.MU_MAX)
+        else:
+            lh = la = float("nan")
+        out.append((fid, L, md, yh, ya, lh, la))
+        eh, ea = min(yh, lv2.CLIP) - mh, min(ya, lv2.CLIP) - ma
+        eh_ = max(lv2.ETA_MIN, lv2.ETA0 / (1.0 + gms[h] / lv2.N0))
+        ea_ = max(lv2.ETA_MIN, lv2.ETA0 / (1.0 + gms[a] / lv2.N0))
+        att[h] += eh_ * eh
+        dfn[a] += ea_ * eh
+        att[a] += ea_ * ea
+        dfn[h] += eh_ * ea
+        bh[L] += lv2.ETA_B * eh
+        ba[L] += lv2.ETA_B * ea
+        gms[h] += 1
+        gms[a] += 1
+    return out
+
+
+def _allowed_leagues():
+    try:
+        with open(os.path.join(_THIS_DIR, "allowed_leagues.json"), encoding="utf-8") as f:
+            return set(json.load(f))
+    except Exception:
+        print("ATENTIE: ml/allowed_leagues.json lipsa — nu filtrez ligile (ca lambda_v2_daily.py)")
+        return set()
+
+
 def load_history(conn):
-    df = pd.read_sql(QUERY_HISTORY, conn)
+    """Istoric FT (aceleași meciuri ca lambda_v2_daily.py) + λ v2 pre-meci pe fiecare."""
+    rows = lv2.load_history(conn, V2_SINCE, _allowed_leagues())
+    recs = replay_v2_prematch(rows)
+    del rows
+    df = pd.DataFrame(recs, columns=["fixture_id", "league_id", "match_date", "home_goals", "away_goals",
+                                     "lambda_home", "lambda_away"])
     for c in ["home_goals", "away_goals", "lambda_home", "lambda_away"]:
         df[c] = pd.to_numeric(df[c], errors="coerce")
+    print(f"[v2] istoric: {len(df)} meciuri FT | cu λ v2 pre-meci: {int(df['lambda_home'].notna().sum())}")
     return df
 
 
 def load_future(conn, hours):
     df = pd.read_sql(QUERY_FUTURE, conn, params={"hours": str(hours)})
+    for c in ["lambda_home", "lambda_away"]:
+        df[c] = pd.to_numeric(df[c], errors="coerce")   # NUMERIC (Decimal) → float
     # JOIN teams pe NUME poate da rânduri duplicate (nume neunic) → păstrăm 1/fixtură.
     return df.drop_duplicates(subset=["fixture_id"], keep="first").reset_index(drop=True)
 
@@ -204,8 +270,39 @@ def load_over05_exclusions():
         return frozenset()
 
 
-def select_today(hist, future, markets, min_n, min_rate, poly_ids=None, cap_poly=6, cap_other=2, over05_excl=frozenset()):
+def _pick(row, lid, market, R, N, band, gate):
+    return {"fixture_id": row["fixture_id"], "home_id": row.get("home_id"), "away_id": row.get("away_id"),
+            "kickoff": (row.get("kickoff").isoformat() if hasattr(row.get("kickoff"), "isoformat") else None),
+            "home": row["home_team"], "away": row["away_team"], "league_name": row.get("league_name"),
+            "country": row.get("country"), "flag": row.get("flag"), "home_logo": row.get("home_logo"),
+            "away_logo": row.get("away_logo"), "league_id": lid, "market": market, "R": R, "N": N,
+            "band": band, "lam_total": _lam_total(row), "gate": gate}
+
+
+def gate_a_rates(hist):
+    """Rata istorică Over 0.5 pe benzile λ v2 TOTAL: (ligă, bandă) → (R, N) și bandă → (R, N) pe toate ligile."""
+    lam = _market_lam_series(hist, "over05")
+    mask = lam.notna()
+    sub = hist[mask].copy()
+    by_lb, by_b = {}, {}
+    if sub.empty:
+        return by_lb, by_b
+    sub["_band"] = lam[mask].map(lambda v: band_of(v, TOTAL_BANDS))
+    sub["_hit"] = _market_hit_series(sub, "over05").to_numpy()
+    g = sub.groupby(["league_id", "_band"])["_hit"]
+    for key, r, n in zip(g.mean().index, g.mean().values, g.size().values):
+        by_lb[key] = (float(r), int(n))
+    g = sub.groupby("_band")["_hit"]
+    for key, r, n in zip(g.mean().index, g.mean().values, g.size().values):
+        by_b[key] = (float(r), int(n))
+    return by_lb, by_b
+
+
+def select_today(hist, future, markets, min_n, min_rate, poly_ids=None, cap_poly=0, cap_other=2, over05_excl=frozenset(),
+                 gate_a_min=GATE_A_MIN_LAMBDA):
     rel = {m: build_reliability(hist, m, min_n, min_rate) for m in markets}
+    ga_lb, ga_b = gate_a_rates(hist)
+    poly_ids = poly_ids or set()
     best_per_fixture = {}
     for _, row in future.iterrows():
         lid = row["league_id"]
@@ -220,14 +317,23 @@ def select_today(hist, future, markets, min_n, min_rate, poly_ids=None, cap_poly
                 continue
             R, N = zone
             if best is None or R > best["R"]:
-                best = {"fixture_id": row["fixture_id"], "home_id": row.get("home_id"), "away_id": row.get("away_id"), "kickoff": (row.get("kickoff").isoformat() if hasattr(row.get("kickoff"),"isoformat") else None), "home": row["home_team"], "away": row["away_team"], "league_name": row.get("league_name"), "country": row.get("country"), "flag": row.get("flag"), "home_logo": row.get("home_logo"), "away_logo": row.get("away_logo"), "league_id": lid, "market": m, "R": R, "N": N, "band": band or "general", "lam_total": _lam_total(row)}
+                best = _pick(row, lid, m, R, N, band or "general", "B")
         # Over 0.5 nerecomandat in ligile cu 0-0 frecvent / cupe: meciul nu mai primeste pont daca Over 0.5 era piata aleasa.
         # Alte piete aleasa (gazde/oaspeti/over15) raman neschimbate -> mixul de piete nu se schimba.
+        # (Lista e OPRITĂ în public/over05_exclusions.json; poarta A nu o aplică: meciurile „risc 0–0” rămân în ponturi.)
         if best is not None and best["market"] == "over05" and lid in over05_excl:
             best = None
+        # POARTA A: λ v2 total ≥ prag + Polymarket → intră sigur (Over 0.5), chiar dacă banda B nu l-a ales.
+        lam_tot = _lam_total(row)
+        if best is None and lam_tot is not None and lam_tot >= gate_a_min and int(row["fixture_id"]) in poly_ids:
+            band = band_of(lam_tot, TOTAL_BANDS)
+            zone = ga_lb.get((lid, band))
+            if zone is None or zone[1] < GATE_A_MIN_N:
+                zone = ga_b.get(band)
+            if zone is not None:   # fără istoric pe bandă nu avem procent de afișat → nu inventăm unul
+                best = _pick(row, lid, "over05", zone[0], zone[1], band, "A")
         if best is not None:
             best_per_fixture[row["fixture_id"]] = best
-    poly_ids = poly_ids or set()
     picks = sorted(best_per_fixture.values(),
                    key=lambda d: (int(d["fixture_id"]) in poly_ids, d["R"]), reverse=True)
     out, cc_poly, cc_other = [], {}, {}
@@ -235,10 +341,10 @@ def select_today(hist, future, markets, min_n, min_rate, poly_ids=None, cap_poly
         is_poly = int(p["fixture_id"]) in poly_ids
         if poly_ids and not is_poly:
             continue   # DOAR ponturile cu Polymarket ajung in fisier (banda/pagina le arata oricum doar pe acestea)
-        # Plafon pe tara SEPARAT: ponturile fara Polymarket (ascunse in banda) nu mai ocupa locurile celor cu Polymarket.
+        # Ponturile cu Polymarket: FĂRĂ plafon (cap_poly <= 0). Fallback (polymarket_links indisponibil): 2/țară ca înainte.
         cc, cap = (cc_poly, cap_poly) if is_poly else (cc_other, cap_other if poly_ids else 2)
         ckey = p.get("country") if p.get("country") else ("__none__", p["fixture_id"])
-        if cc.get(ckey, 0) >= cap:
+        if cap > 0 and cc.get(ckey, 0) >= cap:
             continue
         out.append(p)
         cc[ckey] = cc.get(ckey, 0) + 1
@@ -294,10 +400,39 @@ def print_diagnostic(picks):
     if not picks:
         print("Niciun pont — nicio zonă fiabilă pe meciurile viitoare.")
         return
-    print(f"{'R%':>5} {'N_zonă':>7}  {'PIAȚĂ':<18} {'BANDĂ':>8}  MECI [LIGĂ]")
+    print(f"{'R%':>5} {'N_zonă':>7}  {'PIAȚĂ':<18} {'BANDĂ':>8} {'λv2':>5} P  MECI [LIGĂ]")
     for p in picks:
+        lt = f"{p['lam_total']:.2f}" if p.get("lam_total") is not None else "—"
         print(f"{p['R']*100:>5.1f} {p['N']:>7}  {MARKET_LABEL[p['market']]:<18} "
-              f"{p['band']:>8}  {p['home']} - {p['away']} [{p['league_name']}]")
+              f"{p['band']:>8} {lt:>5} {p.get('gate','?')}  {p['home']} - {p['away']} [{p['league_name']}]")
+    print(f"Poarta A (λ v2 ≥ {GATE_A_MIN_LAMBDA}): {sum(1 for p in picks if p.get('gate') == 'A')} | "
+          f"Poarta B (benzi): {sum(1 for p in picks if p.get('gate') == 'B')}")
+
+
+def run_gate_a_report(hist):
+    """VALIDARE prag poarta A: rata Over 0.5 pe benzile λ v2 (toate ligile) + λ v2 ≥ prag, pe tot istoricul și pe ultimele 12 luni."""
+    lam = _market_lam_series(hist, "over05")
+    hit = _market_hit_series(hist, "over05")
+    md = pd.to_datetime(hist["match_date"], utc=True)
+    recent = md >= (pd.Timestamp.now(tz="UTC") - pd.Timedelta(days=365))
+    for label, sel in (("TOT ISTORICUL", lam.notna()), ("ULTIMELE 12 LUNI", lam.notna() & recent)):
+        print("\n" + "=" * 60)
+        print(f" Over 0.5 pe benzi λ v2 — {label}")
+        print("=" * 60)
+        bands = lam[sel].map(lambda v: band_of(v, TOTAL_BANDS))
+        g = hit[sel].groupby(bands)
+        for b in [x[2] for x in TOTAL_BANDS]:
+            if b in g.groups:
+                n = int(g.size()[b]); r = float(g.mean()[b])
+                print(f"  {b:>8}: {r*100:5.1f}%  (N={n})")
+        thr = sel & (lam >= GATE_A_MIN_LAMBDA)
+        n = int(thr.sum())
+        if n:
+            print(f"  λ v2 ≥ {GATE_A_MIN_LAMBDA}: {hit[thr].mean()*100:5.1f}%  (N={n})")
+        for t in (3.2, 3.5):
+            s = sel & (lam >= t)
+            if int(s.sum()):
+                print(f"  λ v2 ≥ {t}: {hit[s].mean()*100:5.1f}%  (N={int(s.sum())})")
 
 
 # ── MOD --backtest — stabilitate zone (split temporal 80/20) ─────────────────
@@ -357,12 +492,18 @@ def main():
     ap.add_argument("--min-n", type=int, default=200, help="N minim pe zonă (default 200)")
     ap.add_argument("--min-rate", type=float, default=0.70, help="rată minimă pe zonă (default 0.70)")
     ap.add_argument("--hours", type=int, default=36, help="fereastră meciuri viitoare în ore (default 36)")
-    ap.add_argument("--cap-poly", type=int, default=6, help="max ponturi/țară cu Polymarket (default 6)")
+    ap.add_argument("--cap-poly", type=int, default=0, help="max ponturi/țară cu Polymarket (default 0 = nelimitat)")
+    ap.add_argument("--gate-a-report", action="store_true", help="rata Over 0.5 pe benzi λ v2 (validare prag poarta A)")
     args = ap.parse_args()
 
     markets = ALL_MARKETS if args.market == "all" else [args.market]
 
     conn = ta.get_conn()
+    if args.gate_a_report:
+        hist = load_history(conn)
+        conn.close()
+        run_gate_a_report(hist)
+        return
     if args.backtest:
         hist = load_history(conn)
         conn.close()
