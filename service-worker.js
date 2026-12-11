@@ -1,4 +1,4 @@
-const CACHE_NAME = 'alohascan-v35'; // bump (Polymarket extern in Safari, 11.12.2026): SW network-first pt HTML/JS/CSS + rezilienta live
+const CACHE_NAME = 'alohascan-v36'; // bump (Polymarket extern fara dublura in Aloha, 11.12.2026): SW network-first pt HTML/JS/CSS + rezilienta live
 
 // External API hostnames — never intercept these
 const BYPASS_HOSTS = [

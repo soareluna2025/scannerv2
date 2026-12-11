@@ -4098,15 +4098,13 @@ setInterval(function(){
 // PM-OPEN (11.12.2026): eticheta Polymarket se deschide EXTERN, nu in fereastra din interiorul Aloha.
 // Pe iPhone cu Aloha de pe ecranul de start (navigator.standalone), iOS deschide orice link extern intr-o foaie
 // peste aplicatie; schema x-safari-https:// (iOS 17+) trimite pagina in Safari, ca aplicatie separata.
-// Daca dupa 800 ms Aloha e inca vizibila (iOS vechi), cade pe linkul normal. Android/desktop/Safari: neschimbat.
+// Fara fallback: pe iPhone, Aloha nu e ascunsa destul de repede si fallback-ul deschidea pagina si in Aloha (fix 11.12). Android/desktop/Safari: neschimbat.
 function pmUrl(slug){return 'https://polymarket.com/event/'+encodeURIComponent(slug);}
 function pmOpen(ev,a){
   var ios=false;try{ios=window.navigator.standalone===true;}catch(e){}
   if(!ios||!a||!a.href)return true;
   if(ev)ev.preventDefault();
-  var url=a.href;
-  try{window.location.href='x-safari-'+url;}catch(e){}
-  setTimeout(function(){if(!document.hidden)window.open(url,'_blank');},800);
+  try{window.location.href='x-safari-'+a.href;}catch(e){}
   return false;
 }
 window.pmUrl=pmUrl;window.pmOpen=pmOpen;

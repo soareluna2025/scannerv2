@@ -7093,6 +7093,7 @@ RULAT:  25.05.2026 ~14:55 direct pe VPS root@Aloha:~/scannerv2
   Fișiere: api/backfill.js, server.js, admin.html
   FIX1 RESUME: poziția (season_idx/league_idx/fixture_idx) deja persistată în
 [11.12 08:45] POLYMARKET EXTERN: eticheta Polymarket (Ponturi, banda, PRE-MECI, LIVE, tab PolyMarket, calendar Compus) deschide polymarket.com/event/<slug> EXTERN in Safari pe iPhone cand Aloha e de pe ecranul de start (navigator.standalone -> x-safari-https://, iOS 17+; fallback window.open dupa 800 ms daca Aloha ramane vizibila). Functii noi pmUrl()/pmOpen() in app-ui.js. polym.trade (domeniu mort) -> polymarket.com, inclusiv modificarea locala de pe VPS. SW cache v35. Click pe cartonas (deschide meciul in Aloha) neschimbat. | Commit: b1ffa2a
+[11.12 08:50] POLYMARKET EXTERN fix: scos fallback-ul window.open (pe iPhone pagina se deschidea si in Safari si in Aloha). SW v36.
     app_settings; acum savePosition se face DUPĂ FIECARE batch (nu la 50). +
     totalProcessed (contor sesiune) + _startTs. START fără param → RESUME exact.
   FIX2 STOP_AT ELIMINAT: scos auto-stop la 280k din fetchWithBackoff. Backfill
