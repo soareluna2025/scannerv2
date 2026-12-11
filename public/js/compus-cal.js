@@ -43,7 +43,7 @@ return `<div class="cc-sum"><div class="cc-sl">Dacă ies toate ${r.n}</div><div 
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 function evRow(e){
 var t=new Date(e.kickoff),hh=("0"+t.getHours()).slice(-2)+":"+("0"+t.getMinutes()).slice(-2),pct=e.p_cal!=null?Math.round(e.p_cal*100):null,
-pm=e.slug?`<a class="cc-pm" href="https://polym.trade/event/${encodeURIComponent(e.slug)}" target="_blank" rel="noopener">Polymarket</a>`:"",
+pm=e.slug?`<a class="cc-pm" href="https://polymarket.com/event/${encodeURIComponent(e.slug)}" target="_blank" rel="noopener" onclick="return window.pmOpen?pmOpen(event,this):true">Polymarket</a>`:"",
 lg=[e.league_name,e.country].filter(Boolean).map(esc).join(" · "),cf=e.confidence!=null?Math.round(e.confidence)+"%":"—";
 return `<div class="cc-ev" data-fid="${e.fixture_id}"><div class="cc-evh"><span class="cc-evt">${hh}</span><span class="cc-evm">${esc(e.home)} vs ${esc(e.away)}</span>${pm}</div><div class="cc-evk">${esc(e.market)}${pct!=null?" · "+pct+"%":""}${e.buy_price!=null?" · preț "+(Number(e.buy_price)*100).toFixed(1).replace(/\.0$/,"").replace(".",",")+"¢":""}</div><div class="cc-evd" hidden>${lg?`<div>${lg}</div>`:""}<div>Încredere: ${cf}</div></div></div>`;}
 function renderDay(p){var el=g("cc-day");if(!sel||!p){el.innerHTML="";return;}var dt=new Date(sel.y,sel.m,sel.d),n=slotsFor(dt.getDay(),p.wk,p.we),ev=window.calEv?window.calEv.onDay(sel.y,sel.m,sel.d):[];

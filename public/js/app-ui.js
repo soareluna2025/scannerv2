@@ -863,7 +863,7 @@ function renderPM(){
     var _r00=(typeof risk00Badge==='function')?risk00Badge(m.league&&m.league.id):'';   // eticheta risc 0–0: pe analizate stă în rândul de jos (STR … țară), altfel în header
     var o='';
     o+='<div class="pm-card" onclick="mdOpen('+fid+','+hid+','+aid+',this)" style="cursor:pointer;position:relative">';
-    if(m.polymarket_slug)o+='<a href="https://polym.trade/event/'+encodeURIComponent(m.polymarket_slug)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="position:absolute;top:8px;right:8px;z-index:5;display:flex;align-items:center;gap:4px;padding:3px 7px;border-radius:8px;background:#1e40af;text-decoration:none;color:#fff;font-size:10px;font-weight:700;line-height:1"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"><path d="M4 5l16-2v8L4 13zM4 13l16-2v8L4 21z"/></svg>Polymarket<svg width="10" height="10" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#22c55e"/><path d="M6.5 12.5l3.5 3.5 7.5-8" fill="none" stroke="#fff" stroke-width="3"/></svg></a>';
+    if(m.polymarket_slug)o+='<a href="'+pmUrl(m.polymarket_slug)+'" target="_blank" rel="noopener" onclick="event.stopPropagation();return pmOpen(event,this)" style="position:absolute;top:8px;right:8px;z-index:5;display:flex;align-items:center;gap:4px;padding:3px 7px;border-radius:8px;background:#1e40af;text-decoration:none;color:#fff;font-size:10px;font-weight:700;line-height:1"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"><path d="M4 5l16-2v8L4 13zM4 13l16-2v8L4 21z"/></svg>Polymarket<svg width="10" height="10" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#22c55e"/><path d="M6.5 12.5l3.5 3.5 7.5-8" fill="none" stroke="#fff" stroke-width="3"/></svg></a>';
     o+='<div class="pm-header">';
     o+='<div class="pm-kickoff"><button class="star-btn'+(isFav(fid)?' active':'')+'" onclick="event.stopPropagation();toggleFavPM('+fid+',this)">'+(isFav(fid)?'⭐':'☆')+'</button>'+flag+lg+(enr?'':_r00)+' · '+matchStatusLabel(m)+'</div>';
     o+=mrRow(
@@ -4095,12 +4095,28 @@ setInterval(function(){
   }catch(e){}
 },30*60*1000);
 
+// PM-OPEN (11.12.2026): eticheta Polymarket se deschide EXTERN, nu in fereastra din interiorul Aloha.
+// Pe iPhone cu Aloha de pe ecranul de start (navigator.standalone), iOS deschide orice link extern intr-o foaie
+// peste aplicatie; schema x-safari-https:// (iOS 17+) trimite pagina in Safari, ca aplicatie separata.
+// Daca dupa 800 ms Aloha e inca vizibila (iOS vechi), cade pe linkul normal. Android/desktop/Safari: neschimbat.
+function pmUrl(slug){return 'https://polymarket.com/event/'+encodeURIComponent(slug);}
+function pmOpen(ev,a){
+  var ios=false;try{ios=window.navigator.standalone===true;}catch(e){}
+  if(!ios||!a||!a.href)return true;
+  if(ev)ev.preventDefault();
+  var url=a.href;
+  try{window.location.href='x-safari-'+url;}catch(e){}
+  setTimeout(function(){if(!document.hidden)window.open(url,'_blank');},800);
+  return false;
+}
+window.pmUrl=pmUrl;window.pmOpen=pmOpen;
+
 // PM-LIVE-BADGE: insigna Polymarket pe cartonasele LIVE (harta fixture_id -> slug din /api/polymarket-links)
 window._pmLinks=window._pmLinks||{};
 function _pmInline(fid,goals){
   var sl=window._pmLinks&&window._pmLinks[fid];
   if(!sl)return '';
-  var _a='<a href="https://polym.trade/event/'+encodeURIComponent(sl)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="display:inline-flex;align-items:center;gap:4px;margin-right:8px;padding:3px 7px;border-radius:8px;background:#1e40af;text-decoration:none;color:#fff;font-size:10px;font-weight:700;line-height:1"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"><path d="M4 5l16-2v8L4 13zM4 13l16-2v8L4 21z"/></svg>Polymarket<svg width="10" height="10" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#22c55e"/><path d="M6.5 12.5l3.5 3.5 7.5-8" fill="none" stroke="#fff" stroke-width="3"/></svg></a>';
+  var _a='<a href="'+pmUrl(sl)+'" target="_blank" rel="noopener" onclick="event.stopPropagation();return pmOpen(event,this)" style="display:inline-flex;align-items:center;gap:4px;margin-right:8px;padding:3px 7px;border-radius:8px;background:#1e40af;text-decoration:none;color:#fff;font-size:10px;font-weight:700;line-height:1"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"><path d="M4 5l16-2v8L4 13zM4 13l16-2v8L4 21z"/></svg>Polymarket<svg width="10" height="10" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#22c55e"/><path d="M6.5 12.5l3.5 3.5 7.5-8" fill="none" stroke="#fff" stroke-width="3"/></svg></a>';
   if(goals===undefined)return _a;   // pre-meci/ponturi: neschimbat
   return '<span style="display:inline-flex;flex-direction:column;align-items:center;gap:3px;margin-right:8px">'+_pmLivePx(fid,goals)+_a.replace('margin-right:8px;','position:relative;top:3px;margin-right:0;')+'</span>';
 }
