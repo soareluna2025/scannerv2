@@ -12,11 +12,10 @@ LAMBDA = EXCLUSIV λ v2 (decizie 10.12.2026, aceeași valoare ca pe cartonașe):
     lambda_v2_daily.py (aceleași constante/actualizări). Valoarea unui meci se ia ÎNAINTE de a-i
     folosi rezultatul (point-in-time, zero leakage). Echipă cu < MIN_GAMES meciuri → fără λ v2.
 
-DOUĂ PORȚI (doar meciuri cu Polymarket):
-  A) λ v2 total ≥ 3.0  → intră automat, piața Over 0.5 (procentul = rata istorică Over 0.5 în
-     banda λ v2 a meciului: ligă×bandă dacă are ≥ GATE_A_MIN_N meciuri, altfel toate ligile).
-  B) benzile ligă×bandă λ v2 (N ≥ --min-n, rată ≥ --min-rate) — logica veche, mutată pe λ v2.
-Fără plafon de număr pe țară pentru ponturile cu Polymarket (--cap-poly 0 = nelimitat).
+DOUĂ CRITERII, amândouă obligatorii (nimic altceva nu intră):
+  1) meciul există pe Polymarket;
+  2) λ v2 total ≥ 3.0.
+Piața afișată: Over 0.5.
 
 READ-ONLY pe DB (doar SELECT). NU atinge enrich/ml-predict/scoring/calibrare/
 frontend/cron. Conexiunea (.env + psycopg2) e REFOLOSITĂ din ml/test_accuracy.py.
@@ -298,56 +297,22 @@ def gate_a_rates(hist):
     return by_lb, by_b
 
 
-def select_today(hist, future, markets, min_n, min_rate, poly_ids=None, cap_poly=0, cap_other=2, over05_excl=frozenset(),
-                 gate_a_min=GATE_A_MIN_LAMBDA):
-    rel = {m: build_reliability(hist, m, min_n, min_rate) for m in markets}
+def select_today(hist, future, poly_ids, gate_a_min=GATE_A_MIN_LAMBDA):
+    """DOAR două criterii: meciul există pe Polymarket ȘI λ v2 total ≥ prag. Piața = Over 0.5,
+    procentul = rata istorică din banda λ v2 (ligă×bandă dacă are ≥ GATE_A_MIN_N meciuri, altfel toate ligile)."""
     ga_lb, ga_b = gate_a_rates(hist)
-    poly_ids = poly_ids or set()
-    best_per_fixture = {}
+    out = []
     for _, row in future.iterrows():
-        lid = row["league_id"]
-        best = None
-        for m in markets:
-            lamv = _future_lam(row, m)
-            band = band_of(lamv, MARKETS[m]["bands"]) if lamv is not None else None
-            zone = rel[m].get((lid, band)) if band is not None else None
-            if zone is None:
-                zone = rel[m].get((lid, "__general__"))
-            if zone is None:
-                continue
-            R, N = zone
-            if best is None or R > best["R"]:
-                best = _pick(row, lid, m, R, N, band or "general", "B")
-        # Over 0.5 nerecomandat in ligile cu 0-0 frecvent / cupe: meciul nu mai primeste pont daca Over 0.5 era piata aleasa.
-        # Alte piete aleasa (gazde/oaspeti/over15) raman neschimbate -> mixul de piete nu se schimba.
-        # (Lista e OPRITĂ în public/over05_exclusions.json; poarta A nu o aplică: meciurile „risc 0–0” rămân în ponturi.)
-        if best is not None and best["market"] == "over05" and lid in over05_excl:
-            best = None
-        # POARTA A: λ v2 total ≥ prag + Polymarket → intră sigur (Over 0.5), chiar dacă banda B nu l-a ales.
         lam_tot = _lam_total(row)
-        if best is None and lam_tot is not None and lam_tot >= gate_a_min and int(row["fixture_id"]) in poly_ids:
-            band = band_of(lam_tot, TOTAL_BANDS)
-            zone = ga_lb.get((lid, band))
-            if zone is None or zone[1] < GATE_A_MIN_N:
-                zone = ga_b.get(band)
-            if zone is not None:   # fără istoric pe bandă nu avem procent de afișat → nu inventăm unul
-                best = _pick(row, lid, "over05", zone[0], zone[1], band, "A")
-        if best is not None:
-            best_per_fixture[row["fixture_id"]] = best
-    picks = sorted(best_per_fixture.values(),
-                   key=lambda d: (int(d["fixture_id"]) in poly_ids, d["R"]), reverse=True)
-    out, cc_poly, cc_other = [], {}, {}
-    for p in picks:
-        is_poly = int(p["fixture_id"]) in poly_ids
-        if poly_ids and not is_poly:
-            continue   # DOAR ponturile cu Polymarket ajung in fisier (banda/pagina le arata oricum doar pe acestea)
-        # Ponturile cu Polymarket: FĂRĂ plafon (cap_poly <= 0). Fallback (polymarket_links indisponibil): 2/țară ca înainte.
-        cc, cap = (cc_poly, cap_poly) if is_poly else (cc_other, cap_other if poly_ids else 2)
-        ckey = p.get("country") if p.get("country") else ("__none__", p["fixture_id"])
-        if cap > 0 and cc.get(ckey, 0) >= cap:
+        if lam_tot is None or lam_tot < gate_a_min or int(row["fixture_id"]) not in poly_ids:
             continue
-        out.append(p)
-        cc[ckey] = cc.get(ckey, 0) + 1
+        lid = row["league_id"]
+        band = band_of(lam_tot, TOTAL_BANDS)
+        zone = ga_lb.get((lid, band))
+        if zone is None or zone[1] < GATE_A_MIN_N:
+            zone = ga_b.get(band)
+        if zone is not None:   # fără istoric pe bandă nu avem procent de afișat → nu inventăm unul
+            out.append(_pick(row, lid, "over05", zone[0], zone[1], band, "A"))
     return out
 
 
@@ -405,8 +370,7 @@ def print_diagnostic(picks):
         lt = f"{p['lam_total']:.2f}" if p.get("lam_total") is not None else "—"
         print(f"{p['R']*100:>5.1f} {p['N']:>7}  {MARKET_LABEL[p['market']]:<18} "
               f"{p['band']:>8} {lt:>5} {p.get('gate','?')}  {p['home']} - {p['away']} [{p['league_name']}]")
-    print(f"Poarta A (λ v2 ≥ {GATE_A_MIN_LAMBDA}): {sum(1 for p in picks if p.get('gate') == 'A')} | "
-          f"Poarta B (benzi): {sum(1 for p in picks if p.get('gate') == 'B')}")
+    print(f"Total (Polymarket + λ v2 ≥ {GATE_A_MIN_LAMBDA}): {len(picks)}")
 
 
 def run_gate_a_report(hist):
@@ -514,8 +478,7 @@ def main():
     future = load_future(conn, args.hours)
     poly_ids = load_poly_ids(conn)
     conn.close()
-    picks = select_today(hist, future, markets, args.min_n, args.min_rate, poly_ids, args.cap_poly,
-                         over05_excl=load_over05_exclusions())
+    picks = select_today(hist, future, poly_ids)
     if args.write:
         write_json(picks)
     else:
