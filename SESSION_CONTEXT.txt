@@ -7877,3 +7877,5 @@ NU implementa fără parcurgerea pașilor de mai sus.
 [13.12 13:35] - PONTURI: preturile Polymarket se cer pentru toate ponturile (pachete de 40). Nou: ml/whitelist_compare.mjs + .py (read-only: meciuri Polymarket 36h whitelist vs in afara, λ v2>=3). Testat cu date simulate. | Commit: 9a4e0e9
 [13.12 13:40] - PONTURI (decizie Vlad 13.12): prag λ v2 coborat 3.0 -> 2.9 (Polymarket ramane obligatoriu, fereastra 36h, whitelist neschimbat). | Commit: be7d51f
 [13.12 14:00] - ECRANUL MECIULUI pe λ v2 (decizie Vlad 13.12, reversibil): public/js/app-ui.js, doar afisare (Predictii Poisson + calibrarea de sub ele + Probabilitate marcare non-live). Fara v2 -> cifrele vechi, eticheta "formula veche". Scor de incredere, ML, LIVE, formule backend NEATINSE. Testat in browser cu date simulate. Revenire: git revert f7589fe | Commit: f7589fe
+
+[14.12 01:30] - Transmitere manuala ponturi catre serviciu extern (api/transmit.js, utils/transmit-core.js, js/transmit.js, tabel transmit_matches; secrete TRANSMIT_BASE_URL/TRANSMIT_TOKEN). Pe branch feat-transmit-ponturi, NEUNIT in main | testat izolat (PostgreSQL local + serviciu simulat)

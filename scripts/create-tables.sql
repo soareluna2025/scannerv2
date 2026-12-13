@@ -1211,6 +1211,23 @@ CREATE TABLE IF NOT EXISTS calendar_events (
 );
 ALTER TABLE calendar_events ADD COLUMN IF NOT EXISTS buy_price NUMERIC, ADD COLUMN IF NOT EXISTS price_at TIMESTAMPTZ;
 
+-- Meciuri selectate din Ponturi si transmise serviciului extern (api/transmit.js).
+CREATE TABLE IF NOT EXISTS transmit_matches (
+  fixture_id  BIGINT PRIMARY KEY,
+  state       TEXT NOT NULL DEFAULT 'active',   -- active | removing
+  kickoff     TIMESTAMPTZ NOT NULL,
+  data        JSONB NOT NULL,                   -- ultima stare cunoscuta a meciului
+  data_hash   TEXT,
+  sent_hash   TEXT,                             -- ce a confirmat serviciul extern
+  attempted   BOOLEAN NOT NULL DEFAULT FALSE,   -- s-a incercat macar un POST (atunci retragerea cere DELETE)
+  sent_at     TIMESTAMPTZ,
+  checked_at  TIMESTAMPTZ,                      -- ultima verificare /fixtures
+  attempts    INTEGER NOT NULL DEFAULT 0,
+  next_try_at TIMESTAMPTZ,
+  last_error  TEXT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- ================================================================
 --  VERIFICARE
 -- ================================================================
