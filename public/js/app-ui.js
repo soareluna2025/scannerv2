@@ -2096,6 +2096,11 @@ function calcScoringProbability(d,side){
     if(v==null||v==='N/A'||v==='')return null;
     var n=parseFloat(v);return isFinite(n)?n:null;
   };
+  var _v2=_lamBase((fix.fixture&&fix.fixture.id)||(_md&&_md.fixtureId));
+  if(!isLive&&_v2&&isFinite(_v2[idx])){
+    var _s=clamp((1-Math.exp(-_v2[idx]))*100,0,100);
+    return {prob:Math.round(_s),factors:[{k:'poisson',w:1,s:_s,lam:_v2[idx]}],isLive:false};
+  }
   var factors=[];
   // 1. Formă ofensivă (25%) — % meciuri în care a marcat (fallback medie goluri)
   var rate=side==='home'?en.homeScoreRate:en.awayScoreRate;
@@ -2280,6 +2285,38 @@ function applyScoringExpanded(){
 function mdToggleScoreExp(side){
   _scoringExpanded=(_scoringExpanded===side)?null:side;
   applyScoringExpanded();
+}
+
+// ── ECRANUL MECIULUI PE λ v2 (13.12.2026) — DOAR afisare. Formulele vechi, scorul de incredere si LIVE raman neschimbate.
+// Intoarce copia lui en cu λ si probabilitatile recalculate (Poisson simplu) din λ v2; fara v2 -> en neschimbat.
+function _mdV2Stats(en,fid){
+  var v=_lamBase(fid);
+  if(!v||v.length<2||!isFinite(v[0])||!isFinite(v[1]))return en;
+  var lh=v[0],la=v[1],dist=function(l){var a=[Math.exp(-l)];for(var k=1;k<=20;k++)a.push(a[k-1]*l/k);return a;};
+  var H=dist(lh),A=dist(la),w=0,dr=0,l=0,o15=0,o25=0;
+  for(var i=0;i<H.length;i++)for(var j=0;j<A.length;j++){
+    var p=H[i]*A[j];
+    if(i>j)w+=p;else if(i===j)dr+=p;else l+=p;
+    if(i+j>=2)o15+=p;
+    if(i+j>=3)o25+=p;
+  }
+  var t=w+dr+l,pc=function(x){return Math.round(x*100);};
+  var hw=pc(w/t),d=pc(dr/t),aw=pc(l/t);
+  return Object.assign({},en,{_v2:true,lambdaHome:lh,lambdaAway:la,lambdaTotal:lh+la,
+    over15Prob:pc(o15),over25Prob:pc(o25),ggProb:pc((1-H[0])*(1-A[0])),
+    homeScoreRate:pc(1-H[0]),awayScoreRate:pc(1-A[0]),
+    homeWin:hw,draw:d,awayWin:aw,dc1x:Math.min(100,hw+d),dcx2:Math.min(100,aw+d)});
+}
+// λ v2 pentru meciul deschis, daca nu e deja in cache; dupa raspuns redeseneaza ecranul.
+var _mdV2Asked={};
+function _mdV2Load(fid){
+  if(!fid||_lamBase(fid)||_mdV2Asked[fid])return;
+  _mdV2Asked[fid]=1;
+  fetch('/api/pre-lambda?ids='+fid).then(function(r){return r.json();}).then(function(d){
+    if(!d||!d.ok||!d.v2||!d.v2[fid]){return;}
+    window._preLamV2[fid]=d.v2[fid];
+    if(_md.tabIdx===0&&String(_md.fixtureId)===String(fid))mdRender();
+  }).catch(function(){delete _mdV2Asked[fid];});
 }
 
 function mdRenderSumar(d){
@@ -2712,17 +2749,19 @@ function mdRenderSumar(d){
   // dacă enrich-ul de încredere lipsește (ex. meci NS din zile viitoare). Când
   // confidenceScore lipsește dar λ există → marcăm „date parțiale" (cercul % rămâne
   // ascuns, fiind gated separat pe confidenceScore mai sus).
-  if(en.over15Prob!=null){
-    var _lambdaStale=Number(en.lambdaTotal||0)<0.5;
-    var _partialData=(en.confidenceScore==null);
+  _mdV2Load(fk);
+  var pp=_mdV2Stats(en,fk);
+  if(pp.over15Prob!=null){
+    var _lambdaStale=Number(pp.lambdaTotal||0)<0.5;
+    var _partialData=(pp.confidenceScore==null);
     // Live + meciul a progresat = Poisson pre-meci nu mai e relevant
     var _liveProgressed = isLive && (mn > 15 || (hg + ag) > 0);
-    out+='<div class="md-section"><div class="md-section-title">Predicții Poisson <span style="font-size:10px;color:var(--mu);font-weight:400">(pre-meci)</span>'
+    out+='<div class="md-section"><div class="md-section-title">Predicții Poisson <span style="font-size:10px;color:var(--mu);font-weight:400">(pre-meci · '+(pp._v2?'λ v2':'formula veche')+')</span>'
       +(_partialData?' <span style="font-size:10px;color:#fbbf24;font-weight:400">· date parțiale</span>':'')
       +'</div>';
     if(_lambdaStale){
       out+='<div style="padding:12px;background:rgba(245,158,11,0.1);border-left:3px solid #f59e0b;border-radius:6px;font-size:12px;color:#fbbf24;">';
-      out+='⚠ Predicțiile Poisson nu sunt fiabile pentru acest meci (λ='+Number(en.lambdaTotal||0).toFixed(2)+' indică date pre-meci incomplete sau corupte). Folosește NGP de mai sus pentru deciziile live.';
+      out+='⚠ Predicțiile Poisson nu sunt fiabile pentru acest meci (λ='+Number(pp.lambdaTotal||0).toFixed(2)+' indică date pre-meci incomplete sau corupte). Folosește NGP de mai sus pentru deciziile live.';
       out+='</div>';
     } else if(_liveProgressed){
       out+='<div style="padding:12px;background:rgba(239,68,68,0.08);border-left:3px solid #ef4444;border-radius:6px;font-size:12px;color:#fca5a5;">';
@@ -2730,50 +2769,50 @@ function mdRenderSumar(d){
       out+='</div>';
       out+='<details style="margin-top:8px"><summary style="cursor:pointer;font-size:11px;color:var(--mu);padding:4px 0">Vezi totuși predicțiile pre-meci →</summary>';
       out+='<div class="md-prob-row" style="margin-top:8px;opacity:0.6">';
-      out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(en.over15Prob)+'">'+pctTxt(en.over15Prob)+'</div><div class="md-prob-lbl">Over 1.5</div></div>';
-      out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(en.over25Prob)+'">'+pctTxt(en.over25Prob)+'</div><div class="md-prob-lbl">Over 2.5</div></div>';
-      out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(en.ggProb)+'">'+pctTxt(en.ggProb)+'</div><div class="md-prob-lbl">GG</div></div>';
+      out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(pp.over15Prob)+'">'+pctTxt(pp.over15Prob)+'</div><div class="md-prob-lbl">Over 1.5</div></div>';
+      out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(pp.over25Prob)+'">'+pctTxt(pp.over25Prob)+'</div><div class="md-prob-lbl">Over 2.5</div></div>';
+      out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(pp.ggProb)+'">'+pctTxt(pp.ggProb)+'</div><div class="md-prob-lbl">GG</div></div>';
       out+='</div>';
       out+='<div class="md-prob-row" style="opacity:0.6">';
-      out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(en.homeScoreRate)+'">'+(en.homeScoreRate!=null?en.homeScoreRate+'%':'—')+'</div><div class="md-prob-lbl">Gazde marcheaza</div></div>';
-      out+='<div class="md-prob"><div class="md-prob-val" style="color:var(--mu2)">'+Number(en.lambdaTotal||0).toFixed(2)+'</div><div class="md-prob-lbl">λ Total</div></div>';
-      out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(en.awayScoreRate)+'">'+(en.awayScoreRate!=null?en.awayScoreRate+'%':'—')+'</div><div class="md-prob-lbl">Oaspeti marcheaza</div></div>';
+      out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(pp.homeScoreRate)+'">'+(pp.homeScoreRate!=null?pp.homeScoreRate+'%':'—')+'</div><div class="md-prob-lbl">Gazde marcheaza</div></div>';
+      out+='<div class="md-prob"><div class="md-prob-val" style="color:var(--mu2)">'+Number(pp.lambdaTotal||0).toFixed(2)+'</div><div class="md-prob-lbl">λ Total</div></div>';
+      out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(pp.awayScoreRate)+'">'+(pp.awayScoreRate!=null?pp.awayScoreRate+'%':'—')+'</div><div class="md-prob-lbl">Oaspeti marcheaza</div></div>';
       out+='</div></details>';
     } else {
       out+='<div class="md-prob-row">';
-      out+='<div class="md-prob"><div class="md-prob-val" id="mdpv_'+fk+'_o15" style="color:'+ec(en.over15Prob)+'">'+pctTxt(en.over15Prob)+'</div><div class="md-prob-lbl">Over 1.5</div></div>';
-      out+='<div class="md-prob"><div class="md-prob-val" id="mdpv_'+fk+'_o25" style="color:'+ec(en.over25Prob)+'">'+pctTxt(en.over25Prob)+'</div><div class="md-prob-lbl">Over 2.5</div></div>';
-      out+='<div class="md-prob"><div class="md-prob-val" id="mdpv_'+fk+'_gg" style="color:'+ec(en.ggProb)+'">'+pctTxt(en.ggProb)+'</div><div class="md-prob-lbl">GG</div></div>';
+      out+='<div class="md-prob"><div class="md-prob-val" id="mdpv_'+fk+'_o15" style="color:'+ec(pp.over15Prob)+'">'+pctTxt(pp.over15Prob)+'</div><div class="md-prob-lbl">Over 1.5</div></div>';
+      out+='<div class="md-prob"><div class="md-prob-val" id="mdpv_'+fk+'_o25" style="color:'+ec(pp.over25Prob)+'">'+pctTxt(pp.over25Prob)+'</div><div class="md-prob-lbl">Over 2.5</div></div>';
+      out+='<div class="md-prob"><div class="md-prob-val" id="mdpv_'+fk+'_gg" style="color:'+ec(pp.ggProb)+'">'+pctTxt(pp.ggProb)+'</div><div class="md-prob-lbl">GG</div></div>';
       out+='</div>';
       out+='<div class="md-prob-row">';
-      out+='<div class="md-prob"><div class="md-prob-val" id="mdpv_'+fk+'_hsc" style="color:'+ec(en.homeScoreRate)+'">'+(en.homeScoreRate!=null?en.homeScoreRate+'%':'—')+'</div><div class="md-prob-lbl">Gazde marcheaza</div></div>';
-      out+='<div class="md-prob"><div class="md-prob-val" id="mdpv_'+fk+'_lt" style="color:var(--mu2)">'+Number(en.lambdaTotal||0).toFixed(2)+'</div><div class="md-prob-lbl">λ Total</div></div>';
-      out+='<div class="md-prob"><div class="md-prob-val" id="mdpv_'+fk+'_asc" style="color:'+ec(en.awayScoreRate)+'">'+(en.awayScoreRate!=null?en.awayScoreRate+'%':'—')+'</div><div class="md-prob-lbl">Oaspeti marcheaza</div></div>';
+      out+='<div class="md-prob"><div class="md-prob-val" id="mdpv_'+fk+'_hsc" style="color:'+ec(pp.homeScoreRate)+'">'+(pp.homeScoreRate!=null?pp.homeScoreRate+'%':'—')+'</div><div class="md-prob-lbl">Gazde marcheaza</div></div>';
+      out+='<div class="md-prob"><div class="md-prob-val" id="mdpv_'+fk+'_lt" style="color:var(--mu2)">'+Number(pp.lambdaTotal||0).toFixed(2)+'</div><div class="md-prob-lbl">λ Total</div></div>';
+      out+='<div class="md-prob"><div class="md-prob-val" id="mdpv_'+fk+'_asc" style="color:'+ec(pp.awayScoreRate)+'">'+(pp.awayScoreRate!=null?pp.awayScoreRate+'%':'—')+'</div><div class="md-prob-lbl">Oaspeti marcheaza</div></div>';
       out+='</div>';
       // FIX 2 — λ split per echipă (date deja calculate, neexpuse anterior)
-      if(en.lambdaHome!=null||en.lambdaAway!=null){
+      if(pp.lambdaHome!=null||pp.lambdaAway!=null){
         out+='<div class="md-prob-row">';
-        out+='<div class="md-prob"><div class="md-prob-val" style="color:var(--mu2)">'+Number(en.lambdaHome||0).toFixed(2)+'</div><div class="md-prob-lbl">λ Gazde</div></div>';
-        out+='<div class="md-prob"><div class="md-prob-val" style="color:var(--mu2)">'+Number(en.lambdaAway||0).toFixed(2)+'</div><div class="md-prob-lbl">λ Oaspeți</div></div>';
+        out+='<div class="md-prob"><div class="md-prob-val" style="color:var(--mu2)">'+Number(pp.lambdaHome||0).toFixed(2)+'</div><div class="md-prob-lbl">λ Gazde</div></div>';
+        out+='<div class="md-prob"><div class="md-prob-val" style="color:var(--mu2)">'+Number(pp.lambdaAway||0).toFixed(2)+'</div><div class="md-prob-lbl">λ Oaspeți</div></div>';
         out+='</div>';
       }
       // FIX 3 — 1X2 medalions + Double Chance (dc1x, dcx2 deja calculate)
-      if(en.homeWin!=null){
+      if(pp.homeWin!=null){
         out+='<div class="md-prob-row">';
-        out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(en.homeWin)+'">'+pctTxt(en.homeWin)+'</div><div class="md-prob-lbl">1 (Gazde)</div></div>';
-        out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(en.draw)+'">'+pctTxt(en.draw)+'</div><div class="md-prob-lbl">X (Egal)</div></div>';
-        out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(en.awayWin)+'">'+pctTxt(en.awayWin)+'</div><div class="md-prob-lbl">2 (Oaspeți)</div></div>';
+        out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(pp.homeWin)+'">'+pctTxt(pp.homeWin)+'</div><div class="md-prob-lbl">1 (Gazde)</div></div>';
+        out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(pp.draw)+'">'+pctTxt(pp.draw)+'</div><div class="md-prob-lbl">X (Egal)</div></div>';
+        out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(pp.awayWin)+'">'+pctTxt(pp.awayWin)+'</div><div class="md-prob-lbl">2 (Oaspeți)</div></div>';
         out+='</div>';
       }
-      if(en.dc1x!=null||en.dcx2!=null){
+      if(pp.dc1x!=null||pp.dcx2!=null){
         out+='<div class="md-prob-row">';
-        out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(en.dc1x)+'">'+Math.round(en.dc1x||0)+'%</div><div class="md-prob-lbl">1X</div></div>';
-        out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(en.dcx2)+'">'+Math.round(en.dcx2||0)+'%</div><div class="md-prob-lbl">X2</div></div>';
+        out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(pp.dc1x)+'">'+Math.round(pp.dc1x||0)+'%</div><div class="md-prob-lbl">1X</div></div>';
+        out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(pp.dcx2)+'">'+Math.round(pp.dcx2||0)+'%</div><div class="md-prob-lbl">X2</div></div>';
         out+='</div>';
       }
       // Badge LOW/MED/HIGH derivat din confidenceScore (pragurile noi 70/55)
-      if(en.confidenceScore!=null){
-        var _csMd=en.confidenceScore;
+      if(pp.confidenceScore!=null){
+        var _csMd=pp.confidenceScore;
         var _cbMd=_csMd>=70?'HIGH':_csMd>=55?'MED':'LOW';
         out+='<div style="text-align:center;margin-top:6px"><span class="badge-conf '+_cbMd+'">Incredere: '+_cbMd+'</span></div>';
       }
@@ -2783,23 +2822,23 @@ function mdRenderSumar(d){
 
   // FIX 4 — PIEȚE SPECIALE (cărți / cornere, deja calculate de enrich)
   (function(){
-    var hasCards=(en.cardsOver35!=null&&en.cardsOver35>0)||(en.cardsOver45!=null&&en.cardsOver45>0);
-    var hasCorn =(en.cornersOver85!=null&&en.cornersOver85>0)||(en.cornersOver95!=null&&en.cornersOver95>0);
+    var hasCards=(pp.cardsOver35!=null&&pp.cardsOver35>0)||(pp.cardsOver45!=null&&pp.cardsOver45>0);
+    var hasCorn =(pp.cornersOver85!=null&&pp.cornersOver85>0)||(pp.cornersOver95!=null&&pp.cornersOver95>0);
     if(!hasCards&&!hasCorn)return;
     out+='<div class="md-section"><div class="md-section-title">Piețe Speciale</div>';
     if(hasCards){
       // BUG FIX: poissonProbOver returnează deja 0-100 (vezi calc-utils.js).
       // Înmulțirea cu 100 producea valori 7500% etc. Folosim direct valoarea.
-      var c35=Math.round(+en.cardsOver35||0);
-      var c45=Math.round(+en.cardsOver45||0);
+      var c35=Math.round(+pp.cardsOver35||0);
+      var c45=Math.round(+pp.cardsOver45||0);
       out+='<div class="md-prob-row">';
       out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(c35)+'">'+c35+'%</div><div class="md-prob-lbl">🟨 Cărți Over 3.5</div></div>';
       out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(c45)+'">'+c45+'%</div><div class="md-prob-lbl">🟨 Cărți Over 4.5</div></div>';
       out+='</div>';
     }
     if(hasCorn){
-      var k85=Math.round(+en.cornersOver85||0);
-      var k95=Math.round(+en.cornersOver95||0);
+      var k85=Math.round(+pp.cornersOver85||0);
+      var k95=Math.round(+pp.cornersOver95||0);
       out+='<div class="md-prob-row">';
       out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(k85)+'">'+k85+'%</div><div class="md-prob-lbl">📐 Cornere Over 8.5</div></div>';
       out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(k95)+'">'+k95+'%</div><div class="md-prob-lbl">📐 Cornere Over 9.5</div></div>';
@@ -2809,8 +2848,8 @@ function mdRenderSumar(d){
   })();
 
   // ── CALIBRARE CU COTE REALE ───────────────────────────────────────
-  if(en.homeWin!=null||en.over15Prob!=null){
-    var _lH=+(en.lambdaHome)||1.3, _lA=+(en.lambdaAway)||1.1;
+  if(pp.homeWin!=null||pp.over15Prob!=null){
+    var _lH=+(pp.lambdaHome)||1.3, _lA=+(pp.lambdaAway)||1.1;
     out+='<div class="md-section">';
     out+='<div class="md-section-title">🔄 Calibrare cu cote reale</div>';
     out+='<div style="font-size:10px;color:var(--mu);margin-bottom:14px">Introdu cotele 1/X/2 de la bookmaker. Sistemul recalculează λ și actualizează <b>toate piețele</b>.</div>';
@@ -2824,13 +2863,13 @@ function mdRenderSumar(d){
     out+='</div>';
     out+='<div id="mev_res_'+fk+'"'
       +' data-lh="'+_lH+'" data-la="'+_lA+'"'
-      +' data-hw="'+(en.homeWin||'')+'" data-dr="'+(en.draw||'')+'" data-aw="'+(en.awayWin||'')+'"'
-      +' data-o15="'+(en.over15Prob!=null?Math.round(en.over15Prob):'')+'"'
-      +' data-o25="'+(en.over25Prob!=null?Math.round(en.over25Prob):'')+'"'
-      +' data-gg="'+(en.ggProb!=null?Math.round(en.ggProb):'')+'"'
-      +' data-hsc="'+(en.homeScoreRate||'')+'" data-asc="'+(en.awayScoreRate||'')+'"'
-      +' data-lt="'+Number(en.lambdaTotal||0).toFixed(2)+'"'
-      +' data-cs="'+(en.confidenceScore!=null?en.confidenceScore:'')+'"'
+      +' data-hw="'+(pp.homeWin||'')+'" data-dr="'+(pp.draw||'')+'" data-aw="'+(pp.awayWin||'')+'"'
+      +' data-o15="'+(pp.over15Prob!=null?Math.round(pp.over15Prob):'')+'"'
+      +' data-o25="'+(pp.over25Prob!=null?Math.round(pp.over25Prob):'')+'"'
+      +' data-gg="'+(pp.ggProb!=null?Math.round(pp.ggProb):'')+'"'
+      +' data-hsc="'+(pp.homeScoreRate||'')+'" data-asc="'+(pp.awayScoreRate||'')+'"'
+      +' data-lt="'+Number(pp.lambdaTotal||0).toFixed(2)+'"'
+      +' data-cs="'+(pp.confidenceScore!=null?pp.confidenceScore:'')+'"'
       +' data-po="'+(_poOrig!=null?_poOrig:'')+'"'
       +' data-pow="'+_powVal+'">'
       +'<div style="color:var(--mu);font-size:11px;padding:6px 0">Introdu cotele pentru 1, X și 2 →</div></div>';
