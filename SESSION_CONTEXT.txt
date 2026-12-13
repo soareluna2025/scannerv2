@@ -7874,3 +7874,4 @@ NU implementa fără parcurgerea pașilor de mai sus.
 
 [13.12 13:20] - PONTURI (decizie Vlad 13.12): DOAR doua criterii — meciul e pe Polymarket SI λ v2 total >= 3.0. Scoase benzile liga×banda (poarta B); toate ponturile sunt Over 0.5. Modificat ml/daily_picks.py. Testat pe date sintetice. | Commit: a95b5f7
 [13.12 13:30] - PONTURI: logo-urile se iau pe team_id, nu pe nume (nume neunic: Arsenal, Inter); fallback media.api-sports.io/football/teams/{id}.png. ml/daily_picks.py. Testat pe PG local. | Commit: a4e3c66
+[13.12 13:35] - PONTURI: preturile Polymarket se cer pentru toate ponturile (pachete de 40). Nou: ml/whitelist_compare.mjs + .py (read-only: meciuri Polymarket 36h whitelist vs in afara, λ v2>=3). Testat cu date simulate. | Commit: 9a4e0e9
