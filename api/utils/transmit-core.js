@@ -94,6 +94,11 @@ export function applyFixture(prev, m) {
     minute: (status === 'live' || status === 'half_time' || status === 'interrupted') ? (m.fixture?.status?.elapsed ?? null) : null,
     added_time: status === 'live' ? (m.fixture?.status?.extra ?? null) : null,
   };
+  // Logo: daca pontul nu il are, il luam din fluxul API-Football.
+  for (const [key, side] of [['home_team', 'home'], ['away_team', 'away']]) {
+    const logo = m.teams?.[side]?.logo;
+    if (logo && !next[key].logo) next[key] = { ...next[key], logo };
+  }
   // Fara lista de evenimente pastram ce aveam: nu inventam zerouri peste date reale.
   if (Array.isArray(m.events) && m.events.length) {
     Object.assign(next, cardsAndGoals(m.events, m.teams?.home?.id ?? prev.home_team.id, score));
