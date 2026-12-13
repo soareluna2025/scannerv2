@@ -74,12 +74,12 @@ ALL_MARKETS = ["gazde", "oaspeti", "over15", "over05"]
 
 
 QUERY_FUTURE = """
-SELECT f.fixture_id, f.match_date AS kickoff, f.home_team_id AS home_id, f.away_team_id AS away_id, f.home_team_name AS home_team, f.away_team_name AS away_team, f.league_id, l.name AS league_name, l.country AS country, l.flag AS flag, th.logo AS home_logo, ta.logo AS away_logo, v.lambda_home, v.lambda_away
+SELECT f.fixture_id, f.match_date AS kickoff, f.home_team_id AS home_id, f.away_team_id AS away_id, f.home_team_name AS home_team, f.away_team_name AS away_team, f.league_id, l.name AS league_name, l.country AS country, l.flag AS flag, COALESCE(NULLIF(th.logo,''), 'https://media.api-sports.io/football/teams/' || f.home_team_id || '.png') AS home_logo, COALESCE(NULLIF(ta.logo,''), 'https://media.api-sports.io/football/teams/' || f.away_team_id || '.png') AS away_logo, v.lambda_home, v.lambda_away
 FROM fixtures f
 LEFT JOIN lambda_v2 v ON v.fixture_id=f.fixture_id
 LEFT JOIN leagues l ON l.league_id=f.league_id
-LEFT JOIN LATERAL (SELECT logo FROM teams WHERE name=f.home_team_name LIMIT 1) th ON TRUE
-LEFT JOIN LATERAL (SELECT logo FROM teams WHERE name=f.away_team_name LIMIT 1) ta ON TRUE
+LEFT JOIN teams th ON th.team_id=f.home_team_id   -- pe ID: numele nu e unic (Arsenal, Inter)
+LEFT JOIN teams ta ON ta.team_id=f.away_team_id
 WHERE f.match_date >= NOW() AND f.match_date < NOW() + (%(hours)s || $$ hours $$)::interval
 ORDER BY f.match_date ASC
 """
@@ -190,7 +190,7 @@ def load_future(conn, hours):
     df = pd.read_sql(QUERY_FUTURE, conn, params={"hours": str(hours)})
     for c in ["lambda_home", "lambda_away"]:
         df[c] = pd.to_numeric(df[c], errors="coerce")   # NUMERIC (Decimal) → float
-    # JOIN teams pe NUME poate da rânduri duplicate (nume neunic) → păstrăm 1/fixtură.
+    # Siguranță: păstrăm 1 rând/fixtură.
     return df.drop_duplicates(subset=["fixture_id"], keep="first").reset_index(drop=True)
 
 
