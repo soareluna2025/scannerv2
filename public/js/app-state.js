@@ -235,8 +235,11 @@ function _dpWsConnect(){
 }
 function _dpWsStop(){var w=_dpWs;_dpWs=null;if(w){try{w.onclose=null;w.onerror=null;w.close();}catch(e){}}}
 function _dpRestFetch(){
-  var ids=_dpPolyOnly().map(function(p){return p.fixture_id;}).slice(0,40);if(!ids.length)return;
+  var all=_dpPolyOnly().map(function(p){return p.fixture_id;});if(!all.length)return;
   _dpRest=Date.now();
+  for(var n=0;n<all.length;n+=40)_dpRestChunk(all.slice(n,n+40));   // endpointul accepta max 40 id-uri pe cerere
+}
+function _dpRestChunk(ids){
   fetch('/api/polymarket-prices?ids='+ids.join(',')).then(function(r){return r.json();}).then(function(d){
     if(!d||!d.ok||!d.prices)return;
     var fresh=[];
