@@ -1,0 +1,263 @@
+// Transmiterea ponturilor selectate manual către un serviciu extern.
+// Fără importuri de DB/rețea: totul vine prin createTransmitter() (testabil izolat).
+//   POST   {TRANSMIT_BASE_URL}/api/v1/integration/aloha/matches
+//   DELETE {TRANSMIT_BASE_URL}/api/v1/integration/aloha/matches/{source_match_id}
+import { createHash } from 'crypto';
+
+export const TABLE_SQL = `CREATE TABLE IF NOT EXISTS transmit_matches (
+  fixture_id  BIGINT PRIMARY KEY,
+  state       TEXT NOT NULL DEFAULT 'active',   -- active | removing
+  kickoff     TIMESTAMPTZ NOT NULL,
+  data        JSONB NOT NULL,                   -- ultima stare cunoscuta a meciului
+  data_hash   TEXT,
+  sent_hash   TEXT,                             -- ce a confirmat serviciul extern
+  attempted   BOOLEAN NOT NULL DEFAULT FALSE,   -- s-a incercat macar un POST (atunci retragerea cere DELETE)
+  sent_at     TIMESTAMPTZ,
+  checked_at  TIMESTAMPTZ,                      -- ultima verificare /fixtures
+  attempts    INTEGER NOT NULL DEFAULT 0,
+  next_try_at TIMESTAMPTZ,
+  last_error  TEXT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+)`;
+
+const PATH = '/api/v1/integration/aloha/matches';
+// Stari in care meciul nu se mai poate schimba.
+const TERMINAL = new Set(['FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO']);
+
+export function mapStatus(short) {
+  if (['1H', '2H', 'ET', 'P', 'LIVE'].includes(short)) return 'live';
+  if (['HT', 'BT'].includes(short)) return 'half_time';
+  if (['FT', 'AET', 'PEN', 'AWD', 'WO'].includes(short)) return 'finished';
+  if (['SUSP', 'INT', 'ABD'].includes(short)) return 'interrupted';
+  if (short === 'PST') return 'postponed';
+  if (short === 'CANC') return 'cancelled';
+  return 'scheduled';   // NS, TBD
+}
+
+function cardsAndGoals(events, homeId, score) {
+  const cards = { home_yellow: 0, away_yellow: 0, home_red: 0, away_red: 0 };
+  let goals = [];
+  const varCancelled = [];
+  for (const e of events) {
+    const side = e.team?.id === homeId ? 'home' : 'away';
+    const detail = e.detail || '';
+    if (e.comments === 'Penalty Shootout') continue;
+    if (e.type === 'Card') {
+      if (/^yellow card/i.test(detail)) cards[side + '_yellow']++;
+      else if (/red|second yellow/i.test(detail)) cards[side + '_red']++;
+    } else if (e.type === 'Goal' && !/missed/i.test(detail)) {
+      goals.push({ team: side, player: e.player?.name || null, minute: e.time?.elapsed ?? null,
+                   extra_minute: e.time?.extra ?? null, type: detail || null });
+    } else if (e.type === 'Var' && /goal (cancelled|disallowed)/i.test(detail)) {
+      varCancelled.push({ side, minute: e.time?.elapsed ?? 0 });
+    }
+  }
+  // Un gol anulat de VAR se scoate doar daca lista depaseste scorul oficial (API-ul il scoate uneori singur).
+  for (const v of varCancelled) {
+    if (goals.filter(g => g.team === v.side).length <= (score[v.side] ?? 0)) continue;
+    for (let i = goals.length - 1; i >= 0; i--) {
+      const g = goals[i];
+      if (g.team === v.side && g.minute <= v.minute && v.minute - g.minute <= 5) { goals.splice(i, 1); break; }
+    }
+  }
+  return { cards, goals };
+}
+
+// Starea initiala, din pont (daily_picks.json).
+export function fromPick(p) {
+  return {
+    source_match_id: String(p.fixture_id),
+    source: { provider: 'api-football', fixture_id: Number(p.fixture_id) },
+    competition: { id: p.league_id ?? null, name: p.league_name || null, country: p.country || null },
+    home_team: { id: p.home_id ?? null, name: p.home, logo: p.home_logo || null },
+    away_team: { id: p.away_id ?? null, name: p.away, logo: p.away_logo || null },
+    kickoff_utc: new Date(p.kickoff).toISOString(),
+    pick: { market: p.market || null, probability: p.p_cal ?? null },
+    status: 'scheduled', status_short: 'NS',
+    score: { home: 0, away: 0 }, minute: null, added_time: null,
+    cards: { home_yellow: 0, away_yellow: 0, home_red: 0, away_red: 0 },
+    goals: [],
+  };
+}
+
+// Aplica un meci in formatul API-Football peste starea cunoscuta.
+export function applyFixture(prev, m) {
+  const short = m.fixture?.status?.short || prev.status_short;
+  const status = mapStatus(short);
+  const notStarted = ['scheduled', 'postponed', 'cancelled'].includes(status);
+  const score = { home: m.goals?.home ?? (notStarted ? 0 : prev.score.home),
+                  away: m.goals?.away ?? (notStarted ? 0 : prev.score.away) };
+  const next = {
+    ...prev,
+    kickoff_utc: m.fixture?.date ? new Date(m.fixture.date).toISOString() : prev.kickoff_utc,
+    status, status_short: short, score,
+    minute: (status === 'live' || status === 'half_time' || status === 'interrupted') ? (m.fixture?.status?.elapsed ?? null) : null,
+    added_time: status === 'live' ? (m.fixture?.status?.extra ?? null) : null,
+  };
+  // Logo: daca pontul nu il are, il luam din fluxul API-Football.
+  for (const [key, side] of [['home_team', 'home'], ['away_team', 'away']]) {
+    const logo = m.teams?.[side]?.logo;
+    if (logo && !next[key].logo) next[key] = { ...next[key], logo };
+  }
+  // Fara lista de evenimente pastram ce aveam: nu inventam zerouri peste date reale.
+  if (Array.isArray(m.events) && m.events.length) {
+    Object.assign(next, cardsAndGoals(m.events, m.teams?.home?.id ?? prev.home_team.id, score));
+  }
+  return next;
+}
+
+// Ordinea cheilor din JSONB nu e stabila -> serializare sortata.
+const stable = v => Array.isArray(v) ? '[' + v.map(stable).join(',') + ']'
+  : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}'
+  : JSON.stringify(v);
+export const hashOf = data => {
+  const { updated_at_utc, ...rest } = data;
+  return createHash('sha1').update(stable(rest)).digest('hex');
+};
+
+export function createTransmitter({ query, fetchFixtures, getLive, fetchFn = fetch, env = process.env, now = () => Date.now() }) {
+  let ready = null, running = null, again = false;
+
+  const ensureTable = () => (ready ||= query(TABLE_SQL).catch(e => { ready = null; throw e; }));
+
+  function config() {
+    const base = (env.TRANSMIT_BASE_URL || '').trim().replace(/\/+$/, '');
+    const token = (env.TRANSMIT_TOKEN || '').trim();
+    const safe = /^https:\/\//i.test(base) || /^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(base);
+    return base && token && safe ? { base, token } : null;
+  }
+
+  async function add(picks) {
+    await ensureTable();
+    let added = 0;
+    for (const p of picks) {
+      if (!p.fixture_id || !p.home || !p.away || isNaN(Date.parse(p.kickoff))) continue;
+      const data = { ...fromPick(p), updated_at_utc: new Date(now()).toISOString() };
+      // Retrimiterea unui meci in curs de retragere il reactiveaza.
+      const r = await query(
+        `INSERT INTO transmit_matches (fixture_id, kickoff, data, data_hash) VALUES ($1,$2,$3,$4)
+         ON CONFLICT (fixture_id) DO UPDATE SET state='active', sent_hash=NULL, attempts=0, next_try_at=NULL, last_error=NULL
+           WHERE transmit_matches.state='removing'
+         RETURNING fixture_id`,
+        [p.fixture_id, data.kickoff_utc, JSON.stringify(data), hashOf(data)]);
+      added += r.rows.length;
+    }
+    return added;
+  }
+
+  async function remove(fid) {
+    await ensureTable();
+    // Netransmis niciodata -> dispare local; altfel ramane pana confirma serviciul extern DELETE-ul.
+    const d = await query('DELETE FROM transmit_matches WHERE fixture_id=$1 AND attempted=FALSE RETURNING fixture_id', [fid]);
+    if (d.rows.length) return true;
+    const u = await query("UPDATE transmit_matches SET state='removing', attempts=0, next_try_at=NULL, last_error=NULL WHERE fixture_id=$1 RETURNING fixture_id", [fid]);
+    return u.rows.length > 0;
+  }
+
+  async function list() {
+    await ensureTable();
+    const r = await query(
+      `SELECT fixture_id, state, kickoff, data, sent_hash, data_hash, sent_at, last_error
+         FROM transmit_matches WHERE kickoff > now() - interval '14 days' OR state='removing' ORDER BY kickoff`);
+    return r.rows.map(x => ({
+      fixture_id: Number(x.fixture_id), home: x.data.home_team.name, away: x.data.away_team.name,
+      kickoff: x.data.kickoff_utc, status: x.data.status, score: x.data.score,
+      sync: x.state === 'removing' ? 'removing' : (x.sent_hash && x.sent_hash === x.data_hash ? 'sent' : (x.last_error ? 'error' : 'pending')),
+      sent_at: x.sent_at, error: x.last_error,
+    }));
+  }
+
+  // Actualizeaza starea meciurilor: intai din fluxul live existent; ce lipseste de acolo
+  // (final, amanare, meci ascuns din live) se verifica tintit prin /fixtures?ids=.
+  async function refresh() {
+    const rows = (await query("SELECT fixture_id, data, checked_at, sent_hash FROM transmit_matches WHERE state='active' AND kickoff > now() - interval '7 days'")).rows;
+    const live = new Map();
+    for (const m of (getLive() || [])) if (m.fixture?.id) live.set(Number(m.fixture.id), m);
+    const t = now(), found = new Map(), ask = [];
+    for (const r of rows) {
+      const id = Number(r.fixture_id), d = r.data;
+      if (TERMINAL.has(d.status_short)) continue;
+      if (live.has(id)) { found.set(id, live.get(id)); continue; }
+      const age = r.checked_at ? t - new Date(r.checked_at).getTime() : Infinity;
+      const due = t >= Date.parse(d.kickoff_utc) - 5 * 60_000;
+      if (age >= (due ? 30_000 : 30 * 60_000)) ask.push(id);
+    }
+    for (let i = 0; i < ask.length; i += 20) {
+      const ids = ask.slice(i, i + 20);
+      try {
+        for (const m of await fetchFixtures(ids)) found.set(Number(m.fixture?.id), m);
+        await query('UPDATE transmit_matches SET checked_at=$2 WHERE fixture_id = ANY($1::bigint[])', ['{' + ids.join(',') + '}', new Date(t).toISOString()]);
+      } catch (e) { console.error('[transmit] fixtures:', e.message); }
+    }
+    for (const r of rows) {
+      const m = found.get(Number(r.fixture_id));
+      if (!m) continue;
+      const next = applyFixture(r.data, m);
+      if (hashOf(next) === hashOf(r.data)) continue;
+      next.updated_at_utc = new Date(t).toISOString();
+      await query('UPDATE transmit_matches SET data=$2, data_hash=$3, kickoff=$4 WHERE fixture_id=$1',
+        [r.fixture_id, JSON.stringify(next), hashOf(next), next.kickoff_utc]);
+    }
+  }
+
+  async function call(cfg, method, path, body) {
+    const r = await fetchFn(cfg.base + path, {
+      method, signal: AbortSignal.timeout(10_000), redirect: 'error',
+      headers: { Authorization: 'Bearer ' + cfg.token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    if (!r.ok && !(method === 'DELETE' && r.status === 404)) throw new Error('HTTP ' + r.status);
+  }
+
+  async function fail(ids, e) {
+    // Reincercare cu pauza crescatoare: 30s, 1m, 2m ... maxim 15m.
+    await query(
+      `UPDATE transmit_matches SET attempts=attempts+1, last_error=$2,
+         next_try_at = $3::timestamptz + make_interval(secs => LEAST(900, 30 * POWER(2, LEAST(attempts, 5))))
+       WHERE fixture_id = ANY($1::bigint[])`,
+      ['{' + ids.join(',') + '}', String(e.message).slice(0, 200), new Date(now()).toISOString()]);
+  }
+
+  async function push() {
+    const cfg = config();
+    if (!cfg) return;
+    const at = new Date(now()).toISOString();
+    const del = (await query("SELECT fixture_id FROM transmit_matches WHERE state='removing' AND (next_try_at IS NULL OR next_try_at <= $1)", [at])).rows;
+    for (const r of del) {
+      try {
+        await call(cfg, 'DELETE', PATH + '/' + encodeURIComponent(r.fixture_id));
+        await query("DELETE FROM transmit_matches WHERE fixture_id=$1 AND state='removing'", [r.fixture_id]);
+      } catch (e) { await fail([r.fixture_id], e); }
+    }
+    const rows = (await query(
+      `SELECT fixture_id, data, data_hash FROM transmit_matches
+        WHERE state='active' AND sent_hash IS DISTINCT FROM data_hash AND (next_try_at IS NULL OR next_try_at <= $1)
+        ORDER BY kickoff`, [at])).rows;
+    for (let i = 0; i < rows.length; i += 50) {
+      const batch = rows.slice(i, i + 50), ids = batch.map(r => r.fixture_id);
+      await query('UPDATE transmit_matches SET attempted=TRUE WHERE fixture_id = ANY($1::bigint[])', ['{' + ids.join(',') + '}']);
+      try {
+        await call(cfg, 'POST', PATH, { schema_version: '1.0', generated_at_utc: new Date(now()).toISOString(), matches: batch.map(r => r.data) });
+        for (const r of batch) {
+          await query('UPDATE transmit_matches SET sent_hash=$2, sent_at=$3, attempts=0, next_try_at=NULL, last_error=NULL WHERE fixture_id=$1',
+            [r.fixture_id, r.data_hash, at]);
+        }
+      } catch (e) { await fail(ids, e); }
+    }
+  }
+
+  // O singura rulare odata; un apel in timpul rularii cere inca o trecere.
+  function sync() {
+    if (running) { again = true; return running; }
+    running = (async () => {
+      try {
+        await ensureTable();
+        do { again = false; await refresh(); await push(); } while (again);
+      } catch (e) { console.error('[transmit]', e.message); }
+      finally { running = null; }
+    })();
+    return running;
+  }
+
+  return { add, remove, list, sync, configured: () => !!config() };
+}

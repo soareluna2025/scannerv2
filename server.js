@@ -21,6 +21,7 @@ import { query } from './api/db.js';
 import { initBackfillProgress, startBackfill, stopBackfill, getBackfillStatus, resumeOnStartup } from './api/backfill.js';
 import { startScanner } from './api/cron/scanner.js';
 import adminRouter from './api/admin.js';
+import { startTransmitter } from './api/transmit.js';
 import { loadModelWeights } from './api/weights.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -43,7 +44,7 @@ function isInternalAuthed(req) {
 // /api/* care SCRIU DB / nu-s necesare frontendului public → auth intern obligatoriu.
 const PROTECTED_API = new Set(['update-results']);
 // GET public (read-only); orice altă metodă (POST/DELETE) cere auth intern (x-api-key).
-const WRITE_PROTECTED_API = new Set(['calendar-events']);
+const WRITE_PROTECTED_API = new Set(['calendar-events', 'transmit']);
 // Publice DAR scumpe (Claude API / API-Football) → limitare per-IP (NU cheie — frontendul le folosește).
 const RATE_LIMITED_API = new Set(['simulate']);
 const _expBuckets = new Map();
@@ -93,7 +94,7 @@ import { logCronRun, ensureCronLogColumns } from './api/utils/cron-log.js';
 // UI — fișierele șterse) + elo, monte-carlo, match-momentum (fără apel HTTP; fișierele
 // rămân, importate direct de simulate.js).
 const apiFiles = [
-  'football', 'today', 'enrich', 'match', 'polymarket-links', 'polymarket-prices', 'pre-lambda', 'calendar-events',
+  'football', 'today', 'enrich', 'match', 'polymarket-links', 'polymarket-prices', 'pre-lambda', 'calendar-events', 'transmit',
   'update-results', 'health-check', 'simulate', 'generator',
   'standings-data', 'venue-weather', 'learning-leagues',
   'calibration', 'matches-history', 'model-accuracy', 'team', 'worldcup', 'worldcup-qualifiers'
@@ -287,6 +288,7 @@ const httpServer = app.listen(PORT, '0.0.0.0', async () => {
   await initBackfillProgress();
   await resumeOnStartup();
   startScanner();
+  startTransmitter();   // meciurile selectate din Ponturi -> serviciul extern
   ensureIndexes();
   ensureColumns();
   ensureCronLogColumns();   // coloana items_processed pt logging-ul cron uniform

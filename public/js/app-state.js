@@ -275,7 +275,7 @@ function dpRenderPage(){
   var body=document.getElementById('dp-page-body'); if(!body)return;
   if(!_dpPolyOnly().length){
     body.innerHTML='<div class="empty"><div class="empty-icon">🎯</div>'
-      +'<div class="empty-t">Niciun pont de încredere azi</div></div>';
+      +'<div class="empty-t">Niciun pont de încredere azi</div></div>'+(window.txm?txm.list():'');
     return;
   }
   // Logo (img doar dacă URL http; lipsă → nimic). onerror ascunde img-ul stricat.
@@ -318,6 +318,7 @@ function dpRenderPage(){
       +'<span>Piață recomandată: <b style="color:var(--gold)">'+mk+'</b></span>'
       +'<button class="star-btn'+(_fv?' active':'')+'" style="margin:-8px -6px -8px 0" onclick="event.stopPropagation();toggleFavDp('+p.fixture_id+',this)">'+(_fv?'⭐':'☆')+'</button></div>';
     out+=lgRow;
+    if(window.txm)out+=txm.btn(p.fixture_id);   // selecție pentru transmitere (separată de calendar)
     // Rând jos: stânga = butoane calendar (verde/roșu), dreapta = countdown + badge Polymarket.
     out+='<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:8px">'
       +(window.calEv?calEv.btns(p.fixture_id):'<span></span>')
@@ -325,7 +326,7 @@ function dpRenderPage(){
       +'<div style="display:flex;flex-direction:column;align-items:center;gap:14px;width:fit-content">'+_dpTimeHtml(p)+(typeof _pmInline==='function'?_pmInline(p.fixture_id):'')+'</div></div>';
     out+='</div>';
   });
-  body.innerHTML=out;
+  body.innerHTML=window.txm?txm.bar()+out+txm.list():out;
 }
 loadDailyPicks();
 setInterval(loadDailyPicks, 10*60*1000);

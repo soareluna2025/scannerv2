@@ -1,0 +1,51 @@
+import { readFile } from 'fs/promises';
+import { query } from './db.js';
+import { fetchApiFootball } from './utils/fetch-api.js';
+import { createTransmitter } from './utils/transmit-core.js';
+
+// GET (public) -> starea transmisiilor; POST {fixture_ids} / DELETE ?fixture_id -> protejate in server.js (x-api-key).
+const PICKS = new URL('../public/daily_picks.json', import.meta.url);
+
+const transmitter = createTransmitter({
+  query,
+  getLive: () => global.lastLiveData?.matches || [],   // fluxul live existent (cron/scanner.js)
+  fetchFixtures: async ids => {
+    const d = await (await fetchApiFootball('/fixtures?ids=' + ids.join('-'))).json();
+    if (d.errors && Object.keys(d.errors).length) throw new Error(JSON.stringify(d.errors).slice(0, 160));
+    return d.response || [];
+  },
+});
+
+export function startTransmitter() {
+  transmitter.sync();
+  setInterval(() => transmitter.sync(), 10_000);
+}
+
+export default async function handler(req, res) {
+  try {
+    if (req.method === 'GET') {
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(200).json({ configured: transmitter.configured(), matches: await transmitter.list() });
+    }
+    if (req.method === 'POST') {
+      const ids = new Set((Array.isArray(req.body?.fixture_ids) ? req.body.fixture_ids : []).slice(0, 500).map(Number));
+      if (!ids.size) return res.status(400).json({ ok: false, error: 'fixture_ids obligatoriu' });
+      // Datele se iau de pe server, din ponturi - nu din ce trimite browserul.
+      const picks = (JSON.parse(await readFile(PICKS, 'utf8')).picks || []).filter(p => ids.has(Number(p.fixture_id)));
+      const added = await transmitter.add(picks);
+      transmitter.sync();
+      return res.status(200).json({ ok: true, added, missing: ids.size - picks.length, configured: transmitter.configured() });
+    }
+    if (req.method === 'DELETE') {
+      const fid = parseInt(req.query?.fixture_id, 10);
+      if (!fid) return res.status(400).json({ ok: false, error: 'fixture_id obligatoriu' });
+      const removed = await transmitter.remove(fid);
+      transmitter.sync();
+      return res.status(200).json({ ok: true, removed });
+    }
+    res.setHeader('Allow', 'GET, POST, DELETE');
+    return res.status(405).json({ ok: false, error: 'Method not allowed' });
+  } catch (e) {
+    return res.status(500).json({ ok: false, error: e.message });
+  }
+}
