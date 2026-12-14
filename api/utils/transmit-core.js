@@ -73,6 +73,7 @@ export function fromPick(p) {
     away_team: { id: p.away_id ?? null, name: p.away, logo: p.away_logo || null },
     kickoff_utc: new Date(p.kickoff).toISOString(),
     pick: { market: p.market || null, probability: p.p_cal ?? null },
+    lambda_total: p.lambda_total ?? null,
     status: 'scheduled', status_short: 'NS',
     score: { home: 0, away: 0 }, minute: null, added_time: null,
     cards: { home_yellow: 0, away_yellow: 0, home_red: 0, away_red: 0 },
