@@ -5,7 +5,7 @@ The sender keeps the existing production destination and credentials:
 - `TRANSMIT_TOKEN`
 
 A second, independent destination can be enabled for the Render test receiver:
-- `TRANSMIT_TEST_BASE_URL` — `https://aloha-bot-test-n2hj.onrender.com/api/v1/integration/aloha/matches`
+- `TRANSMIT_TEST_BASE_URL` — `https://aloha-bot-test-n2hj.onrender.com`
 - `TRANSMIT_TEST_TOKEN` — dedicated secret matching Render TEST's `ALOHABOT_ALOHA_INGEST_TOKEN`
 
 Never reuse the production token for Render TEST. Do not commit secret values.
