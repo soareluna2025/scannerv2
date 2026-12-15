@@ -14,7 +14,7 @@ LAMBDA = EXCLUSIV λ v2 (decizie 10.12.2026, aceeași valoare ca pe cartonașe):
 
 DOUĂ CRITERII, amândouă obligatorii (nimic altceva nu intră):
   1) meciul există pe Polymarket;
-  2) λ v2 total ≥ 2.9.
+  2) λ v2 total ≥ GATE_A_MIN_LAMBDA (normal 2.9; TEMPORAR 0.0 din 15.12.2026, teste Aloha Bot).
 Piața afișată: Over 0.5.
 
 READ-ONLY pe DB (doar SELECT). NU atinge enrich/ml-predict/scoring/calibrare/
@@ -47,7 +47,7 @@ import lambda_v2_daily as lv2
 _THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 DAILY_PICKS_JSON = os.path.join(os.path.dirname(_THIS_DIR), "public", "daily_picks.json")
 
-GATE_A_MIN_LAMBDA = 2.9   # poarta A: λ v2 total minim
+GATE_A_MIN_LAMBDA = 0.0   # poarta A: λ v2 total minim. TEMPORAR 15.12.2026 (teste Aloha Bot): 0.0 = fără prag λ (intră toate meciurile Polymarket cu λ v2). REVENIRE: 2.9
 GATE_A_MIN_N = 30         # sub atâtea meciuri în ligă×bandă, procentul porții A vine din banda pe toate ligile
 V2_SINCE = "2021-01-01"   # identic cu lambda_v2_daily.py
 
