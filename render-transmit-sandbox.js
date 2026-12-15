@@ -70,6 +70,4 @@ async function runSelfTest() {
   if (remaining.rows[0].n !== 0) throw new Error('DELETE was not confirmed by TEST receiver');
   console.log('[sandbox] PASS 3/3: DELETE acknowledged by TEST receiver');
   console.log('[sandbox] SELF_TEST_SUCCEEDED: only synthetic fixture used; production config absent');
-  await pool.end();
-  server.close();
 }
