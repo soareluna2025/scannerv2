@@ -172,12 +172,20 @@ export function createTransmitter({ query, fetchFixtures, getLive, fetchFn = fet
 
   async function remove(fid) {
     await ensureTable();
-    // Netransmis niciodata -> dispare local; altfel ramane pana confirma serviciul extern DELETE-ul.
-    const d = await query('DELETE FROM transmit_matches WHERE fixture_id=$1 AND attempted=FALSE RETURNING fixture_id', [fid]);
-    if (d.rows.length) return true;
-    const u = await query("UPDATE transmit_matches SET state='removing', attempts=0, next_try_at=NULL, last_error=NULL WHERE fixture_id=$1 RETURNING fixture_id", [fid]);
+    const status = await query(
+      `SELECT m.attempted AS production_attempted, COALESCE(t.attempted,FALSE) AS test_attempted
+         FROM transmit_matches m LEFT JOIN transmit_test_deliveries t USING (fixture_id)
+        WHERE m.fixture_id=$1`, [fid]);
+    if (!status.rows.length) return false;
+    const row = status.rows[0];
+    if (!row.production_attempted && !row.test_attempted) {
+      await query('DELETE FROM transmit_matches WHERE fixture_id=$1', [fid]);
+      await query('DELETE FROM transmit_test_deliveries WHERE fixture_id=$1', [fid]);
+      return true;
+    }
+    await query("UPDATE transmit_matches SET state='removing', attempts=0, next_try_at=NULL, last_error=NULL WHERE fixture_id=$1", [fid]);
     await query("UPDATE transmit_test_deliveries SET state='removing', attempts=0, next_try_at=NULL, last_error=NULL WHERE fixture_id=$1", [fid]);
-    return u.rows.length > 0;
+    return true;
   }
 
   async function list() {
@@ -278,6 +286,9 @@ export function createTransmitter({ query, fetchFixtures, getLive, fetchFn = fet
     const cfg = testConfig();
     if (!cfg) return;
     const at = new Date(now()).toISOString();
+    await query(`INSERT INTO transmit_test_deliveries (fixture_id,state)
+      SELECT fixture_id,'active' FROM transmit_matches WHERE state='active'
+      ON CONFLICT (fixture_id) DO NOTHING`);
     const del = (await query("SELECT fixture_id FROM transmit_test_deliveries WHERE state='removing' AND (next_try_at IS NULL OR next_try_at <= $1)", [at])).rows;
     for (const r of del) {
       try {
