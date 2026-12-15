@@ -23,6 +23,15 @@ import { startScanner } from './api/cron/scanner.js';
 import adminRouter from './api/admin.js';
 import { startTransmitter } from './api/transmit.js';
 import { loadModelWeights } from './api/weights.js';
+import { readFileSync } from 'fs';
+import { parse as parseDotenv } from 'dotenv';
+// LOCAL TRANSMIT ENV FIX: .env local este sursa pentru transmitere.
+const localTransmitEnv = parseDotenv(readFileSync(new URL('./.env', import.meta.url)));
+for (const key of ['TRANSMIT_BASE_URL', 'TRANSMIT_TOKEN']) {
+  const value = (localTransmitEnv[key] || '').trim();
+  if (value) process.env[key] = value;
+}
+
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const app = express();
