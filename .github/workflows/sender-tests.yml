@@ -1,0 +1,23 @@
+name: AlohaScan sender regression tests
+
+on:
+  push:
+    branches:
+      - feat/aloha-dual-transmit-render-test
+  pull_request:
+    paths:
+      - 'api/utils/transmit-core.js'
+      - 'api/transmit.js'
+      - 'tests/**'
+      - 'package.json'
+      - '.github/workflows/sender-tests.yml'
+
+jobs:
+  sender-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm test
