@@ -141,9 +141,9 @@ export function createTransmitter({ query, fetchFixtures, getLive, fetchFn = fet
   }
 
   function testConfig() {
-    const base = (env.TRANSMIT_TEST_BASE_URL || '').trim().replace(/\\/+$/, '');
+    const base = (env.TRANSMIT_TEST_BASE_URL || '').trim().replace(/\/+$/, '');
     const token = (env.TRANSMIT_TEST_TOKEN || '').trim();
-    const safe = /^https:\\/\\//i.test(base) || /^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:|\\/|$)/i.test(base);
+    const safe = /^https:\/\//i.test(base) || /^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(base);
     return base && token && safe ? { base, token } : null;
   }
 
