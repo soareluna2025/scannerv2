@@ -53,8 +53,14 @@ function harness({ failTestOnce = false } = {}) {
     if (sql.includes('UPDATE transmit_test_deliveries SET sent_hash=NULL')) return {rows:[]};
     if (sql.includes('SELECT fixture_id FROM transmit_matches WHERE state=') ||
         sql.includes('SELECT fixture_id FROM transmit_test_deliveries WHERE state=')) return {rows:[]};
-    if (sql.includes('UPDATE transmit_matches SET attempts=') ||
-        sql.includes('UPDATE transmit_test_deliveries SET attempts=')) return {rows:[]};
+    if (sql.includes('UPDATE transmit_test_deliveries SET attempts=')) {
+      for (const id of params[0].slice(1,-1).split(',').map(Number)) if(testRows.has(id)) testRows.get(id).attempts++;
+      return {rows:[]};
+    }
+    if (sql.includes('UPDATE transmit_matches SET attempts=')) {
+      for (const id of params[0].slice(1,-1).split(',').map(Number)) if(matches.has(id)) matches.get(id).attempts++;
+      return {rows:[]};
+    }
     throw new Error('Unhandled SQL in test: '+sql);
   };
   const fetchFn = async (url, options) => {
