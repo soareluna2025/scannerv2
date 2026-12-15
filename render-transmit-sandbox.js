@@ -29,6 +29,10 @@ const app = express();
 app.get('/health', (_req, res) => res.json({ ok: true, role: 'isolated-transmit-sandbox' }));
 const server = app.listen(process.env.PORT || 3000, '0.0.0.0', () => {
   console.log('[sandbox] isolated sender online; production destination disabled');
+  if (!process.env.POSTGRES_URL) {
+    console.log('[sandbox] waiting for isolated POSTGRES_URL; no database or production access');
+    return;
+  }
   runSelfTest().catch(err => console.error('[sandbox] SELF_TEST_FAILED:', err.message));
 });
 
