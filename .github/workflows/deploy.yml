@@ -15,7 +15,7 @@ jobs:
           host: ${{ secrets.VPS_IP }}
           username: root
           password: ${{ secrets.VPS_PASSWORD }}
-          envs: API_FOOTBALL_KEY,POSTGRES_URL,ANTHROPIC_API_KEY,XAI_API_KEY,BACKUP_TOKEN,FEATURE_NGP_TIMEDECAY,NGP_SHADOW_PCT,TRANSMIT_BASE_URL,TRANSMIT_TOKEN
+          envs: API_FOOTBALL_KEY,POSTGRES_URL,ANTHROPIC_API_KEY,XAI_API_KEY,BACKUP_TOKEN,FEATURE_NGP_TIMEDECAY,NGP_SHADOW_PCT,TRANSMIT_BASE_URL,TRANSMIT_TOKEN,TRANSMIT_TEST_BASE_URL,TRANSMIT_TEST_TOKEN
           command_timeout: 8m
           script: |
             export PATH="/snap/bin:$PATH"
@@ -67,7 +67,7 @@ jobs:
               "$API_FOOTBALL_KEY" "$POSTGRES_URL" "$ANTHROPIC_API_KEY" "$XAI_API_KEY" "$NEW_KEY" "$CRON_VAL" "${FEATURE_NGP_TIMEDECAY:-false}" "${NGP_SHADOW_PCT:-10}" \
               > /root/scannerv2/.env
             echo "ENV scris: 9 chei (inclusiv FEATURE_NGP_TABLE_LOG=true), ADMIN_API_KEY: $KEY_STATUS, CRON_SECRET: $CRON_STATUS, NGP_TIMEDECAY: ${FEATURE_NGP_TIMEDECAY:-false}, NGP_SHADOW_PCT: ${NGP_SHADOW_PCT:-10}"
-            printf 'TRANSMIT_BASE_URL=%s\nTRANSMIT_TOKEN=%s\n' "$TRANSMIT_BASE_URL" "$TRANSMIT_TOKEN" >> /root/scannerv2/.env
+            printf 'TRANSMIT_BASE_URL=%s\nTRANSMIT_TOKEN=%s\nTRANSMIT_TEST_BASE_URL=%s\nTRANSMIT_TEST_TOKEN=%s\n' "$TRANSMIT_BASE_URL" "$TRANSMIT_TOKEN" "$TRANSMIT_TEST_BASE_URL" "$TRANSMIT_TEST_TOKEN" >> /root/scannerv2/.env
             chmod 600 /root/scannerv2/.env
             echo "ENV OK: $(wc -l < /root/scannerv2/.env) chei"
 
@@ -115,3 +115,5 @@ jobs:
           # Transmitere ponturi -> serviciu extern (goale = nu pleaca nimic).
           TRANSMIT_BASE_URL: ${{ secrets.TRANSMIT_BASE_URL }}
           TRANSMIT_TOKEN: ${{ secrets.TRANSMIT_TOKEN }}
+          TRANSMIT_TEST_BASE_URL: ${{ secrets.TRANSMIT_TEST_BASE_URL }}
+          TRANSMIT_TEST_TOKEN: ${{ secrets.TRANSMIT_TEST_TOKEN }}
