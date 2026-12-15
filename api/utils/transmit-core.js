@@ -4,6 +4,18 @@
 //   DELETE {TRANSMIT_BASE_URL}/api/v1/integration/aloha/matches/{source_match_id}
 import { createHash } from 'crypto';
 
+export const TEST_DELIVERY_SQL = `CREATE TABLE IF NOT EXISTS transmit_test_deliveries (
+  fixture_id BIGINT PRIMARY KEY,
+  state TEXT NOT NULL DEFAULT 'active',
+  sent_hash TEXT,
+  attempted BOOLEAN NOT NULL DEFAULT FALSE,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  next_try_at TIMESTAMPTZ,
+  last_error TEXT,
+  sent_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+)`;
+
 export const TABLE_SQL = `CREATE TABLE IF NOT EXISTS transmit_matches (
   fixture_id  BIGINT PRIMARY KEY,
   state       TEXT NOT NULL DEFAULT 'active',   -- active | removing
@@ -119,12 +131,19 @@ export const hashOf = data => {
 export function createTransmitter({ query, fetchFixtures, getLive, fetchFn = fetch, env = process.env, now = () => Date.now() }) {
   let ready = null, running = null, again = false;
 
-  const ensureTable = () => (ready ||= query(TABLE_SQL).catch(e => { ready = null; throw e; }));
+  const ensureTable = () => (ready ||= Promise.all([query(TABLE_SQL), query(TEST_DELIVERY_SQL)]).catch(e => { ready = null; throw e; }));
 
   function config() {
     const base = (env.TRANSMIT_BASE_URL || '').trim().replace(/\/+$/, '');
     const token = (env.TRANSMIT_TOKEN || '').trim();
     const safe = /^https:\/\//i.test(base) || /^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(base);
+    return base && token && safe ? { base, token } : null;
+  }
+
+  function testConfig() {
+    const base = (env.TRANSMIT_TEST_BASE_URL || '').trim().replace(/\\/+$/, '');
+    const token = (env.TRANSMIT_TEST_TOKEN || '').trim();
+    const safe = /^https:\\/\\//i.test(base) || /^http:\\/\\/(localhost|127\\.0\\.0\\.1)(:|\\/|$)/i.test(base);
     return base && token && safe ? { base, token } : null;
   }
 
@@ -142,6 +161,11 @@ export function createTransmitter({ query, fetchFixtures, getLive, fetchFn = fet
          RETURNING fixture_id`,
         [p.fixture_id, data.kickoff_utc, JSON.stringify(data), hashOf(data)]);
       added += r.rows.length;
+      if (testConfig()) await query(
+        `INSERT INTO transmit_test_deliveries (fixture_id, state, sent_hash, attempted, attempts, next_try_at, last_error)
+         VALUES ($1,'active',NULL,FALSE,0,NULL,NULL)
+         ON CONFLICT (fixture_id) DO UPDATE SET state='active', sent_hash=NULL, attempted=FALSE, attempts=0, next_try_at=NULL, last_error=NULL
+         WHERE transmit_test_deliveries.state='removing'`, [p.fixture_id]);
     }
     return added;
   }
@@ -152,6 +176,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, fetchFn = fet
     const d = await query('DELETE FROM transmit_matches WHERE fixture_id=$1 AND attempted=FALSE RETURNING fixture_id', [fid]);
     if (d.rows.length) return true;
     const u = await query("UPDATE transmit_matches SET state='removing', attempts=0, next_try_at=NULL, last_error=NULL WHERE fixture_id=$1 RETURNING fixture_id", [fid]);
+    await query("UPDATE transmit_test_deliveries SET state='removing', attempts=0, next_try_at=NULL, last_error=NULL WHERE fixture_id=$1", [fid]);
     return u.rows.length > 0;
   }
 
@@ -198,6 +223,8 @@ export function createTransmitter({ query, fetchFixtures, getLive, fetchFn = fet
       next.updated_at_utc = new Date(t).toISOString();
       await query('UPDATE transmit_matches SET data=$2, data_hash=$3, kickoff=$4 WHERE fixture_id=$1',
         [r.fixture_id, JSON.stringify(next), hashOf(next), next.kickoff_utc]);
+      await query("UPDATE transmit_test_deliveries SET sent_hash=NULL, updated_at=$2 WHERE fixture_id=$1 AND state='active' AND sent_hash IS DISTINCT FROM $3",
+        [r.fixture_id, new Date(t).toISOString(), hashOf(next)]);
     }
   }
 
@@ -247,18 +274,50 @@ export function createTransmitter({ query, fetchFixtures, getLive, fetchFn = fet
     }
   }
 
+  async function pushTest() {
+    const cfg = testConfig();
+    if (!cfg) return;
+    const at = new Date(now()).toISOString();
+    const del = (await query("SELECT fixture_id FROM transmit_test_deliveries WHERE state='removing' AND (next_try_at IS NULL OR next_try_at <= $1)", [at])).rows;
+    for (const r of del) {
+      try {
+        await call(cfg, 'DELETE', PATH + '/' + encodeURIComponent(r.fixture_id));
+        await query("DELETE FROM transmit_test_deliveries WHERE fixture_id=$1 AND state='removing'", [r.fixture_id]);
+      } catch (e) { await failTest([r.fixture_id], e); }
+    }
+    const rows = (await query(
+      `SELECT d.fixture_id, m.data, m.data_hash FROM transmit_test_deliveries d
+       JOIN transmit_matches m USING (fixture_id)
+       WHERE d.state='active' AND d.sent_hash IS DISTINCT FROM m.data_hash
+         AND (d.next_try_at IS NULL OR d.next_try_at <= $1) ORDER BY m.kickoff`, [at])).rows;
+    for (let i=0; i<rows.length; i+=50) {
+      const batch=rows.slice(i,i+50), ids=batch.map(r=>r.fixture_id);
+      await query('UPDATE transmit_test_deliveries SET attempted=TRUE WHERE fixture_id = ANY($1::bigint[])', ['{'+ids.join(',')+'}']);
+      try {
+        await call(cfg,'POST',PATH,{schema_version:'1.0',generated_at_utc:new Date(now()).toISOString(),matches:batch.map(r=>r.data)});
+        for (const r of batch) await query('UPDATE transmit_test_deliveries SET sent_hash=$2,sent_at=$3,attempts=0,next_try_at=NULL,last_error=NULL,updated_at=$3 WHERE fixture_id=$1',[r.fixture_id,r.data_hash,at]);
+      } catch(e) { await failTest(ids,e); }
+    }
+  }
+
+  async function failTest(ids,e) {
+    await query(`UPDATE transmit_test_deliveries SET attempts=attempts+1,last_error=$2,
+      next_try_at=$3::timestamptz + make_interval(secs => LEAST(900,30*POWER(2,LEAST(attempts,5))))
+      WHERE fixture_id = ANY($1::bigint[])`, ['{'+ids.join(',')+'}',String(e.message).slice(0,200),new Date(now()).toISOString()]);
+  }
+
   // O singura rulare odata; un apel in timpul rularii cere inca o trecere.
   function sync() {
     if (running) { again = true; return running; }
     running = (async () => {
       try {
         await ensureTable();
-        do { again = false; await refresh(); await push(); } while (again);
+        do { again = false; await refresh(); await push(); await pushTest(); } while (again);
       } catch (e) { console.error('[transmit]', e.message); }
       finally { running = null; }
     })();
     return running;
   }
 
-  return { add, remove, list, sync, configured: () => !!config() };
+  return { add, remove, list, sync, configured: () => !!config(), testConfigured: () => !!testConfig() };
 }
