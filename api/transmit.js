@@ -25,7 +25,7 @@ export default async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       res.setHeader('Cache-Control', 'no-store');
-      return res.status(200).json({ configured: transmitter.configured(), matches: await transmitter.list() });
+      return res.status(200).json({ configured: transmitter.configured(), test_configured: transmitter.testConfigured(), matches: await transmitter.list() });
     }
     if (req.method === 'POST') {
       const ids = new Set((Array.isArray(req.body?.fixture_ids) ? req.body.fixture_ids : []).slice(0, 500).map(Number));
