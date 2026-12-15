@@ -67,7 +67,7 @@ function harness({ failTestOnce = false } = {}) {
   const env = {
     TRANSMIT_BASE_URL:'https://production.example',
     TRANSMIT_TOKEN:'production-secret',
-    TRANSMIT_TEST_BASE_URL:'https://render-test.example/api/v1/integration/aloha/matches',
+    TRANSMIT_TEST_BASE_URL:'https://render-test.example',
     TRANSMIT_TEST_TOKEN:'test-secret',
   };
   const tx = createTransmitter({query,fetchFixtures:async()=>[],getLive:()=>[],fetchFn,env,now:()=>Date.parse('2026-12-15T12:00:00Z')});
