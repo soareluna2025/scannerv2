@@ -124,7 +124,10 @@ export function createTransmitter({ query, fetchFixtures, getLive, fetchFn = fet
   function config() {
     const base = (env.TRANSMIT_BASE_URL || '').trim().replace(/\/+$/, '');
     const token = (env.TRANSMIT_TOKEN || '').trim();
-    const safe = /^https:\/\//i.test(base) || /^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(base);
+    // HTTP este permis doar pe loopback sau pe reteaua privata Tailscale (100.64.0.0/10).
+    const safe = /^https:\/\//i.test(base)
+      || /^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(base)
+      || /^http:\/\/100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.(?:25[0-5]|2[0-4]\d|1?\d?\d)\.(?:25[0-5]|2[0-4]\d|1?\d?\d)(?::\d+)?(?:\/|$)/i.test(base);
     return base && token && safe ? { base, token } : null;
   }
 
