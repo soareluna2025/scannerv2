@@ -1,0 +1,26 @@
+name: AlohaScan transmitter tests
+
+on:
+  push:
+    branches:
+      - fix/aloha-bot-heartbeat-20261217
+  pull_request:
+    paths:
+      - api/utils/transmit-core.js
+      - api/utils/transmit-core.test.js
+      - package.json
+      - .github/workflows/transmitter-tests.yml
+
+permissions:
+  contents: read
+
+jobs:
+  transmitter-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test authenticated heartbeat cadence
+        run: npm run test:transmit
