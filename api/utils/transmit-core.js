@@ -116,8 +116,11 @@ export const hashOf = data => {
   return createHash('sha1').update(stable(rest)).digest('hex');
 };
 
-export function createTransmitter({ query, fetchFixtures, getLive, fetchFn = fetch, env = process.env, now = () => Date.now() }) {
-  let ready = null, running = null, again = false;
+export function createTransmitter({
+  query, fetchFixtures, getLive, fetchFn = fetch, env = process.env,
+  now = () => Date.now(), heartbeatIntervalMs = 30_000,
+}) {
+  let ready = null, running = null, again = false, lastHeartbeatAt = 0;
 
   const ensureTable = () => (ready ||= query(TABLE_SQL).catch(e => { ready = null; throw e; }));
 
@@ -242,11 +245,27 @@ export function createTransmitter({ query, fetchFixtures, getLive, fetchFn = fet
       await query('UPDATE transmit_matches SET attempted=TRUE WHERE fixture_id = ANY($1::bigint[])', ['{' + ids.join(',') + '}']);
       try {
         await call(cfg, 'POST', PATH, { schema_version: '1.0', generated_at_utc: new Date(now()).toISOString(), matches: batch.map(r => r.data) });
+        lastHeartbeatAt = now();
         for (const r of batch) {
           await query('UPDATE transmit_matches SET sent_hash=$2, sent_at=$3, attempts=0, next_try_at=NULL, last_error=NULL WHERE fixture_id=$1',
             [r.fixture_id, r.data_hash, at]);
         }
       } catch (e) { await fail(ids, e); }
+    }
+
+    // Keep the receiver's connectivity check alive even when selected fixtures do not change.
+    // The empty batch is valid by the Aloha-Bot v1.0 contract and updates only its heartbeat.
+    if (now() - lastHeartbeatAt >= heartbeatIntervalMs) {
+      try {
+        await call(cfg, 'POST', PATH, {
+          schema_version: '1.0',
+          generated_at_utc: new Date(now()).toISOString(),
+          matches: [],
+        });
+        lastHeartbeatAt = now();
+      } catch (e) {
+        console.error('[transmit] heartbeat:', e.message);
+      }
     }
   }
 
