@@ -11,7 +11,7 @@ test('sends an authenticated heartbeat when selected matches are unchanged', asy
     kickoff_utc: new Date(clock + 60 * 60_000).toISOString(),
   };
   const query = async sql => {
-    if (String(sql).includes("FROM transmit_matches WHERE state='active'")) {
+    if (String(sql).startsWith("SELECT fixture_id, data, checked_at, sent_hash")) {
       return { rows: [{
         fixture_id: 12345,
         data: unchangedMatch,
