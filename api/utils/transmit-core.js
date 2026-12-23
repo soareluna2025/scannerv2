@@ -36,6 +36,11 @@ export function autoEligible(p, riskLeagues, t) {
 
 const PATH = '/api/v1/integration/aloha/matches';
 // Stari in care meciul nu se mai poate schimba.
+// Botul respinge datele mai vechi de 30s: un meci live verificat si neschimbat se reconfirma (retrimite).
+const LIVE = new Set(['live', 'half_time', 'interrupted']);
+const HEARTBEAT_MS = 10_000;     // meci live: ora de verificare se improspateaza la fiecare trecere
+const LIVE_CHECK_MS = 15_000;    // meci live care nu e in fluxul live: verificare /fixtures
+const KEEPALIVE_MS = 60_000;     // fara meciuri live: botul declara API-ul deconectat dupa 90s
 const TERMINAL = new Set(['FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO']);
 
 export function mapStatus(short) {
@@ -231,7 +236,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
   // Actualizeaza starea meciurilor: intai din fluxul live existent; ce lipseste de acolo
   // (final, amanare, meci ascuns din live) se verifica tintit prin /fixtures?ids=.
   async function refresh() {
-    const rows = (await query("SELECT fixture_id, data, checked_at, sent_hash FROM transmit_matches WHERE state='active' AND kickoff > now() - interval '7 days'")).rows;
+    const rows = (await query("SELECT fixture_id, data, checked_at, sent_hash, sent_at FROM transmit_matches WHERE state='active' AND kickoff > now() - interval '7 days'")).rows;
     const live = new Map();
     for (const m of (getLive() || [])) if (m.fixture?.id) live.set(Number(m.fixture.id), m);
     const t = now(), found = new Map(), ask = [];
@@ -241,7 +246,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
       if (live.has(id)) { found.set(id, live.get(id)); continue; }
       const age = r.checked_at ? t - new Date(r.checked_at).getTime() : Infinity;
       const due = t >= Date.parse(d.kickoff_utc) - 5 * 60_000;
-      if (age >= (due ? 30_000 : 30 * 60_000)) ask.push(id);
+      if (age >= (LIVE.has(d.status) ? LIVE_CHECK_MS : due ? 30_000 : 30 * 60_000)) ask.push(id);
     }
     for (let i = 0; i < ask.length; i += 20) {
       const ids = ask.slice(i, i + 20);
@@ -254,10 +259,24 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
       const m = found.get(Number(r.fixture_id));
       if (!m) continue;
       const next = applyFixture(r.data, m);
-      if (hashOf(next) === hashOf(r.data)) continue;
+      if (hashOf(next) === hashOf(r.data)) {
+        // Doar pentru meciuri confirmate in aceasta trecere: ora nu se improspateaza pe date vechi.
+        if (LIVE.has(next.status) && !(t - Date.parse(r.data.updated_at_utc) < HEARTBEAT_MS)) {
+          await query('UPDATE transmit_matches SET data=$2, sent_hash=NULL WHERE fixture_id=$1',
+            [r.fixture_id, JSON.stringify({ ...r.data, updated_at_utc: new Date(t).toISOString() })]);
+        }
+        continue;
+      }
       next.updated_at_utc = new Date(t).toISOString();
       await query('UPDATE transmit_matches SET data=$2, data_hash=$3, kickoff=$4 WHERE fixture_id=$1',
         [r.fixture_id, JSON.stringify(next), hashOf(next), next.kickoff_utc]);
+    }
+    // Semnal de viata cand nu se trimite nimic: un singur meci, neschimbat.
+    const sent = rows.filter(r => r.sent_at);
+    const last = Math.max(0, ...sent.map(r => new Date(r.sent_at).getTime()));
+    const idle = sent.find(r => !TERMINAL.has(r.data.status_short));
+    if (idle && t - last >= KEEPALIVE_MS) {
+      await query('UPDATE transmit_matches SET sent_hash=NULL WHERE fixture_id=$1', [idle.fixture_id]);
     }
   }
 
@@ -271,10 +290,10 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
   }
 
   async function fail(ids, e) {
-    // Reincercare cu pauza crescatoare: 30s, 1m, 2m ... maxim 15m.
+    // Reincercare: 30s, apoi la fiecare minut (datele live expira repede).
     await query(
       `UPDATE transmit_matches SET attempts=attempts+1, last_error=$2,
-         next_try_at = $3::timestamptz + make_interval(secs => LEAST(900, 30 * POWER(2, LEAST(attempts, 5))))
+         next_try_at = $3::timestamptz + make_interval(secs => LEAST(60, 30 * POWER(2, LEAST(attempts, 5))))
        WHERE fixture_id = ANY($1::bigint[])`,
       ['{' + ids.join(',') + '}', String(e.message).slice(0, 200), new Date(now()).toISOString()]);
   }

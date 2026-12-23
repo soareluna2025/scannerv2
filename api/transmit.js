@@ -13,7 +13,8 @@ const transmitter = createTransmitter({
   query,
   readPicks: async () => (await readJson(PICKS)).picks || [],
   readRiskLeagues: async () => ((await readJson(RISK)).risk_leagues || []).map(Number),
-  getLive: () => global.lastLiveData?.matches || [],   // fluxul live existent (cron/scanner.js)
+  // fluxul live existent (cron/scanner.js); daca s-a oprit, verificam direct prin /fixtures
+  getLive: () => (Date.now() - (global.lastLiveData?.ts || 0) < 30_000 ? global.lastLiveData.matches || [] : []),
   fetchFixtures: async ids => {
     const d = await (await fetchApiFootball('/fixtures?ids=' + ids.join('-'))).json();
     if (d.errors && Object.keys(d.errors).length) throw new Error(JSON.stringify(d.errors).slice(0, 160));
