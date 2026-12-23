@@ -5,9 +5,14 @@ import { createTransmitter } from './utils/transmit-core.js';
 
 // GET (public) -> starea transmisiilor; POST {fixture_ids} / DELETE ?fixture_id -> protejate in server.js (x-api-key).
 const PICKS = new URL('../public/daily_picks.json', import.meta.url);
+// Aceeasi lista "risc 0-0" pe care o citeste frontend-ul; automatul foloseste doar ligile, nu si cupele.
+const RISK = new URL('../public/over05_exclusions.json', import.meta.url);
+const readJson = async url => JSON.parse(await readFile(url, 'utf8'));
 
 const transmitter = createTransmitter({
   query,
+  readPicks: async () => (await readJson(PICKS)).picks || [],
+  readRiskLeagues: async () => ((await readJson(RISK)).risk_leagues || []).map(Number),
   getLive: () => global.lastLiveData?.matches || [],   // fluxul live existent (cron/scanner.js)
   fetchFixtures: async ids => {
     const d = await (await fetchApiFootball('/fixtures?ids=' + ids.join('-'))).json();
@@ -25,7 +30,12 @@ export default async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       res.setHeader('Cache-Control', 'no-store');
-      return res.status(200).json({ configured: transmitter.configured(), matches: await transmitter.list() });
+      return res.status(200).json({ configured: transmitter.configured(), auto: await transmitter.getAuto(), matches: await transmitter.list() });
+    }
+    if (req.method === 'POST' && typeof req.body?.auto === 'boolean') {
+      const auto = await transmitter.setAuto(req.body.auto);
+      transmitter.sync();
+      return res.status(200).json({ ok: true, auto });
     }
     if (req.method === 'POST') {
       const ids = new Set((Array.isArray(req.body?.fixture_ids) ? req.body.fixture_ids : []).slice(0, 500).map(Number));

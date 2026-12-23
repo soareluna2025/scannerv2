@@ -11,3 +11,6 @@
 .tx-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(255,255,255,.08);font-size:13px}
 .tx-row span{font-size:11px;color:var(--mu)}
 .tx-row .tx-b{margin-top:0;flex-shrink:0}
+.tx-mode{display:flex;gap:6px;margin-bottom:8px}
+.tx-mode button{flex:1;padding:10px;border-radius:10px;border:2px solid #3b82f6;background:transparent;color:#3b82f6;font-size:13px;font-weight:800;cursor:pointer}
+.tx-mode button.on{background:#3b82f6;color:#fff}

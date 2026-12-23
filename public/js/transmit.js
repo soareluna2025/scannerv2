@@ -1,6 +1,6 @@
 // AlohaScan — selecție manuală în Ponturi + TRIMITE MECIURILE SELECTATE (api/transmit.js).
 (function(){
-var SEL={},SENT={},LIST=[],CONF=true,busy=false;
+var SEL={},SENT={},LIST=[],CONF=true,AUTO=false,busy=false;
 var ST={scheduled:'programat',live:'LIVE',half_time:'pauză',finished:'terminat',interrupted:'întrerupt',postponed:'amânat',cancelled:'anulat'};
 var SY={sent:'Transmis ✓',pending:'În așteptare',error:'Eroare, reîncerc',removing:'Se retrage'};
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v);}catch(e){return '';}}
@@ -12,7 +12,7 @@ function redraw(){
 function load(){
   return fetch('/api/transmit',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
     if(!d||!d.matches)return;
-    CONF=d.configured;LIST=d.matches;SENT={};
+    CONF=d.configured;AUTO=d.auto===true;LIST=d.matches;SENT={};
     LIST.forEach(function(m){if(m.sync!=='removing'){SENT[m.fixture_id]=m;delete SEL[m.fixture_id];}});
     redraw();
   }).catch(function(){});
@@ -47,6 +47,11 @@ function send(){
     if(!j.configured)say('Salvat. Serviciul extern nu e configurat încă (lipsesc URL-ul și tokenul), deci nu pleacă nimic.');
   });});
 }
+function setAuto(on){
+  if(on===AUTO)return;
+  if(on&&!window.confirm('Pornesc AUTOMAT? Pleacă singure toate meciurile cu λ ≥ 2.9, fără ligile cu risc 0–0.'))return;
+  run(function(){return api('POST','/api/transmit',{auto:on});});
+}
 function btn(fid){
   var s=SENT[fid],on=!!SEL[fid];
   return '<button type="button" class="tx-b'+(on?' on':'')+(s?' sent':'')+'" onclick="event.stopPropagation();txm.toggle('+fid+')">'+
@@ -54,7 +59,9 @@ function btn(fid){
 }
 function bar(){
   var n=Object.keys(SEL).length;
-  return '<div class="tx-bar"><button type="button" class="tx-send" '+(n?'':'disabled ')+'onclick="txm.send()">TRIMITE MECIURILE SELECTATE'+(n?' ('+n+')':'')+'</button>'+
+  return '<div class="tx-bar"><div class="tx-mode">'+
+    '<button type="button" class="'+(AUTO?'':'on')+'" onclick="txm.setAuto(false)">MANUAL</button>'+
+    '<button type="button" class="'+(AUTO?'on':'')+'" onclick="txm.setAuto(true)">AUTOMAT</button></div><button type="button" class="tx-send" '+(n?'':'disabled ')+'onclick="txm.send()">TRIMITE MECIURILE SELECTATE'+(n?' ('+n+')':'')+'</button>'+
     (CONF?'':'<div class="tx-warn">Serviciul extern nu e configurat încă.</div>')+'</div>';
 }
 function sentList(){
@@ -67,7 +74,7 @@ function sentList(){
       (m.sync==='removing'?'':'<button type="button" class="tx-b" onclick="txm.remove('+m.fixture_id+')">Retrage</button>')+'</div>';
   }).join('')+'</div>';
 }
-window.txm={toggle:toggle,remove:remove,send:send,btn:btn,bar:bar,list:sentList,load:load};
+window.txm={setAuto:setAuto,toggle:toggle,remove:remove,send:send,btn:btn,bar:bar,list:sentList,load:load};
 var od=window.dpOpen;
 if(typeof od==='function')window.dpOpen=function(){var r=od.apply(this,arguments);load();return r;};
 setInterval(function(){var ov=document.getElementById('dp-overlay');if(ov&&ov.classList.contains('open')&&!document.hidden&&!busy)load();},15000);

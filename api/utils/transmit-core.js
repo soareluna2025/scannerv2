@@ -20,6 +20,20 @@ export const TABLE_SQL = `CREATE TABLE IF NOT EXISTS transmit_matches (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 )`;
 
+// Mod automat/manual (implicit manual) si meciurile retrase de utilizator (automatul nu le mai trimite).
+export const SETTINGS_SQL = `CREATE TABLE IF NOT EXISTS transmit_settings (
+  id INTEGER PRIMARY KEY CHECK (id = 1), auto BOOLEAN NOT NULL DEFAULT FALSE)`;
+export const BLOCKED_SQL = `CREATE TABLE IF NOT EXISTS transmit_blocked (
+  fixture_id BIGINT PRIMARY KEY, blocked_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
+export const AUTO_MIN_LAMBDA = 2.9;
+
+// Regulile automatului: neinceput, lambda >= 2.9, liga cunoscuta si in afara listei de risc 0-0.
+export function autoEligible(p, riskLeagues, t) {
+  return typeof p.lambda_total === 'number' && p.lambda_total >= AUTO_MIN_LAMBDA
+    && Number.isInteger(p.league_id) && !riskLeagues.has(p.league_id)
+    && Date.parse(p.kickoff) > t;
+}
+
 const PATH = '/api/v1/integration/aloha/matches';
 // Stari in care meciul nu se mai poate schimba.
 const TERMINAL = new Set(['FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO']);
@@ -116,10 +130,14 @@ export const hashOf = data => {
   return createHash('sha1').update(stable(rest)).digest('hex');
 };
 
-export function createTransmitter({ query, fetchFixtures, getLive, fetchFn = fetch, env = process.env, now = () => Date.now() }) {
+export function createTransmitter({ query, fetchFixtures, getLive, readPicks, readRiskLeagues, fetchFn = fetch, env = process.env, now = () => Date.now() }) {
   let ready = null, running = null, again = false;
 
-  const ensureTable = () => (ready ||= query(TABLE_SQL).catch(e => { ready = null; throw e; }));
+  const ensureTable = () => (ready ||= (async () => {
+    await query(TABLE_SQL);
+    await query(SETTINGS_SQL);
+    await query(BLOCKED_SQL);
+  })().catch(e => { ready = null; throw e; }));
 
   function config() {
     const base = (env.TRANSMIT_BASE_URL || '').trim().replace(/\/+$/, '');
@@ -131,7 +149,41 @@ export function createTransmitter({ query, fetchFixtures, getLive, fetchFn = fet
     return base && token && safe ? { base, token } : null;
   }
 
+  // Selectia manuala ridica blocarea pusa de o retragere anterioara.
   async function add(picks) {
+    await ensureTable();
+    const ids = picks.map(p => Number(p.fixture_id)).filter(Boolean);
+    if (ids.length) await query('DELETE FROM transmit_blocked WHERE fixture_id = ANY($1::bigint[])', ['{' + ids.join(',') + '}']);
+    return insert(picks, false);
+  }
+
+  async function getAuto() {
+    await ensureTable();
+    return (await query('SELECT auto FROM transmit_settings WHERE id=1')).rows[0]?.auto === true;
+  }
+
+  // Trecerea intre automat si manual nu retrage nimic.
+  async function setAuto(on) {
+    await ensureTable();
+    await query('INSERT INTO transmit_settings (id, auto) VALUES (1, $1) ON CONFLICT (id) DO UPDATE SET auto=$1', [on === true]);
+    return on === true;
+  }
+
+  // Adauga doar meciuri noi; cele deja trimise (manual sau automat) raman neatinse.
+  async function autoSelect() {
+    if (!readPicks || !readRiskLeagues || !(await getAuto())) return 0;
+    let picks, risk;
+    try {
+      [picks, risk] = [await readPicks(), new Set(await readRiskLeagues())];
+      if (!risk.size) throw new Error('lista de risc 0-0 este goala');
+    } catch (e) {   // fara ponturi sau fara lista de risc nu trimitem nimic automat
+      console.error('[transmit] auto:', e.message);
+      return 0;
+    }
+    return insert(picks.filter(p => autoEligible(p, risk, now())), true);
+  }
+
+  async function insert(picks, auto) {
     await ensureTable();
     let added = 0;
     for (const p of picks) {
@@ -139,7 +191,10 @@ export function createTransmitter({ query, fetchFixtures, getLive, fetchFn = fet
       const data = { ...fromPick(p), updated_at_utc: new Date(now()).toISOString() };
       // Retrimiterea unui meci in curs de retragere il reactiveaza.
       const r = await query(
-        `INSERT INTO transmit_matches (fixture_id, kickoff, data, data_hash) VALUES ($1,$2,$3,$4)
+        `INSERT INTO transmit_matches (fixture_id, kickoff, data, data_hash)
+         SELECT $1::bigint, $2::timestamptz, $3::jsonb, $4::text
+         ${auto ? `WHERE NOT EXISTS (SELECT 1 FROM transmit_blocked WHERE fixture_id=$1::bigint)
+                     AND EXISTS (SELECT 1 FROM transmit_settings WHERE id=1 AND auto)` : ''}
          ON CONFLICT (fixture_id) DO UPDATE SET state='active', sent_hash=NULL, attempts=0, next_try_at=NULL, last_error=NULL
            WHERE transmit_matches.state='removing'
          RETURNING fixture_id`,
@@ -151,6 +206,8 @@ export function createTransmitter({ query, fetchFixtures, getLive, fetchFn = fet
 
   async function remove(fid) {
     await ensureTable();
+    // Intai blocarea, ca automatul sa nu il readauge intre timp.
+    await query('INSERT INTO transmit_blocked (fixture_id) VALUES ($1) ON CONFLICT DO NOTHING', [fid]);
     // Netransmis niciodata -> dispare local; altfel ramane pana confirma serviciul extern DELETE-ul.
     const d = await query('DELETE FROM transmit_matches WHERE fixture_id=$1 AND attempted=FALSE RETURNING fixture_id', [fid]);
     if (d.rows.length) return true;
@@ -256,12 +313,12 @@ export function createTransmitter({ query, fetchFixtures, getLive, fetchFn = fet
     running = (async () => {
       try {
         await ensureTable();
-        do { again = false; await refresh(); await push(); } while (again);
+        do { again = false; await autoSelect(); await refresh(); await push(); } while (again);
       } catch (e) { console.error('[transmit]', e.message); }
       finally { running = null; }
     })();
     return running;
   }
 
-  return { add, remove, list, sync, configured: () => !!config() };
+  return { add, remove, list, sync, getAuto, setAuto, configured: () => !!config() };
 }

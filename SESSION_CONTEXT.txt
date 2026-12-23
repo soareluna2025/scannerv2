@@ -7881,3 +7881,5 @@ NU implementa fără parcurgerea pașilor de mai sus.
 [14.12 01:30] - Transmitere manuala ponturi catre serviciu extern (api/transmit.js, utils/transmit-core.js, js/transmit.js, tabel transmit_matches; secrete TRANSMIT_BASE_URL/TRANSMIT_TOKEN). Unit in main cu aprobarea lui Vlad | testat izolat (PostgreSQL local + serviciu simulat)
 
 [15.12 20:20] - PONTURI TEMPORAR (decizie Vlad 15.12, teste Aloha Bot): GATE_A_MIN_LAMBDA 2.9 -> 0.0 in ml/daily_picks.py (intra toate meciurile Polymarket cu λ v2, si sub 1; ordinea cronologica era deja in _dpPolyOnly). REVENIRE dupa 1-3 ore: GATE_A_MIN_LAMBDA = 2.9 + push. Testat pe date sintetice (2.9 -> 1 pont, 0.0 -> 3). | Commit: vezi git log
+
+[23.12 05:10] - Ponturi: buton MANUAL/AUTOMAT (implicit manual). Automat: lambda >= 2.9, fara risk_leagues (cupele trec), doar neincepute; selectia manuala neatinsa; meciul retras nu se retrimite. Fara mesaje Telegram. Branch claude/auto-transmit, neunit in main.
