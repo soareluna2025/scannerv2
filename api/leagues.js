@@ -369,4 +369,32 @@ export const ALLOWED_LEAGUE_IDS = new Set([
   10,    // CONCACAF Champions Cup
   19,    // African Nations Championship (corectat din fals „Qatar Stars League")
   22,    // CONCACAF Gold Cup (corectat din fals „Emir Cup")
+
+  // ── LISTA VLAD 24.12.2026 (227 ligi, adăugate cele care lipseau) ──
+  41,    // England — League One
+  42,    // England — League Two
+  43,    // England — National League
+  50,    // England — National League - North
+  51,    // England — National League - South
+  110,   // Wales — Premier League
+  183,   // Scotland — League One
+  206,   // Turkey — Türkiye Kupası
+  301,   // United-Arab-Emirates — Pro League
+  322,   // Jamaica — Premier League
+  384,   // Israel — State Cup
+  407,   // Northern-Ireland — Championship
+  408,   // Northern-Ireland — Premiership
+  417,   // Bahrain — Premier League
+  496,   // Israel — Liga Alef
+  542,   // Iraq — Iraqi League
+  551,   // Turkey — Super Cup
+  559,   // Northern-Ireland — League Cup
+  561,   // Northern-Ireland — Premier Intermediate League
+  720,   // Kuwait — Emir Cup
+  730,   // Scotland — Football League - Highland League
+  731,   // Scotland — Football League - Lowland League
+  738,   // Wales — League Cup
+  757,   // Northern-Ireland — Irish Cup
+  1019,  // Northern-Ireland — Charity Shield
+  1156,  // England — National League Cup
 ]);
