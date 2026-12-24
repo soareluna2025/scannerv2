@@ -7886,3 +7886,4 @@ NU implementa fără parcurgerea pașilor de mai sus.
 [23.12 23:45] - Transmitere Aloha-Bot: meciurile live verificate si neschimbate se reconfirma la 10s (botul respinge date >30s), keepalive 60s, reincercare max 60s, fluxul live mai vechi de 30s ignorat. | Commit: transmit heartbeat
 [24.12 04:30] - WHITELIST (decizie Vlad): +26 ligi din lista lui de 227 (total 232), amicalele 10/667 deblocate de filtrul pe nume, 5 ligi vechi pastrate, risc 0-0 neschimbat; istoric adus cu scripts/seed-history.mjs (28147 meciuri) | Commit: c2e20a9
 [24.12 04:30] - Polymarket sync: aliasuri nume Wydad/Widad, IR Tanger/Ittihad Tanger, Modern SC/Future FC; seed-history.mjs trecut pe fetchApiFootball; regula de whitelist din CLAUDE.md actualizata | Commit: vezi git log
+[24.12 14:37] - Polymarket sync: aliasuri nume El Ittihad SC El Iskandary/Al Ittihad si ZED FC/Masr; reparat regex-ul de titlu 'A vs. B' (backslash dublu) | Commit: bdbcf08
