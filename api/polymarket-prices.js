@@ -9,7 +9,18 @@ import { query } from './db.js';
 const GAMMA = 'https://gamma-api.polymarket.com', CLOB = 'https://clob.polymarket.com';
 const linesCache = new Map();   // slug -> { lines: { "0.5": token, "1.5": token, ... }, at }   (15 min; gol 2 min)
 const priceCache = new Map();   // token -> { c, at }      (4 s)
-const j = async (u) => { const r = await fetch(u, { signal: AbortSignal.timeout(6000) }); if (!r.ok) throw new Error(r.status); return r.json(); };
+// Conexiunile către Polymarket rămân deschise 30s (implicit 4s → un handshake TLS nou la fiecare pas de 5s din UI).
+let agent;
+function keepAliveAgent() {
+  if (agent !== undefined) return agent;
+  try {
+    const base = globalThis[Symbol.for('undici.globalDispatcher.1')];
+    if (!base) return undefined;   // apare după primul fetch
+    agent = new base.constructor({ keepAliveTimeout: 30_000 });
+  } catch { agent = null; }
+  return agent;
+}
+const j = async (u) => { const dispatcher = keepAliveAgent(); const r = await fetch(u, { signal: AbortSignal.timeout(6000), ...(dispatcher ? { dispatcher } : {}) }); if (!r.ok) throw new Error(r.status); return r.json(); };
 
 const parse = (v) => (typeof v === 'string' ? JSON.parse(v) : v);
 const overToken = (m) => {

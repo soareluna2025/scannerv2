@@ -570,6 +570,12 @@ async function scanLive10s() {
       return 'medium';
     }
 
+    // Meci sărit în acest ciclu: rămâne în lista live, cu ultimul NGP (altfel UI-ul îl primea ca „terminat").
+    const keepUnchanged = (m) => {
+      const ng = liveCache[m.fixture.id]?.ngLast;
+      processedMatches.push(typeof ng === 'number' ? { ...m, _ng: ng } : m);
+    };
+
     for (const m of raw) {
       const sh = m.fixture?.status?.short || '';
       const id = m.fixture?.id;
@@ -579,8 +585,8 @@ async function scanLive10s() {
       if (LIVE_STATUS.has(sh)) {
         const prevNg = liveCache[id]?.ngLast || 0;
         const bucket = matchPriorityBucket(m, prevNg);
-        if (bucket === 'low'    && (_scanCounter % 4) !== 0) continue;
-        if (bucket === 'medium' && (_scanCounter % 2) !== 0) continue;
+        if (bucket === 'low'    && (_scanCounter % 4) !== 0) { keepUnchanged(m); continue; }
+        if (bucket === 'medium' && (_scanCounter % 2) !== 0) { keepUnchanged(m); continue; }
         // high → fall through (procesare la fiecare scan)
       }
 
@@ -616,8 +622,8 @@ async function scanLive10s() {
 
       // Priority throttling: medium every 2nd scan, low every 5th
       const priority = getMatchPriority(m);
-      if (priority === 'medium' && _scanCounter % 2 !== 0) { processedMatches.push(m); continue; }
-      if (priority === 'low'    && _scanCounter % 5 !== 0) { processedMatches.push(m); continue; }
+      if (priority === 'medium' && _scanCounter % 2 !== 0) { keepUnchanged(m); continue; }
+      if (priority === 'low'    && _scanCounter % 5 !== 0) { keepUnchanged(m); continue; }
 
       const currHome = m.goals?.home ?? 0;
       const currAway = m.goals?.away ?? 0;
@@ -870,6 +876,7 @@ async function scanLive10s() {
 
       const liveData = { matches: visibleMatches, removed, ts: now };
       global.lastLiveData = liveData;
+      if (typeof global.onLiveData === 'function') global.onLiveData(visibleMatches);   // gol/cartonaș → trimis imediat la Aloha-Bot
 
       if (isFullUpdate) {
         global._lastFullBroadcast = now;

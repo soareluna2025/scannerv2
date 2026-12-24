@@ -10,73 +10,12 @@ function log(msg) {
   console.log(`[football] ${new Date().toISOString()} ${msg}`);
 }
 
-async function fetchH2H(homeId, awayId) {
-  try {
-    const [d1, d2, d3] = await Promise.all([
-      fetchApiFootball(`/fixtures?team=${homeId}&last=10&status=FT`).then(r => r.json()),
-      fetchApiFootball(`/fixtures?team=${awayId}&last=10&status=FT`).then(r => r.json()),
-      fetchApiFootball(`/fixtures/headtohead?h2h=${homeId}-${awayId}&last=10`).then(r => r.json()),
-    ]);
-    const hGames = (d1.response || []).filter(m => m.teams?.home?.id === homeId).slice(0, 10);
-    const aGames = (d2.response || []).filter(m => m.teams?.away?.id === awayId).slice(0, 10);
-    const h2hGames = (d3.response || []).slice(0, 10);
-
-    const avg = (arr, fn) => arr.length ? arr.reduce((s, m) => s + fn(m), 0) / arr.length : null;
-    const pct    = (arr, fn) => arr.length >= 5 ? Math.round(arr.filter(fn).length / arr.length * 100) : null;
-    const goals  = m => (m.goals?.home ?? 0) + (m.goals?.away ?? 0);
-
-    return {
-      homeAvgScored:    avg(hGames, m => m.goals?.home ?? 0),
-      homeAvgConceded:  avg(hGames, m => m.goals?.away ?? 0),
-      awayAvgScored:    avg(aGames, m => m.goals?.away ?? 0),
-      awayAvgConceded:  avg(aGames, m => m.goals?.home ?? 0),
-      h2hOver15:        pct(h2hGames, m => goals(m) > 1),
-      h2hAvgGoals:      avg(h2hGames, goals),
-    };
-  } catch { return {}; }
-}
-
-const enrichCache = new Map();
-const ENRICH_TTL = 5 * 60 * 1000; // 5 minutes
-
-async function enrichOne(m, key) {
-  const hId = m.teams?.home?.id;
-  const aId = m.teams?.away?.id;
-  if (!hId || !aId) return m;
-  const cacheKey = `${hId}_${aId}`;
-  const cached = enrichCache.get(cacheKey);
-  if (cached) {
-    if (Date.now() - cached.ts < ENRICH_TTL) return { ...m, ...cached.data };
-    enrichCache.delete(cacheKey);
-  }
-
-  const stats = m.statistics || [];
-  const liveStats = {
-    xg: 0, sot: 0, da: 0, corners: 0,
-    possession_home: 0, possession_away: 0,
-  };
-  for (const team of stats) {
-    for (const st of (team.statistics || [])) {
-      const v = parseFloat(st.value) || 0;
-      if (st.type === 'expected_goals')      liveStats.xg         += v;
-      if (st.type === 'Shots on Goal')        liveStats.sot        += v;
-      if (st.type === 'Dangerous Attacks')    liveStats.da         += v;
-      if (st.type === 'Corner Kicks')         liveStats.corners    += v;
-      if (st.type === 'Ball Possession') {
-        if (team.team?.id === hId) liveStats.possession_home = v;
-        else                       liveStats.possession_away = v;
-      }
-    }
-  }
-
-  if (enrichCache.size > 200) {
-    [...enrichCache.keys()].slice(0, 100).forEach(k => enrichCache.delete(k));
-  }
-
-  const h2h = await fetchH2H(hId, aId);
-  const enriched = { ...h2h, liveStats };
-  enrichCache.set(cacheKey, { data: enriched, ts: Date.now() });
-  return { ...m, ...enriched };
+const SCANNER_FRESH_MS = 10_000;
+let liveRequest = null;
+// Mai mulți clienți simultan = un singur apel extern.
+function fetchLiveShared() {
+  liveRequest ||= fetchApiFootball('/fixtures?live=all').then(r => r.json()).finally(() => { liveRequest = null; });
+  return liveRequest.then(d => ({ ...d, response: (d.response || []).map(m => ({ ...m })) }));
 }
 
 const LIVE_STATUSES = new Set(['1H','HT','2H','ET','BT','P','SUSP','INT','LIVE']);
@@ -95,10 +34,12 @@ export default async function handler(req, res) {
   // football-data.org a fost eliminat — ocola ALLOWED_LEAGUE_IDS complet
   let raw = [];
   try {
-    const r = await fetchApiFootball('/fixtures?live=all');
-    const d = await r.json();
+    // Scanner-ul citește deja live=all la 2s: folosim lista lui (în memorie), fără apel extern.
+    const own = global.lastLiveData;
+    const fresh = own && Array.isArray(own.matches) && own.matches.length > 0 && Date.now() - own.ts < SCANNER_FRESH_MS;
+    const d = fresh ? { response: own.matches.map(m => ({ ...m })) } : await fetchLiveShared();
     raw = d.response || [];
-    log(`af raw live: ${raw.length}`);
+    log(`${fresh ? 'scanner' : 'af'} raw live: ${raw.length}`);
 
     if (d.errors && Object.keys(d.errors).length > 0) {
       log(`af errors: ${JSON.stringify(d.errors)}`);
@@ -164,20 +105,6 @@ export default async function handler(req, res) {
     const awayFormGoals = (mn > 0 && aSOT > 0) ? (aSOT / mn) * 9 : 0.35;
     const ngRaw = calcNextGoal({ mn, txg, homeFormGoals, awayFormGoals });
     m._ng = mn < 10 ? 0 : calibrateNgp(ngRaw);
-  }
-
-  // ── Optional enrichment ────────────────────────────────────────
-  const toEnrich = filtered
-    .filter(m => {
-      if (!m.teams?.home?.id || !m.teams?.away?.id) return false;
-      const ck = `${m.teams.home.id}_${m.teams.away.id}`;
-      const c = enrichCache.get(ck);
-      return !c || Date.now() - c.ts >= ENRICH_TTL;
-    })
-    .slice(0, 5);
-
-  if (toEnrich.length) {
-    await Promise.allSettled(toEnrich.map(m => enrichOne(m, key)));
   }
 
   return res.status(200).json({ response: filtered });

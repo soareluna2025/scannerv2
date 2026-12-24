@@ -137,6 +137,7 @@ export const hashOf = data => {
 
 export function createTransmitter({ query, fetchFixtures, getLive, readPicks, readRiskLeagues, fetchFn = fetch, env = process.env, now = () => Date.now() }) {
   let ready = null, running = null, again = false;
+  let tracked = new Map();   // id meci activ -> ultima semnatura vazuta in fluxul live
 
   const ensureTable = () => (ready ||= (async () => {
     await query(TABLE_SQL);
@@ -237,6 +238,8 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
   // (final, amanare, meci ascuns din live) se verifica tintit prin /fixtures?ids=.
   async function refresh() {
     const rows = (await query("SELECT fixture_id, data, checked_at, sent_hash, sent_at FROM transmit_matches WHERE state='active' AND kickoff > now() - interval '7 days'")).rows;
+    tracked = new Map(rows.filter(r => !TERMINAL.has(r.data.status_short))
+      .map(r => [Number(r.fixture_id), tracked.get(Number(r.fixture_id))]));
     const live = new Map();
     for (const m of (getLive() || [])) if (m.fixture?.id) live.set(Number(m.fixture.id), m);
     const t = now(), found = new Map(), ask = [];
@@ -339,5 +342,21 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
     return running;
   }
 
-  return { add, remove, list, sync, getAuto, setAuto, configured: () => !!config() };
+  // Apelata la fiecare scanare live (2s): un gol, un cartonas sau o schimbare de status la un meci
+  // transmis porneste imediat trimiterea, fara sa astepte trecerea de la 10s.
+  function onLive(matches) {
+    let changed = false;
+    for (const m of matches || []) {
+      const id = Number(m.fixture?.id);
+      if (!tracked.has(id)) continue;
+      const sig = [m.goals?.home, m.goals?.away, m.fixture?.status?.short,
+        (m.events || []).filter(e => e.type === 'Card' || e.type === 'Goal' || e.type === 'Var').length].join('|');
+      if (tracked.get(id) !== undefined && tracked.get(id) !== sig) changed = true;
+      tracked.set(id, sig);
+    }
+    if (changed) sync();
+    return changed;
+  }
+
+  return { add, remove, list, sync, onLive, getAuto, setAuto, configured: () => !!config() };
 }

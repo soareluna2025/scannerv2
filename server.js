@@ -22,6 +22,7 @@ import { initBackfillProgress, startBackfill, stopBackfill, getBackfillStatus, r
 import { startScanner } from './api/cron/scanner.js';
 import adminRouter from './api/admin.js';
 import { startTransmitter } from './api/transmit.js';
+import { compressResponses, staticFiles } from './api/utils/http-speed.js';
 import { loadModelWeights } from './api/weights.js';
 import { readFileSync } from 'fs';
 import { parse as parseDotenv } from 'dotenv';
@@ -69,6 +70,7 @@ function allowExpensive(req) {
 // reale (fără extensie) — doar fișiere .js/.py/... sub dir-uri de sursă + fișiere-cheie din root.
 const _SRC_BLOCK = /(^\/(api|ml|scripts|docs|node_modules)\/.*\.[a-z0-9]+$)|(\.(cjs|mjs|py|sql|sh|lock|ya?ml|log|map|env)$)|(^\/(server\.js|package(-lock)?\.json|ecosystem\.config\.cjs|audit_lineups\.js|verify_score4\.js)$)/i;
 
+app.use(compressResponses());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
@@ -80,6 +82,8 @@ app.use((req, res, next) => {
   }
   next();
 });
+// HTML/JS/CSS/JSON: comprimate + 304 când nu s-au schimbat. Restul (imagini etc.) → express.static.
+app.use(staticFiles([__dirname, join(__dirname, 'public')], { '/': '/index.html', '/admin': '/admin.html' }));
 // Static files (index.html, icons, manifest, service-worker) — sursa deja blocată mai sus.
 app.use(express.static(__dirname, { index: 'index.html', dotfiles: 'deny' }));
 // Public static (CSS extras, future JS modules)
@@ -88,9 +92,7 @@ app.use(express.static(__dirname, { index: 'index.html', dotfiles: 'deny' }));
 app.use(express.static(join(__dirname, 'public'), {
   setHeaders: (res, filePath) => {
     if (filePath.endsWith('.js') && /[\\/]js[\\/]/.test(filePath)) {
-      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-      res.setHeader('Pragma', 'no-cache');
-      res.setHeader('Expires', '0');
+      res.setHeader('Cache-Control', 'no-cache');   // revalidare la fiecare cerere, dar 304 dacă e neschimbat
     }
   },
 }));
@@ -303,6 +305,10 @@ const httpServer = app.listen(PORT, '0.0.0.0', async () => {
   ensureCronLogColumns();   // coloana items_processed pt logging-ul cron uniform
   loadModelWeights().catch(e => console.error('[weights] initial load failed:', e.message));
 });
+
+// Conexiunea browserului rămâne deschisă între cereri (implicit 5s → un TCP nou la fiecare pas de 5s din UI).
+httpServer.keepAliveTimeout = 75_000;
+httpServer.headersTimeout = 80_000;
 
 // Crash silentios frecvent = portul deja ocupat (alt proces / dublu process manager).
 // Fără acest handler, EADDRINUSE arunca o eroare care oprea procesul fără log util.
