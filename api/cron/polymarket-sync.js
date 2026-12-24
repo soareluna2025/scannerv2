@@ -5,7 +5,7 @@ const WEAK_MS = 1 * 3600 * 1000;     // ora aproape exacta pentru potrivire "sla
 // ---- MATCHER (pur, testat separat) ----
 const DROP = new Set(['fc','sc','ac','cf','afc','sco','cd','ud','sd','fk','sk','bk','if','ik','as','ss','us','club','de','the','da','del','la','le','el','cs','ca','cr','sv','vfb','vfl','tsv','sg','fsv','rc','rcd']);
 // Nume diferite intre Polymarket si API-Football (fraze, dupa normalizare)
-const PHRASES = [[/\bwydad\b/g, 'widad'], [/\bir tanger\b/g, 'ittihad tanger'], [/\bmodern (sc|sport)\b/g, 'future']];
+const PHRASES = [[/\bwydad\b/g, 'widad'], [/\bir tanger\b/g, 'ittihad tanger'], [/\bmodern (sc|sport)\b/g, 'future'], [/\bel ittihad (sc )?el iskandary\b/g, 'al ittihad'], [/\bzed\b/g, 'masr']];
 const ALIAS = { lyonnais: 'lyon', internazionale: 'inter', munchen: 'munich', utd: 'united', man: 'manchester', st: 'saint' };
 function norm(s) {
   s = String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -103,12 +103,12 @@ function addEvent(e) {
   const teams = Array.isArray(e.teams) ? e.teams : [];
   const h = teams.find(x => String(x.ordering || "").toLowerCase() === "home");
   const a = teams.find(x => String(x.ordering || "").toLowerCase() === "away");
-  const m = /^(.+?) vs\\.? (.+)$/.exec(title);
+  const m = /^(.+?) vs\.? (.+)$/.exec(title);
   const home = h?.name || (m && m[1]);
   const away = a?.name || (m && m[2]);
   const t = Date.parse(e.endDate);
   if (!home || !away || !Number.isFinite(t)) return false;
-  if (!/\\d{4}-\\d{2}-\\d{2}$/.test(e.slug)) skipped.push(e.slug + " | " + title);
+  if (!/\d{4}-\d{2}-\d{2}$/.test(e.slug)) skipped.push(e.slug + " | " + title);
   seen.add(e.slug);
   events.push({ slug: e.slug, title, home, away, t });
   return true;
