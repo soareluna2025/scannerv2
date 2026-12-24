@@ -99,7 +99,8 @@ propriul shell nu sunt afectate de regulă.
   Brier/sample size/durată, modificările de cod exacte + procedura de rollback).
 - **Filtre de ligi**: DOAR prin `isAllowedLeague()` / `isAllowedMatch()` din
   `api/utils/league-filter.js`. NU duplica logica WOMEN/YOUTH/LOWER_DIV în alte fișiere.
-  Whitelist: maxim Liga 1 + Liga 2 + Cupă per țară; zero tier 3+; potrivire pe ID **și** nume.
+  Whitelist: lista aprobată de Vlad în `api/leagues.js` (24.12.2026: include și ligi de nivel 3+ și amicale);
+  se modifică doar la cererea lui; potrivire pe ID **și** nume.
 - **Apeluri API-Football**: DOAR prin `fetchApiFootball()` din `api/utils/fetch-api.js`
   (retry 429 cu backoff 30s/60s/120s + autentificare). NU folosi `fetch()` direct pentru
   `v3.football.api-sports.io`.

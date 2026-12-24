@@ -4,10 +4,13 @@ const STRONG_MS = 3 * 3600 * 1000;   // fereastra pentru potrivire sigura
 const WEAK_MS = 1 * 3600 * 1000;     // ora aproape exacta pentru potrivire "slaba"
 // ---- MATCHER (pur, testat separat) ----
 const DROP = new Set(['fc','sc','ac','cf','afc','sco','cd','ud','sd','fk','sk','bk','if','ik','as','ss','us','club','de','the','da','del','la','le','el','cs','ca','cr','sv','vfb','vfl','tsv','sg','fsv','rc','rcd']);
+// Nume diferite intre Polymarket si API-Football (fraze, dupa normalizare)
+const PHRASES = [[/\bwydad\b/g, 'widad'], [/\bir tanger\b/g, 'ittihad tanger'], [/\bmodern (sc|sport)\b/g, 'future']];
 const ALIAS = { lyonnais: 'lyon', internazionale: 'inter', munchen: 'munich', utd: 'united', man: 'manchester', st: 'saint' };
 function norm(s) {
   s = String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   s = s.replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ');
+  for (const [re, to] of PHRASES) s = s.replace(re, to);
   return s.split(/\s+/).filter(t => t && !DROP.has(t) && !/^\d{4}$/.test(t)).map(t => ALIAS[t] || t);
 }
 function dice(a, b) {

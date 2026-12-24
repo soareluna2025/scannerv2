@@ -1,6 +1,7 @@
 // Aduce din API-Football meciurile FT ale ligilor adăugate 24.12.2026 în fixtures_history (1 apel / ligă / sezon).
 // Rulare: cd /root/scannerv2 && set -a && . ./.env && set +a && node scripts/seed-history.mjs
 import { query } from '../api/db.js';
+import { fetchApiFootball } from '../api/utils/fetch-api.js';
 
 const LEAGUES = [41,42,43,50,51,110,183,206,301,322,384,407,408,417,496,542,551,559,561,720,730,731,738,757,1019,1156];
 const SEASONS = [2022, 2023, 2024, 2025, 2026];
@@ -12,11 +13,11 @@ for (const league of LEAGUES) {
   const counts = [];
   for (const season of SEASONS) {
     try {
-      const r = await fetch(`https://v3.football.api-sports.io/fixtures?league=${league}&season=${season}&status=FT-AET-PEN`,
-        { headers: { 'x-apisports-key': KEY }, signal: AbortSignal.timeout(30000) });
+      const r = await fetchApiFootball(`/fixtures?league=${league}&season=${season}&status=FT-AET-PEN`,
+        { signal: AbortSignal.timeout(30000) });
       const d = await r.json();
       const errs = d.errors && Object.keys(d.errors).length ? JSON.stringify(d.errors) : null;
-      if (!r.ok || errs) throw new Error(errs || `HTTP ${r.status}`);
+      if (errs) throw new Error(errs);
       let n = 0;
       for (const fx of d.response || []) {
         const h = fx.goals?.home, a = fx.goals?.away;
