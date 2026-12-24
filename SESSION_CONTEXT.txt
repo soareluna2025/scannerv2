@@ -32,7 +32,7 @@ VPS:
   IP:           192.248.183.230
   User:         root
   Folder app:   /root/scannerv2
-  DB connstr:   postgresql://alohascan:Firenze225854@localhost:5432/elefant
+  DB connstr:   postgresql://alohascan:***@localhost:5432/elefant
   Schema SQL:   /root/scannerv2/scripts/create-tables.sql (36 tabele definite)
 
 Repo GitHub:    soareluna2025/scannerv2
@@ -50,7 +50,7 @@ GitHub Secrets (setate în repo, injectate la deploy):
   VPS_IP              → 192.248.183.230
   VPS_PASSWORD        → parola SSH root VPS
   API_FOOTBALL_KEY    → cheia API-Football v3
-  POSTGRES_URL        → postgresql://alohascan:Firenze225854@localhost:5432/elefant
+  POSTGRES_URL        → postgresql://alohascan:***@localhost:5432/elefant
   ANTHROPIC_API_KEY   → cheia Claude API (adăugat după ce app e stabilă)
   XAI_API_KEY         → cheia xAI/Grok (fallback AI)
 
@@ -58,7 +58,7 @@ ADMIN_API_KEY: generat automat UUID la fiecare deploy dacă nu există în .env
   → acces: /admin cu header X-Api-Key: <ADMIN_API_KEY>
 
 VPS DB direct:
-  PGPASSWORD=Firenze225854 psql -U alohascan -d elefant -h 127.0.0.1
+  PGPASSWORD=*** psql -U alohascan -d elefant -h 127.0.0.1
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 3. TOATE ENDPOINT-URILE API
@@ -770,7 +770,7 @@ PAS 5 — Verificare:
 Logs VPS:
   journalctl -u alohascan -n 50 -f
   tail -f /var/log/alohascan-cron.log
-  PGPASSWORD=Firenze225854 psql -U alohascan -d elefant -h 127.0.0.1
+  PGPASSWORD=*** psql -U alohascan -d elefant -h 127.0.0.1
 
 ATENȚIE: Nu committa niciodată chei, token-uri, sau .env în repo!
 
@@ -5094,7 +5094,7 @@ NEXT STEPS (prioritizat):
     717, 1023, 1078 — NICIUNUL CONFIRMAT, NU am adăugat orbește
 
   ACȚIUNE NECESARĂ USER pe VPS:
-    PGPASSWORD=Firenze225854 psql -U alohascan -d elefant -h 127.0.0.1 -c "
+    PGPASSWORD=*** psql -U alohascan -d elefant -h 127.0.0.1 -c "
     SELECT league_id, name, country FROM leagues
     WHERE country ILIKE '%egypt%' ORDER BY league_id;"
     Trimite output → adăug ID exact în api/leagues.js într-un commit ulterior.
@@ -6332,7 +6332,7 @@ RULAT:  25.05.2026 ~14:55 direct pe VPS root@Aloha:~/scannerv2
   De rulat manual pe VPS (sandbox cloud fără acces psql/curl la VPS):
     curl -sf http://localhost:3000/api/cron/collect-daily | jq .
     Verifică:
-    PGPASSWORD=Firenze225854 psql -U alohascan -d elefant -h 127.0.0.1 -c "
+    PGPASSWORD=*** psql -U alohascan -d elefant -h 127.0.0.1 -c "
     SELECT match_date::date, COUNT(*)
       FROM fixtures
      WHERE status_short='NS' AND match_date::date >= NOW()::date
@@ -7887,3 +7887,4 @@ NU implementa fără parcurgerea pașilor de mai sus.
 [24.12 04:30] - WHITELIST (decizie Vlad): +26 ligi din lista lui de 227 (total 232), amicalele 10/667 deblocate de filtrul pe nume, 5 ligi vechi pastrate, risc 0-0 neschimbat; istoric adus cu scripts/seed-history.mjs (28147 meciuri) | Commit: c2e20a9
 [24.12 04:30] - Polymarket sync: aliasuri nume Wydad/Widad, IR Tanger/Ittihad Tanger, Modern SC/Future FC; seed-history.mjs trecut pe fetchApiFootball; regula de whitelist din CLAUDE.md actualizata | Commit: vezi git log
 [24.12 14:37] - Polymarket sync: aliasuri nume El Ittihad SC El Iskandary/Al Ittihad si ZED FC/Masr; reparat regex-ul de titlu 'A vs. B' (backslash dublu) | Commit: bdbcf08
+[24.12 23:25] - SECURITATE: parola DB scoasa din 13 fisiere (workflows, scripturi, documente); scripturile o citesc din .env (scripts/db-env.sh); deploy.yml pastreaza POSTGRES_URL de pe server; nou scripts/rotate-db-password.sh (schimba parola, revine singur la eroare), testat pe PostgreSQL 16 local. Parola veche ramane in istoricul Git, deci TREBUIE rulata rotirea pe VPS. | Commit: vezi git log

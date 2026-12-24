@@ -30,10 +30,16 @@ jobs:
             systemctl enable postgresql
             systemctl is-active postgresql && echo "PostgreSQL: ACTIV" || echo "PostgreSQL: EROARE"
 
+            # Parola: cea existenta din .env; pe un server nou se genereaza una. Nu se scrie in repo.
+            POSTGRES_URL=$(grep '^POSTGRES_URL=' /root/scannerv2/.env 2>/dev/null | tail -1 | cut -d= -f2-)
+            [ -n "$POSTGRES_URL" ] || POSTGRES_URL="postgresql://alohascan:$(openssl rand -hex 24)@localhost:5432/elefant"
+            export POSTGRES_URL
+            export PGPASSWORD=$(echo "$POSTGRES_URL" | sed 's|.*://[^:]*:\([^@]*\)@.*|\1|')
+
             # 3. Creeaza user, baza de date si drepturi (python3, fara heredoc)
             echo "=== 3. Creare user si baza de date ==="
             python3 -c "
-            import subprocess
+            import os, subprocess
 
             def psql(cmd):
                 r = subprocess.run(['sudo','-u','postgres','psql','-c',cmd],
@@ -41,7 +47,7 @@ jobs:
                 print(r.stdout.strip() or r.stderr.strip())
                 return r.returncode
 
-            psql(\"CREATE USER alohascan WITH PASSWORD 'Firenze225854';\")
+            psql(\"CREATE USER alohascan WITH PASSWORD '\" + os.environ['PGPASSWORD'] + \"';\")
             psql('CREATE DATABASE elefant OWNER alohascan;')
             psql('GRANT ALL PRIVILEGES ON DATABASE elefant TO alohascan;')
             psql(\"ALTER USER alohascan CREATEDB;\")
@@ -98,7 +104,7 @@ jobs:
             import os
 
             env_path = '/root/scannerv2/.env'
-            postgres_url = 'postgresql://alohascan:Firenze225854@localhost:5432/elefant'
+            postgres_url = os.environ['POSTGRES_URL']
 
             # Citeste .env existent
             existing = []
@@ -121,7 +127,7 @@ jobs:
 
             # 7. Verificare finala
             echo "=== 7. Verificare finala ==="
-            PGPASSWORD=Firenze225854 psql -U alohascan -h 127.0.0.1 -d elefant -c "\l" 2>&1 || \
+            psql -U alohascan -h 127.0.0.1 -d elefant -c "\l" 2>&1 || \
             sudo -u postgres psql -c "\l" 2>&1 | grep elefant || echo "Verificare directa"
 
             echo ""

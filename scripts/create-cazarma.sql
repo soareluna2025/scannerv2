@@ -1,6 +1,6 @@
 -- Cazarma Centrala: punct de primire universal pentru toate datele API
 -- Rulare pe VPS:
---   PGPASSWORD=Firenze225854 psql -U alohascan -d elefant -h 127.0.0.1 -f /root/scannerv2/scripts/create-cazarma.sql
+--   . /root/scannerv2/scripts/db-env.sh && psql -U alohascan -d elefant -h 127.0.0.1 -f /root/scannerv2/scripts/create-cazarma.sql
 
 CREATE TABLE IF NOT EXISTS cazarma_centrala (
   id          SERIAL PRIMARY KEY,

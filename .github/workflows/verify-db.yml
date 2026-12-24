@@ -17,7 +17,8 @@ jobs:
           script: |
             export PATH="/snap/bin:$PATH"
             trap '' TERM
-            PG="PGPASSWORD=Firenze225854 psql -U alohascan -d elefant -h 127.0.0.1"
+            . /root/scannerv2/scripts/db-env.sh   # PGPASSWORD din .env
+            PG="psql -U alohascan -d elefant -h 127.0.0.1"
 
             echo "================================================"
             echo "  VERIFICARE BAZA DE DATE PostgreSQL — elefant"

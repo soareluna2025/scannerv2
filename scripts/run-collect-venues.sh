@@ -4,7 +4,7 @@
 # Default: 100 per run (~17 min procesare background). Cu 4604 venues → ~46 rulari.
 # Procesare FIRE-AND-FORGET: scriptul porneste procesarea si monitorizeaza progresul din DB.
 
-export PGPASSWORD=Firenze225854
+. "$(dirname "${BASH_SOURCE[0]}")/db-env.sh"   # PGPASSWORD din .env
 PG() { psql -U alohascan -d elefant -h 127.0.0.1 -tA -c "$1" 2>/dev/null; }
 APP="http://localhost:3000"
 LIMIT="${1:-100}"

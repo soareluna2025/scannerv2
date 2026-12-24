@@ -164,7 +164,7 @@ FUNCȚIONEAZĂ (cod complet și corect):
 NU FUNCȚIONEAZĂ / NECESITĂ ATENȚIE:
 
   ⚠️ GitHub Secret POSTGRES_URL — trebuie adăugat manual în repo Settings
-     Valoare: postgresql://alohascan:Firenze225854@localhost:5432/elefant
+     Valoare: postgresql://alohascan:***@localhost:5432/elefant
      Fără el, toate query-urile pg eșuează la runtime.
 
   ⚠️ systemd service alohascan.service — trebuie să existe pe VPS
@@ -206,7 +206,7 @@ BLOCKER — fără acestea deploy-ul nu merge:
   [ ] 1. Adaugă GitHub Secret POSTGRES_URL în:
          soareluna2025/scannerv2 → Settings → Secrets and variables → Actions
          Nume:   POSTGRES_URL
-         Valoare: postgresql://alohascan:Firenze225854@localhost:5432/elefant
+         Valoare: postgresql://alohascan:***@localhost:5432/elefant
 
   [ ] 2. Verifică că serviciul systemd există pe VPS:
          ssh root@192.248.183.230

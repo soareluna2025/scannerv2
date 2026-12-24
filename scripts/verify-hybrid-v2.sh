@@ -1,7 +1,7 @@
 #!/bin/bash
 # Verificare Hybrid V2: health + Layer8 + collect-finished + prediction_log
 APP="http://localhost:3000"
-export PGPASSWORD=Firenze225854
+. "$(dirname "${BASH_SOURCE[0]}")/db-env.sh"   # PGPASSWORD din .env
 PG() { psql -U alohascan -d elefant -tA -c "$1" 2>/dev/null; }
 
 echo "=== 1. HEALTH ==="

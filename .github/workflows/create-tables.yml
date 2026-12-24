@@ -26,20 +26,22 @@ jobs:
             cd /root/scannerv2
             git pull origin main
 
+            . /root/scannerv2/scripts/db-env.sh   # PGPASSWORD din .env
+
             echo "=== 3. Executie SQL ==="
-            PGPASSWORD=Firenze225854 psql -U alohascan -d elefant -h 127.0.0.1 -f /root/scannerv2/scripts/create-tables.sql
+            psql -U alohascan -d elefant -h 127.0.0.1 -f /root/scannerv2/scripts/create-tables.sql
 
             echo "=== 3b. Migrații ==="
-            PGPASSWORD=Firenze225854 psql -U alohascan -d elefant -h 127.0.0.1 -f /root/scannerv2/scripts/migrations/add-snapshots.sql
+            psql -U alohascan -d elefant -h 127.0.0.1 -f /root/scannerv2/scripts/migrations/add-snapshots.sql
 
             echo ""
             echo "=== 4. Verificare tabele ==="
-            PGPASSWORD=Firenze225854 psql -U alohascan -d elefant -h 127.0.0.1 \
+            psql -U alohascan -d elefant -h 127.0.0.1 \
               -c "SELECT table_name FROM information_schema.tables WHERE table_schema='public' ORDER BY table_name;"
 
             echo ""
             echo "=== 5. Verificare ligi ==="
-            PGPASSWORD=Firenze225854 psql -U alohascan -d elefant -h 127.0.0.1 \
+            psql -U alohascan -d elefant -h 127.0.0.1 \
               -c "SELECT tier, COUNT(*) as total FROM leagues GROUP BY tier ORDER BY tier;"
 
             echo ""

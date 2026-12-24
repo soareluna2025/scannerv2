@@ -1,7 +1,7 @@
 #!/bin/bash
 # Verificare completa sistem Brier + self-learning
 # Rulare: bash scripts/verify-brier.sh
-export PGPASSWORD=Firenze225854
+. "$(dirname "${BASH_SOURCE[0]}")/db-env.sh"   # PGPASSWORD din .env
 PG() { psql -U alohascan -d elefant -tA -c "$1" 2>/dev/null; }
 PGT() { PAGER=cat psql -U alohascan -d elefant -c "$1" 2>/dev/null; }
 

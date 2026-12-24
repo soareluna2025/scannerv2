@@ -12,4 +12,5 @@ if [ ! -f "$SQL_FILE" ]; then
   exit 1
 fi
 
-PGPASSWORD=Firenze225854 psql -U alohascan -d elefant -h 127.0.0.1 -f "$SQL_FILE"
+. "$SCRIPT_DIR/db-env.sh"   # PGPASSWORD din .env
+psql -U alohascan -d elefant -h 127.0.0.1 -f "$SQL_FILE"

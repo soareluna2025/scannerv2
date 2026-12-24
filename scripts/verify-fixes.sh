@@ -4,7 +4,7 @@
 # Rulare: bash scripts/verify-fixes.sh 2>&1 | tee /tmp/verify-$(date +%Y%m%d-%H%M).txt
 # =============================================================================
 
-export PGPASSWORD=Firenze225854
+. "$(dirname "${BASH_SOURCE[0]}")/db-env.sh"   # PGPASSWORD din .env
 PG() { psql -U alohascan -d elefant -h 127.0.0.1 -tA -c "$1" 2>/dev/null; }
 APP="http://localhost:3000"
 

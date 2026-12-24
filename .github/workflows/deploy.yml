@@ -63,6 +63,10 @@ jobs:
               CRON_VAL="$EXISTING_CRON"
               CRON_STATUS="existent"
             fi
+            # Adresa bazei: cea de pe server are prioritate; secretul GitHub e folosit doar pe un server nou.
+            # Parola se schimbă cu scripts/rotate-db-password.sh și există doar în .env.
+            EXISTING_POSTGRES_URL=$(grep '^POSTGRES_URL=' /root/scannerv2/.env 2>/dev/null | tail -1 | cut -d= -f2-)
+            export POSTGRES_URL="${EXISTING_POSTGRES_URL:-$POSTGRES_URL}"
             # Păstrează configurația de transmitere dacă GitHub Secrets sunt goale.
             EXISTING_TRANSMIT_BASE_URL=$(grep '^TRANSMIT_BASE_URL=' /root/scannerv2/.env 2>/dev/null | cut -d= -f2-)
             EXISTING_TRANSMIT_TOKEN=$(grep '^TRANSMIT_TOKEN=' /root/scannerv2/.env 2>/dev/null | cut -d= -f2-)

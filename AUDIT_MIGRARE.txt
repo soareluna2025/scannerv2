@@ -346,7 +346,7 @@ CE MAI LIPSEȘTE PENTRU DEPLOY COMPLET:
   1. [BLOCKER] GitHub Secret POSTGRES_URL — trebuie adăugat în
      soareluna2025/scannerv2 → Settings → Secrets and variables → Actions:
        Nume:  POSTGRES_URL
-       Valoare: postgresql://alohascan:Firenze225854@localhost:5432/elefant
+       Valoare: postgresql://alohascan:***@localhost:5432/elefant
 
   2. [OPȚIONAL] Merge branch → main pentru a declanșa deploy automat.
      Workflow-ul se declanșează și pe push la claude/generate-ssh-key-vultr-8S9YY,

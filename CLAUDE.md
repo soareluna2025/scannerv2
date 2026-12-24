@@ -55,6 +55,8 @@ Modifică DOAR logica `score4` (live-only) și `getLiveStatsFromDB()`.
   orice editare, înainte de commit.
 - **Secrete**: NU committa NICIODATĂ chei, token-uri, parole sau `.env`. Verifică
   `git diff` înainte de commit dacă ai dubii.
+  Parola DB există DOAR în `.env` pe VPS: scripturile o iau cu `. scripts/db-env.sh`, se schimbă cu
+  `scripts/rotate-db-password.sh`, iar `deploy.yml` o păstrează (secretul GitHub `POSTGRES_URL` e doar pentru un server nou).
 - **După ORICE task finalizat**: actualizează `SESSION_CONTEXT.txt` secțiunea 12
   (format: `[ZZ.LL HH:MM] - CE S-A FĂCUT | Commit: hash`) și push.
 
