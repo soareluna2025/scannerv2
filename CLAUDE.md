@@ -32,9 +32,9 @@ Modifică DOAR logica `score4` (live-only) și `getLiveStatsFromDB()`.
 - **La începutul sesiunii sincronizează-te cu main-ul REAL** (`git fetch`; lucrezi pe
   `origin/main` la zi). Orice afirmație despre starea repo-ului se verifică cu `ls`/`grep`
   ÎNAINTE de a fi scrisă în documentație.
-- **Livrare DIRECT PE MAIN** (commit + push). Push pe main declanșează auto-deploy
-  (GitHub Actions → SSH pe VPS → `git reset --hard origin/main` + `npm install` +
-  `pm2 restart alohascan`). Branch `claude/...` DOAR la cererea explicită a userului.
+- **Livrare DIRECT PE MAIN** (commit + push). Serverul verifică main la 1 minut și se
+  instalează singur (`scripts/auto-deploy.sh`: `git reset --hard` + `npm install` + `pm2 restart`, cu revenire
+  automată dacă /health pică). GitHub Actions NU mai intră pe server la push (`deploy.yml` = doar manual). Branch `claude/...` DOAR la cererea explicită a userului.
 - **NICIUN cod nu se pune pe VPS din branch sau direct.** `main` este SINGURA sursă a deploy-ului
   (`git reset --hard origin/main` rulează la FIECARE push și la fiecare 3 min via `auto-deploy.sh`).
   Tot ce e pe VPS și nu e în `main` DISPARE (incident 23.11.2026: banda/ponturile/etichetele Polymarket/calendarul

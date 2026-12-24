@@ -2,6 +2,9 @@ import pkg from 'pg'
 const { Pool } = pkg
 const pool = new Pool({
   connectionString: process.env.POSTGRES_URL,
+  // Disc SSD: citirea prin index e aproape la fel de ieftină ca cea secvențială (implicit 4 = disc mecanic).
+  // JIT oprit: la interogări scurte, compilarea durează mai mult decât interogarea.
+  options: '-c random_page_cost=1.1 -c jit=off',
   max: 25,                        // era default 10 — epuizat sub backfill+stabilizare
   idleTimeoutMillis: 30000,       // închide conexiuni inactive după 30s
   connectionTimeoutMillis: 5000,  // eșuează rapid (5s) dacă pool-ul e plin, nu blochează

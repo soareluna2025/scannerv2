@@ -234,8 +234,13 @@ async function ensureIndexes() {
   try {
     const { readFileSync } = await import('fs');
     const sql = readFileSync(join(__dirname, 'scripts', 'add-indexes.sql'), 'utf8');
-    await query(sql);
-    console.log('[indexes] add-indexes.sql aplicat (idempotent)');
+    // Fiecare index separat: unul respins nu îi oprește pe ceilalți.
+    const statements = sql.replace(/--.*$/gm, '').split(';').map(s => s.trim()).filter(Boolean);
+    let failed = 0;
+    for (const statement of statements) {
+      try { await query(statement); } catch (e) { failed++; console.error('[indexes]', statement.split('\n')[0], '→', e.message); }
+    }
+    console.log(`[indexes] add-indexes.sql aplicat (idempotent): ${statements.length - failed}/${statements.length}`);
   } catch (e) {
     console.error('[indexes] ensureIndexes:', e.message);
   }

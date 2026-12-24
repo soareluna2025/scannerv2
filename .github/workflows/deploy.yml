@@ -1,8 +1,8 @@
 name: Deploy AlohaScan to VPS
 
+# Instalarea o face serverul singur (scripts/auto-deploy.sh, la 1 minut după push), fără acces SSH din GitHub.
+# Acest workflow rămâne doar pentru pornire manuală și are nevoie de SSH cu parolă.
 on:
-  push:
-    branches: [main, claude/generate-ssh-key-vultr-8S9YY]
   workflow_dispatch:
 
 jobs:
