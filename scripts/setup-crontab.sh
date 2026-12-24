@@ -108,5 +108,6 @@ echo "$NEW_CRONTAB" | crontab -
 # 4. Verifică.
 echo "Crontab AlohaScan instalat. Total linii: $(crontab -l | wc -l)"
 echo "Linii active (fără comentarii/goale): $(crontab -l | grep -vcE '^\s*#|^\s*$')"
-echo "--- crontab -l ---"
-crontab -l
+# Cheia NU se afișează: ieșirea ajunge în jurnalul GitHub Actions, public la un repo public.
+echo "--- crontab -l (cheia ascunsă) ---"
+crontab -l | sed -E 's/(x-cron-secret: )[^"]+/\1***/g'
