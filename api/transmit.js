@@ -48,6 +48,12 @@ export default async function handler(req, res) {
       transmitter.sync();
       return res.status(200).json({ ok: true, added, missing: ids.size - picks.length, configured: transmitter.configured() });
     }
+    // Stergere din lista „La bot": terminate -> ascunse, neincepute -> retrase, live -> neatinse.
+    if (req.method === 'DELETE' && req.query?.fixture_ids) {
+      const out = await transmitter.clear(String(req.query.fixture_ids).split(',').slice(0, 500));
+      transmitter.sync();
+      return res.status(200).json({ ok: true, ...out });
+    }
     if (req.method === 'DELETE') {
       const fid = parseInt(req.query?.fixture_id, 10);
       if (!fid) return res.status(400).json({ ok: false, error: 'fixture_id obligatoriu' });

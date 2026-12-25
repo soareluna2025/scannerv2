@@ -20,6 +20,8 @@ export const TABLE_SQL = `CREATE TABLE IF NOT EXISTS transmit_matches (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 )`;
 
+// Ascuns = scos doar din lista afisata (meci terminat sters de utilizator); botul nu e anuntat, datele raman pentru numaratoarea 0-0.
+export const HIDDEN_SQL = 'ALTER TABLE transmit_matches ADD COLUMN IF NOT EXISTS hidden BOOLEAN NOT NULL DEFAULT FALSE';
 // Mod automat/manual (implicit manual) si meciurile retrase de utilizator (automatul nu le mai trimite).
 export const SETTINGS_SQL = `CREATE TABLE IF NOT EXISTS transmit_settings (
   id INTEGER PRIMARY KEY CHECK (id = 1), auto BOOLEAN NOT NULL DEFAULT FALSE)`;
@@ -141,6 +143,8 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
 
   const ensureTable = () => (ready ||= (async () => {
     await query(TABLE_SQL);
+    // Doar pentru lista afisata: daca esueaza, transmiterea spre bot merge mai departe.
+    await query(HIDDEN_SQL).catch(e => console.error('[transmit] coloana hidden:', e.message));
     await query(SETTINGS_SQL);
     await query(BLOCKED_SQL);
   })().catch(e => { ready = null; throw e; }));
@@ -221,14 +225,39 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
     return u.rows.length > 0;
   }
 
+  // Stergerea din lista „La bot" (un rand terminat sau o zi intreaga). Terminat -> doar ascuns; neinceput -> retras de la bot;
+  // live -> neatins. Starea se ia din baza, nu din browser (un meci poate incepe intre timp).
+  async function clear(ids) {
+    await ensureTable();
+    const out = { hidden: 0, removed: 0, skipped: 0 };
+    const list = [...new Set(ids.map(Number))].filter(n => Number.isSafeInteger(n) && n > 0);
+    if (!list.length) return out;
+    const rows = (await query("SELECT fixture_id, data FROM transmit_matches WHERE state='active' AND fixture_id = ANY($1::bigint[])", ['{' + list.join(',') + '}'])).rows;
+    const over = rows.filter(r => TERMINAL.has(r.data.status_short)).map(r => r.fixture_id);
+    if (over.length) {
+      await query('UPDATE transmit_matches SET hidden=TRUE WHERE fixture_id = ANY($1::bigint[])', ['{' + over.join(',') + '}']);
+      out.hidden = over.length;
+    }
+    for (const r of rows) {
+      if (TERMINAL.has(r.data.status_short)) continue;
+      // „scheduled" cu ora trecuta = probabil a inceput: il tratam ca live.
+      if (LIVE.has(r.data.status) || (r.data.status === 'scheduled' && Date.parse(r.data.kickoff_utc) <= now())) { out.skipped++; continue; }
+      if (await remove(Number(r.fixture_id))) out.removed++;
+    }
+    return out;
+  }
+
   async function list() {
     await ensureTable();
     const r = await query(
-      `SELECT fixture_id, state, kickoff, data, sent_hash, data_hash, sent_at, last_error
+      `SELECT fixture_id, state, kickoff, data, sent_hash, data_hash, sent_at, last_error,
+              COALESCE((to_jsonb(transmit_matches)->>'hidden')::boolean, FALSE) AS hidden
          FROM transmit_matches WHERE kickoff > now() - interval '14 days' OR state='removing' ORDER BY kickoff`);
     return r.rows.map(x => ({
       fixture_id: Number(x.fixture_id), home: x.data.home_team.name, away: x.data.away_team.name,
+      home_id: x.data.home_team.id ?? null, away_id: x.data.away_team.id ?? null,
       kickoff: x.data.kickoff_utc, status: x.data.status, score: x.data.score,
+      over: TERMINAL.has(x.data.status_short), hidden: x.hidden === true,
       sync: x.state === 'removing' ? 'removing' : (x.sent_hash && x.sent_hash === x.data_hash ? 'sent' : (x.last_error ? 'error' : 'pending')),
       sent_at: x.sent_at, error: x.last_error,
     }));
@@ -358,5 +387,5 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
     return changed;
   }
 
-  return { add, remove, list, sync, onLive, getAuto, setAuto, configured: () => !!config() };
+  return { add, remove, clear, list, sync, onLive, getAuto, setAuto, configured: () => !!config() };
 }

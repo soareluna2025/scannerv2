@@ -285,8 +285,8 @@ function dpRenderPage(){
   var body=document.getElementById('dp-page-body'); if(!body)return;
   if(!_dpPolyOnly().length){
     if(window.txm)txm.head();
-    body.innerHTML='<div class="empty"><div class="empty-icon">🎯</div>'
-      +'<div class="empty-t">Niciun pont de încredere azi</div></div>'+(window.txm?txm.list():'');
+    body.innerHTML=(window.txm?txm.tabs():'')+(window.txm&&txm.tab()==='bot'?txm.list():'<div class="empty"><div class="empty-icon">🎯</div>'
+      +'<div class="empty-t">Niciun pont de încredere azi</div></div>');
     return;
   }
   // Logo (img doar dacă URL http; lipsă → nimic). onerror ascunde img-ul stricat.
@@ -312,7 +312,7 @@ function dpRenderPage(){
   var out='';
   // Cartonaș aerisit (25.12.2026, public/css/ponturi.css): sus ligă + steluță; mijloc echipe | procent + piață + λ;
   // jos countdown + Polymarket | transmitere | preț live. Bifa pentru calendarul Compus a fost scoasă (decizie Vlad).
-  _dpPolyOnly().forEach(function(p){
+  _dpPolyOnly().filter(function(p){return !window.txm||txm.show(p);}).forEach(function(p){
     var conf=(p.confidence!=null?Math.round(p.confidence)+'%':'—');
     var lam=typeof _lamV2Span==='function'?_lamV2Span(p.fixture_id,'','\u00a0 λ ',''):'';
     var lg=p.league_name?('<div class="dp-league">'+flagHtml(p.flag,p.country)+'<span class="pk-lg">'+_dpEsc(p.league_name)+(p.country?' · '+_dpEsc(p.country):'')+'</span></div>'):'';
@@ -327,7 +327,7 @@ function dpRenderPage(){
         +'<div class="pk-px">'+_dpWsDotHtml()+_dpPxHtml(p.fixture_id)+'</div></div>'
       +'</div>';
   });
-  body.innerHTML=window.txm?txm.head()+out+txm.list():out;
+  body.innerHTML=window.txm?txm.head()+txm.tabs()+(txm.tab()==='bot'?txm.list():out||'<div class="empty"><div class="empty-t">Toate meciurile sunt la bot</div></div>'):out;
 }
 loadDailyPicks();
 setInterval(loadDailyPicks, 10*60*1000);
@@ -1122,6 +1122,9 @@ function _ptrContext(){
   var md=document.getElementById('md-overlay');
   if(md&&md.classList.contains('open'))
     return {el:document.getElementById('md-body'), refresh:function(){ if(typeof mdPullRefresh==='function')mdPullRefresh(); }};
+  var dp=document.getElementById('dp-overlay');
+  if(dp&&dp.classList.contains('open')&&window.txm)
+    return {el:document.getElementById('dp-page-body'), refresh:function(){ txm.refresh(); }};
   var tp=document.getElementById('tp-overlay');
   if(tp&&tp.classList.contains('open'))
     return {el:document.getElementById('tp-body'), refresh:function(){ if(typeof tpFetch==='function')tpFetch(); }};
