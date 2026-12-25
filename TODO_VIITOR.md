@@ -14,6 +14,10 @@
 5. [ ] **~19–26.12.2026 (la 2–3 săptămâni) — testul pe viitor pentru λ v2:** `cd /root/scannerv2 && git pull -q && python3 ml/lambda_v2_forward.py` (refuză singur sub 300 de meciuri). Rezultatele de pornire sunt în secțiunea 2b. Doar după el discutăm λ v2 în backend/scoring.
 6. [ ] **~02.01.2027 — măsurătoarea `injuries`** (3–4 săptămâni de date): secțiunea 2.
 
+7. [ ] **26.12.2026 — 1/X/2 nu dă 100% pe server** (notat 25.12 la cererea lui Vlad). Cauza: `api/enrich.js` ajustează după Poisson doar `homeWin` (amestec ELO, arbitru), fără `draw`/`awayWin` → suma 103–104.
+   Făcut 25.12: doar AFIȘAREA e corectată (`p1x2` în `app-state.js`: „1” rămâne, X și 2 împart restul). De decis: (a) corecția și pe server — schimbă intrările ML și datele salvate, deci întâi măsurătoare Brier before/after, out-of-sample;
+   (b) cartonașul (formula veche + ELO) și detaliile meciului (λ v2) arată 1/X/2 diferite — alegem o singură sursă; (c) de verificat dacă asta explică observația din 2b, că λ clasic brut bate 1X2 din aplicație.
+
 Mai târziu, fără dată: dispecerul cron → `items_processed` (secțiunea 4), cele 2 rânduri false din `fixtures_history` (doar dacă se repetă), probabilitățile 1X2 din aplicație (λ clasic brut le bate — de investigat), verificatorul de tabele zilnic din cron.
 
 ---
