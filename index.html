@@ -533,28 +533,28 @@
 
 <!-- BOTTOM NAV -->
 <nav class="nav">
-  <button class="nav-btn active" id="nav-live" onclick="setTab('live')">
-    <span class="nav-icon">⚽</span>
+  <button class="nav-btn active" id="nav-live" aria-label="Live" onclick="setTab('live')">
+    <span class="nav-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M7.8 16.2a6 6 0 0 1 0-8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 19.1a10 10 0 0 1 0-14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></svg></span>
     <span class="nav-label">Live</span>
   </button>
-  <button class="nav-btn" id="nav-pre" onclick="setTab('pre')">
-    <span class="nav-icon">📅</span>
+  <button class="nav-btn" id="nav-pre" aria-label="Pre-meci" onclick="setTab('pre')">
+    <span class="nav-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 2.8v4M16 2.8v4"/><circle cx="12" cy="15" r="1.5" fill="currentColor" stroke="none"/></svg></span>
     <span class="nav-label">Pre-meci</span>
   </button>
-  <button class="nav-btn" id="nav-poly" onclick="setTab('poly')">
-    <span class="nav-icon"><img src="/img/polymarket-icon.png" alt="" draggable="false"></span>
+  <button class="nav-btn" id="nav-poly" aria-label="PolyMarket" onclick="setTab('poly')">
+    <span class="nav-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 5.3l15-2.3v9L4.5 9.8zM4.5 14.2l15-2.2v9l-15-2.3z"/></svg></span>
     <span class="nav-label">PolyMarket</span>
   </button>
-  <button class="nav-btn" id="nav-fav" onclick="setTab('fav')">
-    <span class="nav-icon" style="position:relative">⭐<span class="nav-fav-badge" id="fav-badge"></span></span>
+  <button class="nav-btn" id="nav-fav" aria-label="Preferate" onclick="setTab('fav')">
+    <span class="nav-icon" style="position:relative"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.3l2.7 5.5 6 .9-4.4 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6L3.3 9.7l6-.9z"/></svg><span class="nav-fav-badge" id="fav-badge"></span></span>
     <span class="nav-label">Preferate</span>
   </button>
-  <button class="nav-btn" id="nav-gen" onclick="gen2Open()">
-    <span class="nav-icon">⚡</span>
+  <button class="nav-btn" id="nav-gen" aria-label="Generează" onclick="gen2Open()">
+    <span class="nav-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.2 2.5L4.8 13.3h6.2l-1 8.2 8.7-11.3h-6.4z"/></svg></span>
     <span class="nav-label">Generează</span>
   </button>
-  <button class="nav-btn" id="nav-sim" onclick="setTab('sim')">
-    <span class="nav-icon">📈</span>
+  <button class="nav-btn" id="nav-sim" aria-label="Simulator" onclick="setTab('sim')">
+    <span class="nav-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 16.5l5.3-5.8 4 3.6 7.2-8.3M15 6h5v5M3.5 20.5h17"/></svg></span>
     <span class="nav-label">Simulator</span>
   </button>
 </nav>

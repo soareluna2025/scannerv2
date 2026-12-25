@@ -170,3 +170,18 @@
 #dp-mode{background:rgba(0,12,9,.82);border-color:rgba(0,212,168,.3)}
 #dp-mode button{color:#a3b1cb}
 @media (min-width:640px){#dp-overlay .md-hdr,#md-overlay .md-hdr,#tp-overlay .md-hdr{background-size:auto,1100px auto}}
+
+/* Bara de jos plutitoare (varianta aleasa de Vlad, 25.12.2026): valuri, iconite liniare, nume doar la pagina activa.
+   nav.nav = specificitate peste desktop.css. Continutul trece pe sub bara, de aceea .page ajunge pana jos. */
+.page{bottom:0;padding-bottom:88px}
+nav.nav{left:12px;right:12px;bottom:10px;height:62px;padding:6px;gap:2px;justify-content:center;border:1px solid rgba(var(--pk-a),.4);border-radius:22px;background:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.62)),#000 url("/img/antet-alohascan.jpg") right 52%/760px auto no-repeat;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 10px 34px rgba(0,0,0,.85),0 0 22px rgba(var(--pk-a),.14)}
+nav.nav .nav-btn{flex:1 1 0;max-width:none;flex-direction:row;gap:7px;padding:0;border-radius:16px}
+nav.nav .nav-icon{height:24px;color:#d5deee;filter:drop-shadow(0 0 4px #000)}
+nav.nav .nav-icon svg{display:block}
+nav.nav .nav-label{display:none;font-family:-apple-system,BlinkMacSystemFont,'Inter',sans-serif;width:auto;font-size:13px;letter-spacing:0;text-transform:none}
+nav.nav .nav-btn.active{flex:0 0 auto;padding:0 15px;background:rgba(0,26,20,.86);box-shadow:inset 0 0 0 1px rgba(var(--pk-a),.6)}
+nav.nav .nav-btn.active .nav-icon{color:var(--pk);filter:drop-shadow(0 0 7px rgba(46,230,192,.6))}
+nav.nav .nav-btn.active .nav-label{display:block;color:var(--pk)}
+.sim-fab{bottom:86px}
+@media (max-width:374px){nav.nav .nav-btn.active{padding:0 9px;gap:5px}nav.nav .nav-label{font-size:12px}}
+@media (min-width:640px){nav.nav{left:50%;right:auto;width:560px;transform:translateX(-50%);background-size:auto,1150px auto}}
