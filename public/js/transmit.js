@@ -28,7 +28,7 @@ function api(method,url,body){
   });
 }
 function run(p){
-  if(busy)return;busy=true;
+  if(busy)return;busy=true;head();
   p().then(function(){return load();}).catch(function(){say('Fără conexiune la server');}).then(function(){busy=false;redraw();});
 }
 function toggle(fid){
@@ -55,14 +55,20 @@ function setAuto(on){
 function btn(fid){
   var s=SENT[fid],on=!!SEL[fid];
   return '<button type="button" class="tx-b'+(on?' on':'')+(s?' sent':'')+'" onclick="event.stopPropagation();txm.toggle('+fid+')">'+
-    (s?(SY[s.sync]||s.sync)+'<small>retrage</small>':(on?'☑ Selectat':'☐ Selectează'))+'</button>';
+    (s?(SY[s.sync]||s.sync)+'<small>retrage</small>':(on?'✓ Selectat':'Selectează'))+'</button>';
 }
-function bar(){
+// Bara de titlu din Ponturi (25.12.2026): câte meciuri sunt / câte sunt la bot + comutatorul Manual/Automat;
+// butonul de trimitere plutește jos DOAR când există selecție. Întoarce avertismentul de configurare pentru pagină.
+function head(){
+  var P=typeof _dpPolyOnly==='function'?_dpPolyOnly():[],k=P.filter(function(p){return SENT[p.fixture_id];}).length;
+  var sub=document.getElementById('dp-sub'),md=document.getElementById('dp-mode'),b=document.getElementById('dp-send'),ov=document.getElementById('dp-overlay');
+  if(sub)sub.textContent=P.length?P.length+(P.length===1?' meci':' meciuri')+' · '+k+' la bot':'niciun meci';
+  if(md)md.innerHTML='<button type="button" class="'+(AUTO?'':'on')+'" aria-pressed="'+!AUTO+'" onclick="txm.setAuto(false)">Manual</button>'+
+    '<button type="button" class="'+(AUTO?'on':'')+'" aria-pressed="'+AUTO+'" onclick="txm.setAuto(true)">Automat</button>';
   var n=Object.keys(SEL).length;
-  return '<div class="tx-bar"><div class="tx-mode">'+
-    '<button type="button" class="'+(AUTO?'':'on')+'" onclick="txm.setAuto(false)">MANUAL</button>'+
-    '<button type="button" class="'+(AUTO?'on':'')+'" onclick="txm.setAuto(true)">AUTOMAT</button></div><button type="button" class="tx-send" '+(n?'':'disabled ')+'onclick="txm.send()">TRIMITE MECIURILE SELECTATE'+(n?' ('+n+')':'')+'</button>'+
-    (CONF?'':'<div class="tx-warn">Serviciul extern nu e configurat încă.</div>')+'</div>';
+  if(b){b.hidden=!n;b.disabled=busy;b.textContent=busy?'Se trimite…':'Trimite '+n+(n===1?' meci':' meciuri')+' la bot';}
+  if(ov)ov.classList.toggle('has-sel',n>0);
+  return CONF?'':'<div class="tx-warn">Serviciul extern nu e configurat încă.</div>';
 }
 function sentList(){
   if(!LIST.length)return '';
@@ -74,7 +80,7 @@ function sentList(){
       (m.sync==='removing'?'':'<button type="button" class="tx-b" onclick="txm.remove('+m.fixture_id+')">Retrage</button>')+'</div>';
   }).join('')+'</div>';
 }
-window.txm={setAuto:setAuto,toggle:toggle,remove:remove,send:send,btn:btn,bar:bar,list:sentList,load:load};
+window.txm={setAuto:setAuto,toggle:toggle,remove:remove,send:send,btn:btn,head:head,list:sentList,load:load};
 var od=window.dpOpen;
 if(typeof od==='function')window.dpOpen=function(){var r=od.apply(this,arguments);load();return r;};
 setInterval(function(){var ov=document.getElementById('dp-overlay');if(ov&&ov.classList.contains('open')&&!document.hidden&&!busy)load();},15000);

@@ -1,8 +1,5 @@
 /* Selectie + transmitere din Ponturi */
-.tx-bar{position:sticky;top:0;z-index:5;padding:8px 0;background:var(--bg2,#12151c)}
-.tx-send{width:100%;padding:13px;border:0;border-radius:10px;background:#3b82f6;color:#fff;font-size:14px;font-weight:800;cursor:pointer}
-.tx-send:disabled{opacity:.4}
-.tx-warn{font-size:11px;color:#f59e0b;text-align:center;margin-top:5px}
+.tx-warn{font-size:11px;color:#f59e0b;text-align:center;margin:0 0 10px}
 .tx-b{margin-top:8px;padding:9px 12px;border-radius:10px;border:2px solid #3b82f6;background:transparent;color:#3b82f6;font-size:13px;font-weight:800;cursor:pointer}
 .tx-b.on{background:#3b82f6;color:#fff}
 .tx-b.sent{border-color:#22c55e;color:#22c55e}
@@ -11,6 +8,3 @@
 .tx-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(255,255,255,.08);font-size:13px}
 .tx-row span{font-size:11px;color:var(--mu)}
 .tx-row .tx-b{margin-top:0;flex-shrink:0}
-.tx-mode{display:flex;gap:6px;margin-bottom:8px}
-.tx-mode button{flex:1;padding:10px;border-radius:10px;border:2px solid #3b82f6;background:transparent;color:#3b82f6;font-size:13px;font-weight:800;cursor:pointer}
-.tx-mode button.on{background:#3b82f6;color:#fff}

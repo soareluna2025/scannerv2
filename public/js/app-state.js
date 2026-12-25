@@ -284,6 +284,7 @@ function _dpPolyOnly(){var m=window._pmLinks||{};return _dpPicks.filter(function
 function dpRenderPage(){
   var body=document.getElementById('dp-page-body'); if(!body)return;
   if(!_dpPolyOnly().length){
+    if(window.txm)txm.head();
     body.innerHTML='<div class="empty"><div class="empty-icon">🎯</div>'
       +'<div class="empty-t">Niciun pont de încredere azi</div></div>'+(window.txm?txm.list():'');
     return;
@@ -326,7 +327,7 @@ function dpRenderPage(){
         +'<div class="pk-px">'+_dpWsDotHtml()+_dpPxHtml(p.fixture_id)+'</div></div>'
       +'</div>';
   });
-  body.innerHTML=window.txm?txm.bar()+out+txm.list():out;
+  body.innerHTML=window.txm?txm.head()+out+txm.list():out;
 }
 loadDailyPicks();
 setInterval(loadDailyPicks, 10*60*1000);

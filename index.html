@@ -335,13 +335,15 @@
 <!-- PONTURILE ZILEI — pagină dedicată (refolosește md-overlay; carduri stil WC PONTUL) -->
 <div class="md-overlay" id="dp-overlay">
   <div class="md-hdr">
-    <button class="md-close" onclick="dpClose()">←</button>
-    <div class="md-title">🎯 PONTURILE ZILEI</div>
-    <div style="width:36px"></div>
+    <button class="md-close" onclick="dpClose()" aria-label="Înapoi">←</button>
+    <div class="dp-ttl"><b>Ponturile zilei</b><small id="dp-sub"></small></div>
+    <div id="dp-mode"></div>
   </div>
   <div class="md-body" id="dp-page-body">
     <div class="spinner"><div class="spin"></div></div>
   </div>
+  <!-- Apare doar când e ceva selectat (txm.head din transmit.js) -->
+  <button type="button" class="tx-send" id="dp-send" onclick="txm.send()" hidden></button>
 </div>
 
 <!-- ACURATEȚE MODEL — modal detalii (separat de md-overlay) -->
