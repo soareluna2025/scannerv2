@@ -61,9 +61,8 @@ function btn(fid){
 // Bara de titlu din Ponturi (25.12.2026): câte meciuri sunt + comutatorul Manual/Automat;
 // butonul de trimitere plutește jos DOAR când există selecție. Întoarce avertismentul de configurare pentru pagină.
 function head(){
-  var P=typeof _dpPolyOnly==='function'?_dpPolyOnly():[];
   var sub=document.getElementById('dp-sub'),md=document.getElementById('dp-mode'),b=document.getElementById('dp-send'),ov=document.getElementById('dp-overlay');
-  if(sub)sub.textContent=P.length?P.length+(P.length===1?' meci':' meciuri'):'niciun meci';
+  if(sub)sub.textContent=AUTO?'trimite singur λ ≥ 2.9':'alegi tu meciurile';   // numărul de meciuri e pe tab-uri
   if(md)md.innerHTML='<button type="button" class="'+(AUTO?'':'on')+'" aria-pressed="'+!AUTO+'" onclick="txm.setAuto(false)">Manual</button>'+
     '<button type="button" class="'+(AUTO?'on':'')+'" aria-pressed="'+AUTO+'" onclick="txm.setAuto(true)">Automat</button>';
   var n=Object.keys(SEL).length;
