@@ -1,7 +1,7 @@
 /* AlohaScan pe ecran lat (laptop), 25.12.2026. Încărcat din index.html DOAR cu media (min-width:1024px): telefonul nu îl vede.
-   Trei coloane: meniu | lista (sau Ponturi / Istoric / Generează / Simulator) | meciul ales. Vezi și public/js/desktop.js. */
+   Trei coloane: meniu | lista (sau Ponturi / Istoric) | meciul ales. Vezi și public/js/desktop.js. */
 :root{--sb:200px;--ls:clamp(430px,36vw,620px);--dl:rgba(var(--pk-a),.28)}
-.page,.md-body,.g2top10,.g2detail,.g2cats{scrollbar-width:thin;scrollbar-color:rgba(143,160,196,.4) transparent}
+.page,.md-body{scrollbar-width:thin;scrollbar-color:rgba(143,160,196,.4) transparent}
 
 /* 1. Meniul din stânga */
 .hdr{z-index:101;right:auto;width:var(--sb);height:60px;padding:0;border-right:1px solid var(--dl);background:#000 url("/img/antet-alohascan.jpg") left center/auto 78px no-repeat}
@@ -12,16 +12,18 @@ nav.nav .nav-icon{color:#a9b6d0}
 nav.nav .nav-label,nav.nav .nav-btn.active .nav-label{display:block;font-size:15px;text-align:left}
 nav.nav .nav-label{color:#a9b6d0}
 nav.nav .nav-btn:hover{background:rgba(255,255,255,.06)}
-nav.nav .nav-btn.on,body:not(.dk-ov) nav.nav .nav-btn.active,nav.nav #nav-gen.active{background:linear-gradient(135deg,rgba(var(--pk-a),.24),rgba(var(--pk-b),.12));box-shadow:inset 0 0 0 1px rgba(var(--pk-a),.55)}
+nav.nav .nav-btn.on,body:not(.dk-ov) nav.nav .nav-btn.active{background:linear-gradient(135deg,rgba(var(--pk-a),.24),rgba(var(--pk-b),.12));box-shadow:inset 0 0 0 1px rgba(var(--pk-a),.55)}
 nav.nav .nav-btn.on .nav-icon,nav.nav .nav-btn.on .nav-label{color:var(--pk)}
-.dk-ov nav.nav .nav-btn.active:not(#nav-gen){background:none;box-shadow:none}
-.dk-ov nav.nav .nav-btn.active:not(#nav-gen) .nav-icon,.dk-ov nav.nav .nav-btn.active:not(#nav-gen) .nav-label{color:#a9b6d0;filter:none}
+.dk-ov nav.nav .nav-btn.active{background:none;box-shadow:none}
+.dk-ov nav.nav .nav-btn.active .nav-icon,.dk-ov nav.nav .nav-btn.active .nav-label{color:#a9b6d0;filter:none}
 nav.nav .nav-btn:focus-visible,.mdx button:focus-visible{outline:2px solid var(--pk);outline-offset:2px}
 
 /* 2. Coloana din mijloc: lista și paginile care pe telefon acoperă tot ecranul */
 .page{left:var(--sb);right:auto;width:var(--ls);top:0;bottom:0;padding-bottom:24px;border-right:1px solid var(--dl)}
 .tab-content{padding:14px 16px 8px}
-#dp-overlay,#hs-overlay,.gen2-ov,#wc-overlay{left:var(--sb);right:auto;width:var(--ls);border-right:1px solid var(--dl);transition:none}
+#gn-bar{left:calc(var(--sb) + 14px);right:auto;width:calc(var(--ls) - 29px);bottom:14px;max-height:calc(100vh - 80px)}
+.gn-g.m{flex-wrap:wrap;margin:0 0 8px;padding:0;overflow:visible}.gn-g.m button{flex:0 0 auto}
+#dp-overlay,#hs-overlay,#wc-overlay{left:var(--sb);right:auto;width:var(--ls);border-right:1px solid var(--dl);transition:none}
 #dp-overlay .md-close,#hs-overlay .md-close,#md-overlay .md-close{display:none}
 #dp-overlay .md-hdr,#hs-overlay .md-hdr{padding-left:20px}
 #pm-datebar{gap:2px}
@@ -50,7 +52,7 @@ nav.nav .nav-btn:focus-visible,.mdx button:focus-visible{outline:2px solid var(-
 
 /* 3. Panoul din dreapta: meciul ales și pagina echipei */
 #md-overlay,#tp-overlay,#dk-empty{left:calc(var(--sb) + var(--ls));transition:none}
-.md-overlay:not(.open),.gen2-ov:not(.open){visibility:hidden}
+.md-overlay:not(.open){visibility:hidden}
 #md-overlay .md-hdr{padding-left:22px}
 #md-overlay .md-hdr,#tp-overlay .md-hdr{background:linear-gradient(90deg,#000 35%,rgba(0,0,0,.35)),#000 url("/img/antet-alohascan.jpg") right 46%/900px auto no-repeat}
 .mdx .md-tabs{flex-wrap:wrap;padding:12px 20px 6px}
@@ -66,6 +68,7 @@ nav.nav .nav-btn:focus-visible,.mdx button:focus-visible{outline:2px solid var(-
 @media (min-width:1360px){.mdx-c{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;align-items:start}}
 
 @media (pointer:fine){
+  .gn-r:not(.s):hover{background:rgba(255,255,255,.04)}
   .pm-card.pmk:hover{background:rgba(255,255,255,.05)}
   .card,.wc-pont.pk{transition:border-color .15s}
   .card:hover,.wc-pont.pk:hover{border-color:rgba(var(--pk-a),.6)}

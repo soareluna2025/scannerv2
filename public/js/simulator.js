@@ -217,6 +217,14 @@ return r;}
     else if(b.id==='pr-copy')copy();
   }
 
+  // Pentru Generează: n pariuri câștigate la rând, cu profitul reinvestit, la valorile din Compus.
+  window.psChain=function(n){
+    psInit();var c=num(S.cp.cap),b=num(S.cp.buy),s=num(S.cp.sell),fee=num(S.cp.fee)/100;
+    if(!(c>0&&b>0&&b<100&&s>0&&s<=100&&fee>=0&&fee<=1))return null;
+    return {cap:f2.format(c).replace(',00',''),buy:String(b).replace('.',','),sell:String(s).replace('.',','),fin:f2.format(c*Math.pow(ev(c,b/100,s/100,fee).fin/c,n))};
+  };
+  window.psMode=function(m){psInit();setMode(m);};
+
   // Apelat din setTab('sim'); construiește pagina o singură dată.
   window.psInit=function(){
     if(inited)return;inited=true;

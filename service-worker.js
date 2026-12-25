@@ -1,4 +1,4 @@
-const CACHE_NAME = 'alohascan-v54'; // bump (aranjare pentru laptop, 25.12.2026): SW network-first pt HTML/JS/CSS + rezilienta live
+const CACHE_NAME = 'alohascan-v55'; // bump (Generează nou, 25.12.2026): SW network-first pt HTML/JS/CSS + rezilienta live
 
 // External API hostnames — never intercept these
 const BYPASS_HOSTS = [

@@ -8,6 +8,7 @@ function mdxReset(){_mdxOpen={};}
 function mdxToggle(k){
   _mdxOpen[k]=!_mdxOpen[k];
   document.querySelectorAll('#md-body [data-f="'+k+'"]').forEach(function(e){e.classList.toggle('open',!!_mdxOpen[k]);});
+  if(k==='mc'&&_mdxOpen[k])mdxSimLoad();
 }
 function mdxTabView(ov){
   var o=document.getElementById(ov),b=o.querySelector('.md-body'),a=o.querySelector('.md-tab.active');
@@ -19,7 +20,7 @@ function mdxH(t,sub){return '<div class="md-section-title">'+t+(sub?'<small>'+su
 function mdxRow(l,v){return '<div class="lp-row"><span class="lp-label">'+l+'</span><span class="lp-val">'+v+'</span></div>';}
 // Rând cu bară. o.exp = explicație la apăsare (o.key = cheia stării), o.raw = fără %.
 function mdxBar(l,v,o){
-  o=o||{};var n=Number(v);n=v==null||!isFinite(n)?null:Math.round(n);var c=mdxCol(n),op=o.exp&&_mdxOpen[o.key]?' open':'';
+  o=o||{};var n=Number(v);n=v==null||!isFinite(n)?null:Math.round(n);var c=o.c||mdxCol(n),op=o.exp&&_mdxOpen[o.key]?' open':'';
   return '<div class="mdx-b'+(o.exp?' tap'+op:'')+'"'+(o.exp?' data-f="'+o.key+'" onclick="mdxToggle(\''+o.key+'\')"':'')+'><span>'+l+'</span><i><u style="width:'+Math.min(100,n||0)+'%;background:'+c+'"></u></i><b style="color:'+c+'">'+(n==null?'—':n+(o.raw?'':'%'))+'</b>'+(o.exp?MDX_CH:'')+'</div>'
     +(o.exp?'<div class="mdx-exp'+op+'" data-f="'+o.key+'">'+o.exp+'</div>':'');
 }
@@ -196,6 +197,7 @@ function mdRenderSumar(d){
     det+=mdxFold('pw','Puterea echipelor',(p1||'—')+' – '+(p2||'—'),mdxBar(hn,p1,{raw:1})+mdxBar(an,p2,{raw:1})+(p1<40||p2<40?'<div class="mdx-n">Sub 40 înseamnă de obicei că avem puține date despre jucători.</div>':''));
   }
   det+=mdxPattern(live,en,mn,hg,ag,fk);
+  if(!ft)det+=mdxFold('mc','Simulare','scoruri și minute','<div id="mdx-mc">'+mdxSimHtml()+'</div>');
   var sp=[['Cartonașe peste 3.5',pp.cardsOver35],['Cartonașe peste 4.5',pp.cardsOver45],['Cornere peste 8.5',pp.cornersOver85],['Cornere peste 9.5',pp.cornersOver95]].filter(function(x){return x[1]>0;});
   if(sp.length)det+=mdxFold('sp','Cartonașe și cornere',sp.length===1?'o piață':sp.length+' piețe',sp.map(function(x){return mdxBar(x[0],x[1]);}).join(''));
   if(en.leagueStats){
@@ -216,6 +218,25 @@ function mdxPrice(fk,g){
     var p=d&&d.ok&&d.prices&&d.prices[fk];if(!p)return;
     window._pmLivePxMap[fk]={g:p.g||0,c:p.lc==null?null:p.lc};_pmLivePaint();
   }).catch(function(){}).then(function(){setTimeout(function(){if(_mdxPxAsk===k)_mdxPxAsk='';},5000);});
+}
+// Simularea Monte Carlo (/api/simulate, 10.000 de meciuri): pornește doar când deschizi secțiunea
+var _mdxSim={};
+function mdxSimLoad(){
+  var id=_md.fixtureId,c=_mdxSim[id],lg=_md.data&&_md.data.fixture&&_md.data.fixture.league;
+  if(c&&(c.busy||(c.d&&Date.now()-c.at<120000)))return;
+  _mdxSim[id]=c={busy:true,d:c&&c.d};
+  var paint=function(){var e=document.getElementById('mdx-mc');if(e&&_md.fixtureId===id)e.innerHTML=mdxSimHtml();};
+  paint();
+  fetch('/api/simulate?fixture_id='+id+'&home_id='+_md.homeId+'&away_id='+_md.awayId+'&league_id='+(lg&&lg.id||0)).then(function(r){return r.json();}).then(function(d){
+    if(d.error||!d.simulation)throw 0;_mdxSim[id]={d:d.simulation,at:Date.now()};
+  }).catch(function(){_mdxSim[id]={err:true};}).then(paint);
+}
+function mdxSimHtml(){
+  var c=_mdxSim[_md.fixtureId]||{},s=c.d,T={c:'#2ee6c0'};
+  if(!s)return '<div class="mdx-n">'+(c.err?'Simularea nu a mers. Închide secțiunea și deschide-o din nou.':'Se simulează 10.000 de meciuri…')+'</div>';
+  var g=Object.entries(s.goalMinuteDistribution||s.goalTiming||{}),o=mdxH(s.isLive?'Scor final probabil':'Scoruri probabile')+(s.scoreDistribution||[]).slice(0,5).map(function(x){return mdxBar(htmlEsc(String(x.score).replace('-',' – ')),x.prob,T);}).join('');
+  if(g.length)o+=mdxH('Când se dau golurile',s.goalMinuteCount?'din '+s.goalMinuteCount+' de goluri':'')+g.map(function(x){return mdxBar('Minutele '+htmlEsc(x[0].replace('-','–')),x[1],T);}).join('');
+  return o+'<div class="mdx-n">Simularea are formula ei, de aceea poate diferi puțin de cifrele de sus, făcute din λ v2.</div>';
 }
 // Ce a mișcat estimarea (date deja calculate de enrich)
 function mdxFactors(en){

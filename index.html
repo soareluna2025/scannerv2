@@ -27,6 +27,7 @@
 <link rel="stylesheet" href="/css/transmit.css">
 <link rel="stylesheet" href="/css/ponturi.css">
 <link rel="stylesheet" href="/css/meci.css">
+<link rel="stylesheet" href="/css/genereaza.css">
 <!-- Ecran lat (laptop): încărcat DOAR de la 1024px în sus; telefonul nu e atins. Ultimul (override). -->
 <link rel="stylesheet" href="/css/desktop.css" media="(min-width:1024px)">
 </head>
@@ -159,6 +160,9 @@
     </div>
   </div>
 
+  <!-- TAB: GENEREAZĂ — construit de public/js/genereaza.js -->
+  <div class="tab-content" id="tab-gen"><div id="gn-body"></div></div>
+
   <!-- TAB: SIMULATOR — conținutul e construit de public/js/simulator.js (psInit) -->
   <div class="tab-content" id="tab-sim"></div>
 
@@ -255,179 +259,8 @@
   </div>
 </div>
 
-<!-- GENERATOR v2 -->
-<div class="gen2-ov" id="gen2-ov">
-  <div class="gen2-screens">
-
-    <!-- S1: alege mod -->
-    <div class="gen2-scr act" id="g2s1">
-      <div class="g2h">
-        <button class="g2close" onclick="gen2Close()">←</button>
-        <div class="g2title">⚡ GENERATOR</div>
-      </div>
-      <div style="flex:1;display:flex;flex-direction:column;overflow:hidden;min-height:0">
-        <div class="g2split" style="flex:1;min-height:0">
-          <div class="g2half live" onclick="gen2Mode('live')">
-            <div class="g2half-inner">
-              <span class="g2half-icon">⚡</span>
-              <div class="g2half-title" style="color:var(--ac)">LIVE</div>
-              <div class="g2half-sub">Meciuri în desfășurare</div>
-            </div>
-          </div>
-          <div class="g2half pre" onclick="gen2Mode('prematch')">
-            <div class="g2half-inner">
-              <span class="g2half-icon">📅</span>
-              <div class="g2half-title" style="color:#818cf8">PRE-MECI</div>
-              <div class="g2half-sub">Meciuri următoarele 24h</div>
-            </div>
-          </div>
-        </div>
-        <div style="padding:12px;flex-shrink:0;background:var(--bg)">
-          <button onclick="genOpenSim()" style="width:100%;padding:13px;background:rgba(99,102,241,0.15);border:1px solid rgba(99,102,241,0.4);color:#818cf8;font-weight:800;font-size:13px;border-radius:12px;cursor:pointer;letter-spacing:.5px;margin-bottom:8px">🔮 SIMULATOR Monte Carlo</button>
-          <button onclick="genOpenAccum()" style="width:100%;padding:13px;background:rgba(34,197,94,0.15);border:1px solid rgba(34,197,94,0.4);color:#22c55e;font-weight:800;font-size:13px;border-radius:12px;cursor:pointer;letter-spacing:.5px">🎯 BILET COMPUS (1.5–2.0)</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- S2: categorie -->
-    <div class="gen2-scr out-r" id="g2s2">
-      <div class="g2h">
-        <button class="g2back" onclick="gen2Back()">←</button>
-        <div class="g2title" id="g2s2-title">Selectează categoria</div>
-      </div>
-      <div class="g2cats">
-        <div class="g2cat" onclick="gen2Cat('home')">
-          <div class="g2cat-icon">🏠</div>
-          <div class="g2cat-info"><div class="g2cat-title">Gazde marchează</div><div class="g2cat-sub">Probabilitate gol de la echipa gazdă</div></div>
-          <div class="g2cat-arrow">›</div>
-        </div>
-        <div class="g2cat" onclick="gen2Cat('away')">
-          <div class="g2cat-icon">✈️</div>
-          <div class="g2cat-info"><div class="g2cat-title">Oaspeți marchează</div><div class="g2cat-sub">Probabilitate gol de la echipa oaspete</div></div>
-          <div class="g2cat-arrow">›</div>
-        </div>
-        <div class="g2cat" onclick="gen2Cat('goals')">
-          <div class="g2cat-icon">⚽</div>
-          <div class="g2cat-info"><div class="g2cat-title">Goluri</div><div class="g2cat-sub">Over X.5 goluri totale</div></div>
-          <div class="g2cat-arrow">›</div>
-        </div>
-        <div class="g2cat" onclick="gen2Cat('gg')">
-          <div class="g2cat-icon">🤝</div>
-          <div class="g2cat-info"><div class="g2cat-title">GG (Ambele marchează)</div><div class="g2cat-sub">Probabilitate ambele echipe să marcheze</div></div>
-          <div class="g2cat-arrow">›</div>
-        </div>
-        <div class="g2cat" onclick="gen2Cat('cards')">
-          <div class="g2cat-icon">🟡</div>
-          <div class="g2cat-info"><div class="g2cat-title">Cartonașe</div><div class="g2cat-sub">Over X.5 cartonașe per meci</div></div>
-          <div class="g2cat-arrow">›</div>
-        </div>
-        <div class="g2cat" onclick="gen2Cat('corners')">
-          <div class="g2cat-icon">📐</div>
-          <div class="g2cat-info"><div class="g2cat-title">Cornere</div><div class="g2cat-sub">Over X.5 cornere per meci</div></div>
-          <div class="g2cat-arrow">›</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- S3: sub-categorie (goals/cards/corners) -->
-    <div class="gen2-scr out-r" id="g2s3">
-      <div class="g2h">
-        <button class="g2back" onclick="gen2Back()">←</button>
-        <div class="g2title" id="g2s3-title">Selectează</div>
-      </div>
-      <div class="g2subs">
-        <div class="g2sub" onclick="gen2Sub('home')"><div class="g2sub-icon">🏠</div><div class="g2sub-title">Gazde</div><div class="g2sub-arrow">›</div></div>
-        <div class="g2sub" onclick="gen2Sub('away')"><div class="g2sub-icon">✈️</div><div class="g2sub-title">Oaspeți</div><div class="g2sub-arrow">›</div></div>
-        <div class="g2sub" onclick="gen2Sub('total')"><div class="g2sub-icon">📊</div><div class="g2sub-title">Total</div><div class="g2sub-arrow">›</div></div>
-      </div>
-    </div>
-
-    <!-- S4: slider + top10 -->
-    <div class="gen2-scr out-r" id="g2s4">
-      <div class="g2h">
-        <button class="g2back" onclick="gen2Back()">←</button>
-        <div class="g2title" id="g2s4-title">TOP 10</div>
-      </div>
-      <div class="g2slider-wrap" id="g2slider-wrap">
-        <div class="g2slider-lbl">Over <span class="g2slider-val" id="g2thr-lbl">1.5</span> <span id="g2unit-lbl" style="color:var(--mu2)">goluri</span></div>
-        <input type="range" class="g2range" id="g2slider" min="0" max="2" step="1" value="1" oninput="gen2Slide(this.value)">
-        <div class="g2range-ticks" id="g2ticks"></div>
-        <div class="g2period-tabs" id="g2ptabs" style="display:none">
-          <button class="g2ptab act" onclick="gen2Period('full',this)">90 min</button>
-          <button class="g2ptab" onclick="gen2Period('first',this)">1st Half</button>
-          <button class="g2ptab" onclick="gen2Period('second',this)">2nd Half</button>
-        </div>
-      </div>
-      <div class="g2top10" id="g2top10">
-        <div class="g2spin-wrap"><div class="g2spin"></div><div class="g2spin-lbl">Se încarcă...</div></div>
-      </div>
-    </div>
-
-    <!-- S5: detaliu meci -->
-    <div class="gen2-scr out-r" id="g2s5">
-      <div class="g2h">
-        <button class="g2back" onclick="gen2Back()">←</button>
-        <div class="g2title" id="g2s5-title">Detaliu</div>
-      </div>
-      <div class="g2detail" id="g2detail"></div>
-    </div>
-
-    <!-- S6: simulator -->
-    <div class="gen2-scr out-r" id="g2s6">
-      <div class="g2h">
-        <button class="g2back" onclick="gen2Back()">←</button>
-        <div class="g2title">🔮 SIMULATOR</div>
-      </div>
-      <div style="padding:12px;overflow-y:auto;flex:1">
-        <select id="sim-match-sel" class="sim-select" style="margin-bottom:8px">
-          <option value="">— alege meci —</option>
-        </select>
-        <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:4px">
-          <input id="sim-fid" class="sim-inp" placeholder="Fixture ID" type="number">
-          <input id="sim-hid" class="sim-inp" placeholder="Home ID" type="number">
-          <input id="sim-aid" class="sim-inp" placeholder="Away ID" type="number">
-          <input id="sim-lid" class="sim-inp" placeholder="Liga ID" type="number">
-        </div>
-        <button id="sim-run-btn" class="sim-run-btn" onclick="simRun()">🔮 SIMULEAZĂ 10,000 SCENARII</button>
-        <div id="sim-loading" style="display:none;text-align:center;padding:24px 0">
-          <div class="sim-progress-wrap"><div class="sim-progress-fill" id="sim-prog-fill"></div></div>
-          <div id="sim-count-lbl" style="font-size:11px;color:var(--mu);margin-top:6px">0 / 10,000 scenarii</div>
-        </div>
-        <div id="sim-results" style="display:none;padding-bottom:80px"></div>
-      </div>
-    </div>
-
-    <!-- S7: BILET COMPUS -->
-    <div class="gen2-scr out-r" id="g2s7">
-      <div class="g2h">
-        <button class="g2back" onclick="gen2Back()">←</button>
-        <div class="g2title">🎯 BILET COMPUS</div>
-      </div>
-      <div style="padding:12px;overflow-y:auto;flex:1">
-        <div style="display:flex;gap:8px;margin-bottom:12px">
-          <div style="flex:1">
-            <div style="font-size:10px;color:var(--mu);margin-bottom:3px">COTĂ MIN</div>
-            <input id="accum-min" type="number" step="0.05" min="1.10" max="3.00" value="1.50" style="width:100%;background:rgba(255,255,255,.06);border:1px solid var(--bor);color:var(--tx);padding:8px;border-radius:8px;font-size:14px;font-weight:700;text-align:center">
-          </div>
-          <div style="flex:1">
-            <div style="font-size:10px;color:var(--mu);margin-bottom:3px">COTĂ MAX</div>
-            <input id="accum-max" type="number" step="0.05" min="1.10" max="10.00" value="5.00" style="width:100%;background:rgba(255,255,255,.06);border:1px solid var(--bor);color:var(--tx);padding:8px;border-radius:8px;font-size:14px;font-weight:700;text-align:center">
-          </div>
-          <div style="flex:1">
-            <div style="font-size:10px;color:var(--mu);margin-bottom:3px">MOD</div>
-            <select id="accum-mode" style="width:100%;background:rgba(255,255,255,.06);border:1px solid var(--bor);color:var(--tx);padding:8px;border-radius:8px;font-size:13px;font-weight:700">
-              <option value="prematch">Pre-meci</option>
-              <option value="live">Live</option>
-            </select>
-          </div>
-        </div>
-        <button onclick="loadAccumulator()" style="width:100%;padding:12px;background:#22c55e;color:#000;border:none;border-radius:10px;font-weight:800;font-size:14px;cursor:pointer;margin-bottom:12px">Generează biletul optim</button>
-        <div id="accum-result"></div>
-      </div>
-    </div>
-
-  </div>
-</div>
+<!-- Compusul din tabul Generează (genereaza.js), deasupra barei de jos -->
+<div id="gn-bar" hidden></div>
 
 <!-- Panoul din dreapta pe ecran lat, cât timp nu e ales niciun meci (desktop.css) -->
 <div id="dk-empty"><div><b>Alege un meci</b><p>Apasă pe un meci din listă și se deschide aici, cu toate detaliile.</p></div></div>
@@ -455,7 +288,7 @@
     <span class="nav-icon" style="position:relative"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.3l2.7 5.5 6 .9-4.4 4.2 1.1 6-5.4-2.9-5.4 2.9 1.1-6L3.3 9.7l6-.9z"/></svg><span class="nav-fav-badge" id="fav-badge"></span></span>
     <span class="nav-label">Preferate</span>
   </button>
-  <button class="nav-btn" id="nav-gen" aria-label="Generează" onclick="gen2Open()">
+  <button class="nav-btn" id="nav-gen" aria-label="Generează" onclick="setTab('gen')">
     <span class="nav-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.2 2.5L4.8 13.3h6.2l-1 8.2 8.7-11.3h-6.4z"/></svg></span>
     <span class="nav-label">Generează</span>
   </button>
@@ -473,6 +306,7 @@
 <script src="/js/app-ui.js"></script>
 <script src="/js/app-live.js"></script>
 <script src="/js/simulator.js"></script>
+<script src="/js/genereaza.js"></script>
 <script src="/js/transmit.js"></script>
 <script src="/js/istoric.js"></script>
 <script src="/js/desktop.js"></script>

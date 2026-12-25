@@ -429,7 +429,7 @@ function navBack(){
 // ── TABS ─────────────────────────────────────────────────────
 function setTab(t){
   _navStack.length=0;   // schimbare tab principal → reset stack navigare
-  ['live','pre','poly','fav','sim'].forEach(function(x){
+  ['live','pre','poly','fav','gen','sim'].forEach(function(x){
     document.getElementById('tab-'+x).classList.toggle('active',x===t);
     var nb=document.getElementById('nav-'+x);
     if(nb)nb.classList.toggle('active',x===t);
@@ -439,6 +439,7 @@ function setTab(t){
     renderFavs();
   }
   if(t==='poly' && typeof renderPoly==='function')renderPoly();
+  if(typeof gnTab==='function')gnTab(t);                 // Generează (public/js/genereaza.js)
   if(t==='sim' && typeof psInit==='function')psInit();   // Simulator (public/js/simulator.js)
   if (t === 'pre' && _pmMatches.length === 0) {
     // Bug fix: dacă userul a navigat pe altă zi în date picker (PM_DATE !== today),
@@ -880,8 +881,6 @@ var _ptr={startY:0,pulling:false,lastDy:0,threshold:70,refresh:null};
 function _ptrBlockedOverlay(){
   var ma=document.getElementById('ma-overlay');
   if(ma&&ma.style.display&&ma.style.display!=='none')return true;
-  var g2=document.getElementById('gen2-ov');
-  if(g2&&g2.classList&&g2.classList.contains('open'))return true;
   var wcm=document.getElementById('wc-match-modal');
   if(wcm&&wcm.classList.contains('open'))return true;
   return false;
@@ -908,7 +907,7 @@ function _ptrContext(){
   return {el:document.getElementById('page'), refresh:refreshCurrentPage};
 }
 function _ptrActiveTab(){
-  var tabs=['live','pre','poly','fav','sim'];
+  var tabs=['live','pre','poly','fav','gen','sim'];
   for(var i=0;i<tabs.length;i++){
     var nb=document.getElementById('nav-'+tabs[i]);
     if(nb&&nb.classList.contains('active'))return tabs[i];
@@ -925,6 +924,7 @@ function refreshCurrentPage(){
   }
   else if(t==='pre'&&typeof pmReload==='function')pmReload();
   else if(t==='fav'&&typeof renderFavs==='function')renderFavs();
+  else if(t==='gen'&&typeof gnRefresh==='function')gnRefresh();
   else if(t==='sim'){ if(typeof simCollapse==='function')simCollapse(); /* calcul local — nu reîncarcă pagina */ }
   else window.location.reload();
 }

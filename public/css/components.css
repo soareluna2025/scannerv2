@@ -104,56 +104,6 @@
 .spin{width:28px;height:28px;border:2px solid var(--sur3);border-top-color:var(--ac);border-radius:50%;animation:spin .7s linear infinite}
 
 /* SIMULATOR */
-.sim-select{width:100%;background:var(--sur2);border:1px solid var(--bor);color:var(--tx);border-radius:8px;padding:8px 10px;font-size:12px}
-.sim-inp{background:var(--sur2);border:1px solid var(--bor);color:var(--tx);border-radius:8px;padding:8px 10px;font-size:12px;width:100%;box-sizing:border-box}
-.sim-run-btn{width:100%;margin-top:10px;padding:13px;background:var(--ac);color:#000;font-weight:900;font-size:13px;border:none;border-radius:10px;cursor:pointer;letter-spacing:.5px}
-.sim-progress-wrap{height:6px;background:var(--sur3);border-radius:3px;overflow:hidden;width:80%;margin:0 auto}
-.sim-progress-fill{height:100%;background:var(--ac);border-radius:3px;width:0%;transition:width .3s}
-.sim-section{margin-top:14px}
-.sim-section-title{font-size:10px;font-weight:700;color:var(--mu);letter-spacing:.8px;margin-bottom:8px}
-.sim-score-block{background:var(--sur2);border-radius:12px;padding:16px;text-align:center;margin-top:14px}
-.sim-teams{font-size:12px;color:var(--mu2);margin-bottom:4px}
-.sim-score-big{font-size:36px;font-weight:900;color:var(--ac);letter-spacing:2px}
-.sim-likely{font-size:12px;color:var(--mu);margin-top:4px}
-.sim-bar-row{display:flex;align-items:center;gap:8px;margin:5px 0}
-.sim-bar-lbl{font-size:11px;color:var(--mu2);width:100px;flex-shrink:0}
-.sim-bar{flex:1;height:8px;background:var(--sur3);border-radius:4px;overflow:hidden}
-.sim-bar-fill{height:100%;border-radius:4px;transition:width 1s ease}
-.sim-bar-val{font-size:11px;color:var(--mu2);width:40px;text-align:right;flex-shrink:0}
-.sim-score-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
-.sim-score-item{background:var(--sur2);border-radius:8px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center}
-.sim-score-name{font-size:13px;font-weight:700;color:var(--tx)}
-.sim-score-prob{font-size:12px;color:var(--mu)}
-.sim-score-badge{font-size:9px;background:var(--ac);color:#000;border-radius:4px;padding:1px 5px;font-weight:700;margin-left:4px}
-.sim-market-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px}
-.sim-market-item{background:var(--sur2);border-radius:8px;padding:10px;text-align:center}
-.sim-market-name{font-size:10px;color:var(--mu);margin-bottom:2px}
-.sim-market-val{font-size:18px;font-weight:900}
-.sim-timing-row{display:flex;align-items:center;gap:6px;margin:4px 0}
-.sim-timing-lbl{font-size:10px;color:var(--mu);width:42px;flex-shrink:0}
-.sim-timing-bar{flex:1;height:6px;background:var(--sur3);border-radius:3px;overflow:hidden}
-.sim-timing-fill{height:100%;background:#6366f1;border-radius:3px}
-.sim-timing-val{font-size:10px;color:var(--mu);width:28px;text-align:right;flex-shrink:0}
-.sim-momentum-wrap{position:relative;height:10px;background:var(--sur3);border-radius:5px;overflow:hidden;margin:8px 0}
-.sim-momentum-fill{position:absolute;height:100%;border-radius:5px;transition:width .6s,left .6s}
-.sim-data-tbl{width:100%;font-size:11px;border-collapse:collapse}
-.sim-data-tbl td{padding:4px 6px;border-bottom:1px solid var(--bor)}
-.sim-data-tbl td:first-child{color:var(--mu)}
-.sim-rec-box{background:var(--sur2);border:1px solid var(--ac);border-radius:12px;padding:14px;margin-top:14px}
-.sim-rec-title{font-size:10px;color:var(--ac);font-weight:700;letter-spacing:.8px;margin-bottom:6px}
-.sim-rec-bet{font-size:20px;font-weight:900;color:var(--tx)}
-.sim-rec-meta{font-size:11px;color:var(--mu);margin-top:4px}
-.sim-rec-reason{font-size:10px;color:var(--mu);margin-top:6px;font-style:italic}
-.sim-elo-row{display:flex;justify-content:space-between;margin-top:8px}
-.sim-elo-box{background:var(--sur2);border-radius:8px;padding:8px 12px;text-align:center;flex:1}
-.sim-elo-box+.sim-elo-box{margin-left:6px}
-.sim-elo-val{font-size:18px;font-weight:900;color:var(--ac)}
-.sim-elo-lbl{font-size:10px;color:var(--mu)}
-.sim-form-chips{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
-.sim-form-chip{font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px}
-.sim-form-chip.W{background:#22c55e22;color:#22c55e}
-.sim-form-chip.D{background:#f59e0b22;color:#f59e0b}
-.sim-form-chip.L{background:#ef444422;color:#ef4444}
 
 /* NAV BADGE */
 .nav-badge{position:absolute;top:-5px;right:-9px;background:var(--red);color:#fff;
@@ -161,7 +111,6 @@
   text-align:center;line-height:13px;pointer-events:none}
 
 /* Shared helpers (gen live dot, star button, favorites) */
-.gen-live-dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--ac);animation:pulse 1.5s ease-in-out infinite;vertical-align:middle;margin-right:2px}
 /* Steluță favorit — mărită (≥22px) + zonă de tap ≥36×36px + culori clare pe fundal întunecat */
 .star-btn{background:none;border:none;font-size:22px;cursor:pointer;color:#FFFFFF99;transition:color .2s,transform .1s;line-height:1;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:36px;padding:0;vertical-align:middle}
 .star-btn.active{color:#FFD700}
