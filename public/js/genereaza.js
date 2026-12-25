@@ -24,8 +24,8 @@
   function list(){
     var mk=market(),L=S.day==='live';
     var a=(L?live():coming(S.day)).map(function(x){
-      return L?{id:x.fixture.id,hid:x.teams.home.id,aid:x.teams.away.id,h:x.teams.home.name,a:x.teams.away.name,t:_lamV2Total(x.fixture.id),pm:!!(window._pmLinks||{})[x.fixture.id],p:mk[2](x),x:x}
-        :{id:x.id,hid:x.hid,aid:x.aid,h:x.h,a:x.a,t:x.t,pm:x.pm,p:mk[2](x),m:x};
+      return L?{id:x.fixture.id,hid:x.teams.home.id,aid:x.teams.away.id,h:x.teams.home.name,a:x.teams.away.name,hl:x.teams.home.logo,al:x.teams.away.logo,t:_lamV2Total(x.fixture.id),pm:!!(window._pmLinks||{})[x.fixture.id],p:mk[2](x),x:x}
+        :{id:x.id,hid:x.hid,aid:x.aid,h:x.h,a:x.a,hl:x.hl,al:x.al,t:x.t,pm:x.pm,p:mk[2](x),m:x};
     });
     var all=a.length;
     a=a.filter(function(m){return m.p!=null&&(!S.lam||m.t>=2.9)&&(!S.pm||m.pm);}).sort(function(x,y){return y.p-x.p;});
@@ -37,7 +37,7 @@
     var L=!!m.x,sel=picks[m.id],b=L?matchTimeBadge(m.x.fixture.status.short,m.x.fixture.status.elapsed,m.x.fixture.status.extra):null;
     var sub=L?'<time style="color:'+b.c+'">'+b.t+'</time> · <b>'+(m.x.goals.home||0)+' – '+(m.x.goals.away||0)+'</b>':'<time>'+hm(m.m.ko)+'</time>';
     if(m.t!=null)sub+=' · λ '+m.t.toFixed(2);
-    return '<div class="gn-r'+(sel?' s':'')+(L?' l':'')+'" onclick="mdOpen('+m.id+','+m.hid+','+m.aid+',this)"><i>'+(i+1)+'</i><div class="gn-t"><b>'+htmlEsc(m.h||'?')+'</b><b>'+htmlEsc(m.a||'?')+'</b><small>'+sub+'</small>'+(m.m&&m.m.lg?'<small class="gn-lg">'+htmlEsc(m.m.lg+(m.m.co?' · '+m.m.co:''))+'</small>':'')+'</div>'
+    return '<div class="gn-r'+(sel?' s':'')+(L?' l':'')+'" onclick="mdOpen('+m.id+','+m.hid+','+m.aid+',this)"><i>'+(i+1)+'</i><div class="gn-t">'+teamLine({logo:m.hl,name:m.h,id:m.hid},m.h)+teamLine({logo:m.al,name:m.a,id:m.aid},m.a)+'<small>'+sub+'</small>'+(m.m&&m.m.lg?'<small class="gn-lg">'+htmlEsc(m.m.lg+(m.m.co?' · '+m.m.co:''))+'</small>':'')+'</div>'
       +'<div class="gn-p"><b style="color:'+col(m.p)+'">'+pc(m.p)+'</b>'+(!L&&m.pm&&mk[3]!=null?'<small data-gp="'+m.id+':'+mk[3]+'">'+price(m.id+':'+mk[3])+'</small>':'')+'</div>'
       +(L?'':'<button type="button" class="gn-c" data-pick="'+m.id+'" aria-pressed="'+!!sel+'" aria-label="'+(sel?'Scoate din':'Adaugă la')+' compus: '+htmlEsc((m.h||'')+' – '+(m.a||''))+'">'+(sel?OK:PL)+'</button>')+'</div>';
   }

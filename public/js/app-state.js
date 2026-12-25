@@ -923,7 +923,7 @@ function refreshCurrentPage(){
     loadLive();
   }
   else if(t==='pre'&&typeof pmReload==='function')pmReload();
-  else if(t==='fav'&&typeof renderFavs==='function')renderFavs();
+  else if(t==='fav'&&typeof favRefresh==='function')favRefresh();
   else if(t==='gen'&&typeof gnRefresh==='function')gnRefresh();
   else if(t==='sim'){ if(typeof simCollapse==='function')simCollapse(); /* calcul local — nu reîncarcă pagina */ }
   else window.location.reload();

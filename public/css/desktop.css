@@ -68,6 +68,7 @@ nav.nav .nav-btn:focus-visible,.mdx button:focus-visible{outline:2px solid var(-
 @media (min-width:1360px){.mdx-c{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;align-items:start}}
 
 @media (pointer:fine){
+  .fv-r:hover{background:rgba(255,255,255,.04)}
   .gn-r:not(.s):hover{background:rgba(255,255,255,.04)}
   .pm-card.pmk:hover{background:rgba(255,255,255,.05)}
   .card,.wc-pont.pk{transition:border-color .15s}

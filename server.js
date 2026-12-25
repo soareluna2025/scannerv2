@@ -108,7 +108,7 @@ const apiFiles = [
   'football', 'today', 'enrich', 'match', 'polymarket-links', 'polymarket-prices', 'pre-lambda', 'calendar-events', 'transmit',
   'update-results', 'health-check', 'simulate', 'generator',
   'standings-data', 'venue-weather', 'learning-leagues',
-  'calibration', 'over05-history', 'top-matches', 'matches-history', 'model-accuracy', 'team', 'worldcup', 'worldcup-qualifiers'
+  'calibration', 'over05-history', 'top-matches', 'fixture-status', 'matches-history', 'model-accuracy', 'team', 'worldcup', 'worldcup-qualifiers'
 ];
 
 for (const name of apiFiles) {

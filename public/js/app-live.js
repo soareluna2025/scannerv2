@@ -151,19 +151,6 @@ function updateFavBadge(){
   var b=document.getElementById('fav-badge');
   if(b){b.textContent=n>99?'99+':String(n);b.style.display=n>0?'flex':'none';}
 }
-function removeFav(fid){
-  var d=loadFavs();
-  d.items=d.items.filter(function(x){return x.fid!==fid;});
-  saveFavs(d);
-  updateFavBadge();
-  renderFavs();
-}
-function clearAllFavs(){
-  if(!confirm('Ștergi toate preferatele?'))return;
-  saveFavs({items:[]});
-  updateFavBadge();
-  renderFavs();
-}
 function exportFavsList(){
   var d=loadFavs();
   if(!d.items.length){alert('Nu există meciuri salvate în Preferate.');return;}
@@ -174,7 +161,7 @@ function exportFavsList(){
     var away=teams.away&&teams.away.name||'Echipa oaspete necunoscută';
     var league=m.league&&m.league.name||'';
     var date=m.fixture&&m.fixture.date?new Date(m.fixture.date).toLocaleString('ro-RO'):'Data indisponibilă';
-    var state=item.type==='live'?'LIVE':'PROGRAMAT';
+    var f=favState(item),state=f.k==='live'?'LIVE':f.k==='end'?'TERMINAT'+(f.h!=null?' '+f.h+'-'+f.a:''):'PROGRAMAT';
     return date+' | '+state+' | '+league+' | '+home+' - '+away+' | ID: '+item.fid;
   });
   var output='ALOHA SCAN — LISTA MEA DE MECIURI PREFERATE\n'+lines.join('\n');
@@ -202,94 +189,7 @@ function exportFavsList(){
     window.prompt('Copierea automată nu a reușit. Ține apăsat pe text, selectează tot și apasă Copiază:',output);
   }
 }
-// Scor live pentru Preferate: ia meciul din ST.ms (conectat la LIVE) sau din /api/football (cache 25 s, când nu ești conectat).
-var _favLiveT=0;
-function _favFetchLive(){
-  if(ST.connected||Date.now()-_favLiveT<25000)return;
-  _favLiveT=Date.now();
-  fetch('/api/football').then(function(r){return r.ok?r.json():null;}).then(function(d){
-    if(!d||(d._debug&&d._debug.error))return;
-    var raw=Array.isArray(d.response)?d.response:(Array.isArray(d)?d:[]);
-    var c={};raw.forEach(function(m){if(m.fixture&&m.fixture.id)c[m.fixture.id]=m;});
-    window._favLiveCache=c;
-    var t=document.getElementById('tab-fav');
-    if(t&&t.classList.contains('active'))renderFavs();
-  }).catch(function(){});
-}
-function _favLiveOf(fid){
-  var lm=ST.ms.find(function(x){return x.fixture&&x.fixture.id===fid;});
-  return lm||(window._favLiveCache&&window._favLiveCache[fid])||null;
-}
-function renderFavs(){
-  var d=loadFavs();
-  var body=document.getElementById('fav-body');
-  if(!body)return;
-  if(!d.items.length){
-    body.innerHTML='<div class="empty"><div class="empty-icon">⭐</div><div class="empty-t">Niciun favorit</div><div class="empty-s">Apasă ⭐ pe orice meci pentru a-l salva</div></div>';
-    return;
-  }
-  _favFetchLive();
-  var sp=body.scrollTop;
-  var ec=function(v){return v==null?'#888':v>=70?'#22c55e':v>=50?'#f59e0b':'#ef4444';};
-  function favCard(item){
-    var m=item.m;if(!m)return '';
-    var lm=_favLiveOf(item.fid);                    // meciul live (scor/minut real), indiferent cum a fost salvat
-    if(lm)m=lm;
-    var isLiveItem=!!lm||item.type==='live';
-    var fid=item.fid;
-    var hid=m.teams&&m.teams.home&&m.teams.home.id||0;
-    var aid=m.teams&&m.teams.away&&m.teams.away.id||0;
-    var hn=m.teams&&m.teams.home&&m.teams.home.name||'—';
-    var an=m.teams&&m.teams.away&&m.teams.away.name||'—';
-    var lg=m.league&&m.league.name||'';
-    var flag=m.league&&m.league.flag?'<img src="'+m.league.flag+'" style="width:12px;height:9px;object-fit:cover;border-radius:2px;margin-right:4px;">':'';
-    var ed=isLiveItem?(m.enrichData||_genLiveEnrich[fid]||_pmEnrich[fid]||item.ed):(_pmEnrich[fid]||item.ed);
-    var hg=m.goals?m.goals.home||0:0;
-    var ag=m.goals?m.goals.away||0:0;
-    var timeStr='';
-    if(isLiveItem){
-      var mn=m.fixture&&m.fixture.status&&m.fixture.status.elapsed||0;
-      var sh=m.fixture&&m.fixture.status&&m.fixture.status.short||'';
-      var ex=m.fixture&&m.fixture.status&&m.fixture.status.extra;
-      var isLv=['1H','2H','HT','ET','P'].indexOf(sh)>=0;
-      var _fb=matchTimeBadge(sh,mn,ex);
-      timeStr=isLv?'<span style="color:'+_fb.c+';font-size:10px;font-family:monospace">'+(_fb.dot?'● ':'')+_fb.t+'</span>':'<span style="color:#6b7280;font-size:10px">FINAL</span>';
-    }else{
-      timeStr=m.fixture&&m.fixture.date?'<span style="font-size:10px;color:var(--mu)">🕐 '+new Date(m.fixture.date).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+'</span>':'';
-    }
-    // λ de dinainte de meci (din pontul salvat; fallback: pontul de azi din _dpPicks pentru favoritele salvate înainte)
-    // λ v2 exclusiv (nu mai folosim λ clasic din pontul salvat / _dpPicks); gol dacă lipsește v2.
-    var lamHtml=(typeof _lamV2Span==='function')?_lamV2Span(fid,'position:absolute;top:10px;right:14px;font-size:13px;font-weight:700;color:var(--gold)','λ ',''):'';
-    var s='<div class="pm-card">';
-    s+='<div class="pm-header" style="cursor:pointer;position:relative" onclick="mdOpen('+fid+','+hid+','+aid+',this)">'+lamHtml;
-    s+='<div class="pm-kickoff"><button class="star-btn active" onclick="event.stopPropagation();removeFav('+fid+')">⭐</button>'+flag+lg+' · '+timeStr+'</div>';
-    s+='<div class="pm-teams">'+tLogo(m.teams&&m.teams.home,32)+'<span>'+hn+'</span><span style="color:var(--mu)">'+hg+' - '+ag+'</span>'+tLogo(m.teams&&m.teams.away,32)+'<span>'+an+'</span></div>';
-    s+='</div>';
-    if(ed&&ed.homeWin!=null){
-      s+='<div class="pm-body" style="cursor:pointer" onclick="mdOpen('+fid+','+hid+','+aid+',this)">';
-      s+='<div class="pm-meter-row"><div class="pm-meter-label">Over 1.5</div><div class="pm-meter-bar"><div class="pm-meter-fill" style="width:'+Math.min(Number(ed.over15Prob)||0,100)+'%;background:'+ec(ed.over15Prob)+'"></div></div><div class="pm-meter-pct" style="color:'+ec(ed.over15Prob)+'">'+pctTxt(ed.over15Prob)+'</div></div>';
-      var _x=p1x2(ed);
-      s+='<div class="enrich-row hda-row"><span style="color:'+ec(_x.h)+'">H:'+pctTxt(_x.h)+'</span><span style="color:'+ec(_x.d)+'">D:'+pctTxt(_x.d)+'</span><span style="color:'+ec(_x.a)+'">A:'+pctTxt(_x.a)+'</span></div>';
-      s+='</div>';
-    }
-    s+='</div>';
-    return s;
-  }
-  var html='<div class="fav-header"><span class="fav-header-t">'+d.items.length+' meciuri salvate</span><div style="display:flex;gap:6px;align-items:center"><button onclick="exportFavsList()" style="background:#16a34a;color:#fff;border:0;border-radius:7px;padding:7px 9px;font-size:11px;font-weight:700">EXPORTĂ LISTA</button><button class="fav-clear-btn" onclick="clearAllFavs()">Sterge toate</button></div></div>';
-  var live=d.items.filter(function(x){return x.type==='live'||_favLiveOf(x.fid);});
-  var pre=d.items.filter(function(x){return x.type!=='live'&&!_favLiveOf(x.fid);});
-  if(live.length){
-    html+='<div class="pm-summary"><span class="pm-summary-t">⚽ LIVE ('+live.length+')</span></div>';
-    html+=live.map(favCard).join('');
-  }
-  if(pre.length){
-    html+='<div class="pm-summary"><span class="pm-summary-t">📅 UPCOMING ('+pre.length+')</span></div>';
-    html+=pre.map(favCard).join('');
-  }
-  body.innerHTML=html;
-  body.scrollTop=sp;
-}
-
+// Pagina Preferate: public/js/preferate.js (renderFavs)
 
 // ── INIT ──────────────────────────────────────────────────────
 renderWR(loadWR());fetchSupabaseWinRate();
