@@ -4,7 +4,7 @@ import { query } from './db.js';
 //   bands   = pe trepte de λ v2 (inghetat la start): total meciuri terminate + cate s-au terminat 0-0
 //   top     = totalul pentru λ >= 2.9 (pragul din Ponturi)
 //   minutes = λ >= 2.9: din meciurile inca 0-0 dupa minutul k, in cate a mai cazut gol
-// La minute intra doar meciurile cu evenimente salvate; un meci cu goluri dar fara minutul primului gol se sare
+// La minute: un meci terminat 0-0 intra mereu (n-are nevoie de evenimente); unul cu goluri, dar fara minutul primului gol, se sare
 // (altfel ar parea 0-0 pana la final).
 const MINUTES = [15, 20, 25, 30, 35, 40, 45, 60];
 const TTL = 10 * 60 * 1000;
@@ -24,9 +24,8 @@ export const MINUTES_SQL = `
   WITH t AS (
     SELECT b.g, e.f FROM (${BASE}) b
       JOIN LATERAL (
-        SELECT count(*) AS c,
-               min(x.elapsed) FILTER (WHERE x.type = 'Goal' AND COALESCE(x.detail, '') NOT ILIKE '%miss%') AS f
-          FROM match_events x WHERE x.fixture_id = b.fixture_id) e ON e.c > 0
+        SELECT min(x.elapsed) FILTER (WHERE x.type = 'Goal' AND COALESCE(x.detail, '') NOT ILIKE '%miss%') AS f
+          FROM match_events x WHERE x.fixture_id = b.fixture_id) e ON true
      WHERE b.l >= 2.9 AND (b.g = 0 OR e.f IS NOT NULL))
   SELECT k AS minute, count(*)::int AS n, count(*) FILTER (WHERE g > 0)::int AS goal
     FROM t CROSS JOIN unnest($1::int[]) AS k
