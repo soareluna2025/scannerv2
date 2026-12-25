@@ -77,13 +77,13 @@
      Tap → pagina dedicată (dpOpen). Logica: loadDailyPicks() din app-state.js. -->
 <style>
   .dp-ticker{overflow:hidden;position:sticky;top:0;z-index:60;cursor:pointer;
-    background:rgba(0,214,125,.10);border-bottom:1px solid rgba(0,214,125,.25);white-space:nowrap}
+    background:#03170f;border-bottom:1px solid rgba(0,214,125,.25);white-space:nowrap}
   .dp-track{display:inline-block;white-space:nowrap;padding:7px 0;
     animation:dp-scroll 45s linear infinite;will-change:transform}
   .dp-ticker:hover .dp-track{animation-play-state:paused}
   .dp-item{font-size:12px;font-weight:700;color:#00D67D;padding:0 4px}
   .dp-sep{opacity:.5;padding:0 12px;color:#00D67D}
-  .dp-ticker.dp-empty{background:rgba(239,68,68,.10);border-bottom-color:rgba(239,68,68,.25)}
+  .dp-ticker.dp-empty{background:#1a0808;border-bottom-color:rgba(239,68,68,.25)}
   .dp-ticker.dp-empty .dp-item,.dp-ticker.dp-empty .dp-sep{color:#ef4444}
   @keyframes dp-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
   /* Carduri Ponturi — logo echipe + steag/ligă */

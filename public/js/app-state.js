@@ -31,6 +31,16 @@ function tLogo(team,sz){ if(!team) return teamLogo(null,'',0,sz); return teamLog
 // [P06] Formator procent uniform (ca pc() din tabul ML): valoare invalidă → "—",
 // NICIODATĂ NaN/undefined/0% fals. Folosit oriunde un câmp posibil-null ajunge în UI.
 function pctTxt(v){ var n=Number(v); return Number.isFinite(n)?Math.round(n)+'%':'—'; }
+// 1/X/2 pentru AFIȘARE, cu total exact 100. Serverul ajustează după Poisson doar „1" (ELO, arbitru), fără X și 2,
+// de aceea suma ieșea 103-104. Aici „1" rămâne cum vine, iar restul până la 100 se împarte la X și 2 în proporția lor.
+// Nu schimbă datele primite, calculele sau ce se salvează.
+function p1x2(e){
+  if(!e||e.homeWin==null)return null;
+  var h=Math.round(Math.max(0,Math.min(100,Number(e.homeWin)||0))),x=Number(e.draw),y=Number(e.awayWin);
+  if(e.draw==null||e.awayWin==null||!(x+y>0))return {h:h,d:e.draw,a:e.awayWin};
+  var d=Math.round((100-h)*x/(x+y));
+  return {h:h,d:d,a:100-h-d};
+}
 // ── RÂND DE MECI UNIFICAT (3 coloane). home/away: {flag:'<html steag>', name:'text-escapat'}.
 // center: HTML (folosește mrTime/mrScore). Geometrie unică pe toate cardurile de meci.
 function mrRow(home,away,center){

@@ -36,3 +36,31 @@
   .pk-px{min-width:0;gap:4px}
   .pk-px .dp-px{font-size:24px}
 }
+
+/* ── PRE-MECI: acelasi stil (.pm-card.pmk) ── */
+.pm-card.pmk{padding:12px 16px 15px;border-radius:16px;margin-bottom:14px;background:linear-gradient(135deg,rgba(255,209,102,.12),rgba(0,212,168,.05));border-color:rgba(255,209,102,.35)}
+.pmk .pk-top{margin-top:-4px;gap:9px}
+.pmk .pk-top .risk00-badge{margin-left:0}
+.pmk .pk-teams{gap:8px}
+.pmk-t{font-size:18px;font-weight:800;color:#4c8df8;font-variant-numeric:tabular-nums}
+.pmk-st{font-size:12px;font-weight:600;color:var(--mu2);white-space:nowrap}
+.pmk-pr small{margin-top:7px}
+.pmk-pr small:first-child{margin:0 0 6px;font-size:10px;font-weight:800;letter-spacing:.8px}
+.pmk-st4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:13px;padding-top:13px;border-top:1px solid rgba(255,255,255,.08)}
+.pmk-st4 small{display:block;font-size:11px;font-weight:600;color:var(--mu2)}
+.pmk-st4 b{display:block;margin-top:4px;font-size:18px;font-weight:800;line-height:1.1}
+.pmk-st4 i{display:block;height:4px;margin-top:6px;border-radius:3px;background:rgba(255,255,255,.09);overflow:hidden}
+.pmk-st4 em{display:block;height:100%;border-radius:3px}
+.pmk-bot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;font-size:12px;color:var(--mu2)}
+.pmk-bot b{color:var(--tx);font-weight:700}
+.pmk-x{display:flex;gap:9px}
+.pk-pm{position:relative;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:8px;background:#1e40af;color:#fff;font-size:10px;font-weight:700;line-height:1;text-decoration:none}
+.pk-pm::after{content:"";position:absolute;inset:-10px -8px -14px}
+.pmk-an{flex-shrink:0;height:44px;padding:0 14px;border-radius:12px;border:1.5px solid rgba(255,209,102,.6);background:transparent;color:var(--gold);font-size:12px;font-weight:800;letter-spacing:.4px;cursor:pointer}
+/* Titlul ligii in Pre-meci: rand simplu, fara chenar */
+#pm-body .league-group-header{background:none;border:0;padding:6px 4px;min-height:44px;margin-bottom:2px}
+#pm-body .league-group-name{order:1;flex:0 1 auto;min-width:0;font-size:15px;font-weight:800}
+#pm-body .league-group-country{order:2;flex:1;min-width:0;color:var(--mu2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pm-body .league-group-indicator{order:3}
+#pm-body .league-group-count{order:4;font-size:12px;color:var(--mu2)}
+#pm-body .league-group-chevron{order:5}
