@@ -1,0 +1,38 @@
+/* AlohaScan - cartonasul din Ponturi, aranjare aerisita (25.12.2026). Scoped pe .pk; cardul WC (.wc-pont simplu) ramane neatins. */
+.wc-pont.pk{padding:14px 16px 16px;border-radius:16px;margin-bottom:16px}
+/* Sus: steag + liga + risc 0-0 + steluta */
+.pk-top{display:flex;align-items:center;gap:7px;min-height:36px;margin:-6px -8px 0 0}
+.pk-top .dp-league{display:flex;gap:7px;align-items:center;min-width:0;margin:0;font-size:12px;color:var(--mu2)}
+.pk-lg{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pk-top .dp-flag{flex-shrink:0;margin:0}
+.pk-top .risk00-badge{flex-shrink:0}
+.pk-top .star-btn{margin-left:auto}
+/* Mijloc: echipele una sub alta | procent + piata + lambda */
+.pk-mid{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px}
+.pk-teams{display:flex;flex-direction:column;gap:10px;min-width:0}
+.pk-team{display:flex;align-items:center;gap:10px;min-height:28px;min-width:0;font-size:17px;font-weight:800;line-height:1.15;color:var(--tx);overflow-wrap:anywhere}
+.pk-ico{width:28px;height:28px;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.pk-ico .dp-logo{width:28px;height:28px;margin:0}
+.pk-pr{flex-shrink:0;text-align:right}
+.pk-pr b{display:block;font-size:30px;font-weight:900;line-height:1;color:var(--gold)}
+.pk-pr small{display:block;margin-top:8px;font-size:12px;font-weight:600;color:var(--mu2);white-space:nowrap}
+.pk-pr [data-lamv2]{color:var(--gold);opacity:.9}
+/* Jos: countdown + Polymarket | transmitere | pret live */
+.pk-bot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08)}
+.pk-time{display:flex;flex-direction:column;align-items:flex-start;gap:9px;min-width:92px}
+.pk-time>div{font-size:20px!important;text-align:left!important;width:auto!important;font-variant-numeric:tabular-nums}
+.pk-time>a{position:relative;margin-right:0!important;padding:4px 8px!important}
+.pk-time>a::after{content:"";position:absolute;inset:-6px -8px -14px}
+.pk .tx-b{margin-top:0;min-width:104px;min-height:46px;padding:5px 10px;border-width:1.5px;border-radius:12px;line-height:1.25;white-space:nowrap}
+.pk .tx-b small{display:block;font-size:11px;font-weight:600;opacity:.75}
+.pk-px{position:relative;display:flex;align-items:center;justify-content:flex-end;gap:7px;min-width:88px}
+.pk-px .dp-ws{position:relative;top:auto;right:auto;flex-shrink:0}
+.pk-px .dp-px{min-width:0;text-align:right}
+#dp-page-body .tx-bar+.pk{margin-top:8px}
+@media (max-width:374px){
+  .pk .tx-b{min-width:0;padding:5px 7px;font-size:12px}
+  .pk-time>div{font-size:18px!important}
+  .pk-time>a{padding:4px 5px!important}
+  .pk-px{min-width:0;gap:4px}
+  .pk-px .dp-px{font-size:24px}
+}

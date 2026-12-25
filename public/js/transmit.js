@@ -55,7 +55,7 @@ function setAuto(on){
 function btn(fid){
   var s=SENT[fid],on=!!SEL[fid];
   return '<button type="button" class="tx-b'+(on?' on':'')+(s?' sent':'')+'" onclick="event.stopPropagation();txm.toggle('+fid+')">'+
-    (s?(SY[s.sync]||s.sync)+' · retrage':(on?'☑ Selectat':'☐ Selectează'))+'</button>';
+    (s?(SY[s.sync]||s.sync)+'<small>retrage</small>':(on?'☑ Selectat':'☐ Selectează'))+'</button>';
 }
 function bar(){
   var n=Object.keys(SEL).length;

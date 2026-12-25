@@ -297,34 +297,24 @@ function dpRenderPage(){
     }
     return '';
   };
+  var team=function(u,n){return '<div class="pk-team"><span class="pk-ico">'+logo(u)+'</span><span>'+_dpEsc(n)+'</span></div>';};
   var out='';
+  // Cartonaș aerisit (25.12.2026, public/css/ponturi.css): sus ligă + steluță; mijloc echipe | procent + piață + λ;
+  // jos countdown + Polymarket | transmitere | preț live. Bifa pentru calendarul Compus a fost scoasă (decizie Vlad).
   _dpPolyOnly().forEach(function(p){
-    var pct=Math.round((p.p_cal!=null?p.p_cal:0)*100);
     var conf=(p.confidence!=null?Math.round(p.confidence)+'%':'—');
-    var mk=_dpEsc(p.market)+' ('+pct+'%)'+(typeof _lamV2Span==='function'?' '+_lamV2Span(p.fixture_id,'opacity:.8;font-weight:600','· λ ',''):'');
-    var lgName=p.league_name?_dpEsc(p.league_name):'';
-    var ctry=p.country?(' · '+_dpEsc(p.country)):'';
-    var lgRow=lgName?('<div class="dp-league">'+flagHtml(p.flag, p.country)+lgName+ctry+'</div>'):'';
-    var _pcSent=!!(window.calEv&&calEv.sent(p.fixture_id));   // trimis în calendar → cartonaș verde
-    var _pcCls='wc-pont'+(_pcSent?' pc-sent':'');
-    out+=_dpCanOpen(p)
-      ? '<div class="'+_pcCls+'" onclick="dpMatch('+p.fixture_id+')" style="cursor:pointer">'
-      : '<div class="'+_pcCls+'">';
-    out+=_dpWsDotHtml();
-    out+='<div class="wc-pont-match">'+logo(p.home_logo)+_dpEsc(p.home)+' vs '+logo(p.away_logo)+_dpEsc(p.away)+'</div>';
-    out+='<div class="wc-pont-conf">'+conf+'</div>';
-    var _fv=(typeof isFav==='function')&&isFav(p.fixture_id);
-    out+='<div class="wc-pont-market" style="display:flex;align-items:center;justify-content:space-between;gap:8px">'
-      +'<span>Piață recomandată: <b style="color:var(--gold)">'+mk+'</b></span>'
-      +'<button class="star-btn'+(_fv?' active':'')+'" style="margin:-8px -6px -8px 0" onclick="event.stopPropagation();toggleFavDp('+p.fixture_id+',this)">'+(_fv?'⭐':'☆')+'</button></div>';
-    out+=lgRow;
-    if(window.txm)out+=txm.btn(p.fixture_id);   // selecție pentru transmitere (separată de calendar)
-    // Rând jos: stânga = butoane calendar (verde/roșu), dreapta = countdown + badge Polymarket.
-    out+='<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-top:8px">'
-      +(window.calEv?calEv.btns(p.fixture_id):'<span></span>')
-      +'<div style="display:flex;flex-direction:column;align-items:center;gap:6px">'+_dpPxHtml(p.fixture_id)+(typeof risk00Badge==='function'?risk00Badge(p.league_id):'')+'</div>'
-      +'<div style="display:flex;flex-direction:column;align-items:center;gap:14px;width:fit-content">'+_dpTimeHtml(p)+(typeof _pmInline==='function'?_pmInline(p.fixture_id):'')+'</div></div>';
-    out+='</div>';
+    var lam=typeof _lamV2Span==='function'?_lamV2Span(p.fixture_id,'','\u00a0 λ ',''):'';
+    var lg=p.league_name?('<div class="dp-league">'+flagHtml(p.flag,p.country)+'<span class="pk-lg">'+_dpEsc(p.league_name)+(p.country?' · '+_dpEsc(p.country):'')+'</span></div>'):'';
+    var fv=(typeof isFav==='function')&&isFav(p.fixture_id);
+    out+='<div class="wc-pont pk"'+(_dpCanOpen(p)?' onclick="dpMatch('+p.fixture_id+')" style="cursor:pointer"':'')+'>'
+      +'<div class="pk-top">'+lg+(typeof risk00Badge==='function'?risk00Badge(p.league_id):'')
+        +'<button class="star-btn'+(fv?' active':'')+'" onclick="event.stopPropagation();toggleFavDp('+p.fixture_id+',this)">'+(fv?'⭐':'☆')+'</button></div>'
+      +'<div class="pk-mid"><div class="pk-teams">'+team(p.home_logo,p.home)+team(p.away_logo,p.away)+'</div>'
+        +'<div class="pk-pr"><b>'+conf+'</b><small>'+_dpEsc(p.market)+lam+'</small></div></div>'
+      +'<div class="pk-bot"><div class="pk-time">'+_dpTimeHtml(p)+(typeof _pmInline==='function'?_pmInline(p.fixture_id):'')+'</div>'
+        +(window.txm?txm.btn(p.fixture_id):'<span></span>')   // selecție pentru transmitere
+        +'<div class="pk-px">'+_dpWsDotHtml()+_dpPxHtml(p.fixture_id)+'</div></div>'
+      +'</div>';
   });
   body.innerHTML=window.txm?txm.bar()+out+txm.list():out;
 }
