@@ -16,7 +16,10 @@ const transmitter = createTransmitter({
   // fluxul live existent (cron/scanner.js); daca s-a oprit, verificam direct prin /fixtures
   getLive: () => (Date.now() - (global.lastLiveData?.ts || 0) < 30_000 ? global.lastLiveData.matches || [] : []),
   fetchFixtures: async ids => {
-    const d = await (await fetchApiFootball('/fixtures?ids=' + ids.join('-'))).json();
+    // Cel mult 10 s, cu tot cu reincercarile din fetchApiFootball: fara limita, o cerere agatata astepta pana la 5 minute.
+    const signal = AbortSignal.timeout(10_000);
+    const late = new Promise((_, no) => signal.addEventListener('abort', () => no(new Error('fara raspuns in 10 s')), { once: true }));
+    const d = await Promise.race([late, (async () => (await fetchApiFootball('/fixtures?ids=' + ids.join('-'), { signal })).json())()]);
     if (d.errors && Object.keys(d.errors).length) throw new Error(JSON.stringify(d.errors).slice(0, 160));
     return d.response || [];
   },

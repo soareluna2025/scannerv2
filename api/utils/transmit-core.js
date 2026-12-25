@@ -43,6 +43,9 @@ const LIVE = new Set(['live', 'half_time', 'interrupted']);
 const HEARTBEAT_MS = 10_000;     // meci live: ora de verificare se improspateaza la fiecare trecere
 const LIVE_CHECK_MS = 15_000;    // meci live care nu e in fluxul live: verificare /fixtures
 const KEEPALIVE_MS = 60_000;     // fara meciuri live: botul declara API-ul deconectat dupa 90s
+const ASK_RETRY_MS = 15_000;     // dupa o verificare /fixtures esuata
+const ASK_FRESH_MS = 20_000;     // un raspuns /fixtures mai vechi nu se mai foloseste
+const SLOW_MS = 15_000;          // o etapa mai lunga apare in jurnal, ca o pauza sa aiba explicatie
 const TERMINAL = new Set(['FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO']);
 
 export function mapStatus(short) {
@@ -139,6 +142,7 @@ export const hashOf = data => {
 
 export function createTransmitter({ query, fetchFixtures, getLive, readPicks, readRiskLeagues, fetchFn = fetch, env = process.env, now = () => Date.now() }) {
   let ready = null, running = null, again = false;
+  let asking = null, askFailedAt = -Infinity, answers = new Map();   // verificarea /fixtures ruleaza separat de trimitere
   let tracked = new Map();   // id meci activ -> ultima semnatura vazuta in fluxul live
 
   const ensureTable = () => (ready ||= (async () => {
@@ -263,6 +267,25 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
     }));
   }
 
+  // Verificarea /fixtures?ids= NU tine in loc trimiterea: raspunsul se aplica la trecerea pornita cand soseste.
+  // Inainte era asteptata, iar un raspuns intarziat oprea si semnalul de viata, si golurile celorlalte meciuri.
+  function askFixtures(ids) {
+    if (asking || !ids.length || now() - askFailedAt < ASK_RETRY_MS) return;
+    asking = (async () => {
+      let got = false;
+      try {
+        for (let i = 0; i < ids.length; i += 20) {
+          const batch = ids.slice(i, i + 20), list = await fetchFixtures(batch), at = now();
+          for (const m of list) answers.set(Number(m.fixture?.id), { m, at });
+          got = true;
+          await query('UPDATE transmit_matches SET checked_at=$2 WHERE fixture_id = ANY($1::bigint[])', ['{' + batch.join(',') + '}', new Date(at).toISOString()]);
+        }
+      } catch (e) { askFailedAt = now(); console.error('[transmit] fixtures:', e.message); }
+      finally { asking = null; }
+      if (got) sync();
+    })();
+  }
+
   // Actualizeaza starea meciurilor: intai din fluxul live existent; ce lipseste de acolo
   // (final, amanare, meci ascuns din live) se verifica tintit prin /fixtures?ids=.
   async function refresh() {
@@ -271,35 +294,33 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
       .map(r => [Number(r.fixture_id), tracked.get(Number(r.fixture_id))]));
     const live = new Map();
     for (const m of (getLive() || [])) if (m.fixture?.id) live.set(Number(m.fixture.id), m);
-    const t = now(), found = new Map(), ask = [];
+    const t = now(), found = new Map(), seen = new Map(), ask = [];   // seen: cand a fost vazuta starea
+    const fresh = answers; answers = new Map();
     for (const r of rows) {
       const id = Number(r.fixture_id), d = r.data;
       if (TERMINAL.has(d.status_short)) continue;
-      if (live.has(id)) { found.set(id, live.get(id)); continue; }
+      if (live.has(id)) { found.set(id, live.get(id)); seen.set(id, t); continue; }
+      const got = fresh.get(id);
+      if (got && t - got.at < ASK_FRESH_MS) { found.set(id, got.m); seen.set(id, got.at); continue; }
       const age = r.checked_at ? t - new Date(r.checked_at).getTime() : Infinity;
       const due = t >= Date.parse(d.kickoff_utc) - 5 * 60_000;
       if (age >= (LIVE.has(d.status) ? LIVE_CHECK_MS : due ? 30_000 : 30 * 60_000)) ask.push(id);
     }
-    for (let i = 0; i < ask.length; i += 20) {
-      const ids = ask.slice(i, i + 20);
-      try {
-        for (const m of await fetchFixtures(ids)) found.set(Number(m.fixture?.id), m);
-        await query('UPDATE transmit_matches SET checked_at=$2 WHERE fixture_id = ANY($1::bigint[])', ['{' + ids.join(',') + '}', new Date(t).toISOString()]);
-      } catch (e) { console.error('[transmit] fixtures:', e.message); }
-    }
+    askFixtures(ask);
     for (const r of rows) {
       const m = found.get(Number(r.fixture_id));
       if (!m) continue;
+      const at = seen.get(Number(r.fixture_id));
       const next = applyFixture(r.data, m);
       if (hashOf(next) === hashOf(r.data)) {
         // Doar pentru meciuri confirmate in aceasta trecere: ora nu se improspateaza pe date vechi.
-        if (LIVE.has(next.status) && !(t - Date.parse(r.data.updated_at_utc) < HEARTBEAT_MS)) {
+        if (LIVE.has(next.status) && !(at - Date.parse(r.data.updated_at_utc) < HEARTBEAT_MS)) {
           await query('UPDATE transmit_matches SET data=$2, sent_hash=NULL WHERE fixture_id=$1',
-            [r.fixture_id, JSON.stringify({ ...r.data, updated_at_utc: new Date(t).toISOString() })]);
+            [r.fixture_id, JSON.stringify({ ...r.data, updated_at_utc: new Date(at).toISOString() })]);
         }
         continue;
       }
-      next.updated_at_utc = new Date(t).toISOString();
+      next.updated_at_utc = new Date(at).toISOString();
       await query('UPDATE transmit_matches SET data=$2, data_hash=$3, kickoff=$4 WHERE fixture_id=$1',
         [r.fixture_id, JSON.stringify(next), hashOf(next), next.kickoff_utc]);
     }
@@ -358,13 +379,19 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
     }
   }
 
+  async function timed(name, step) {
+    const start = now();
+    try { return await step(); }
+    finally { const ms = now() - start; if (ms >= SLOW_MS) console.warn('[transmit] lent: ' + name + ' ' + Math.round(ms / 1000) + ' s'); }
+  }
+
   // O singura rulare odata; un apel in timpul rularii cere inca o trecere.
   function sync() {
     if (running) { again = true; return running; }
     running = (async () => {
       try {
         await ensureTable();
-        do { again = false; await autoSelect(); await refresh(); await push(); } while (again);
+        do { again = false; await timed('selectie', autoSelect); await timed('stare', refresh); await timed('trimitere', push); } while (again);
       } catch (e) { console.error('[transmit]', e.message); }
       finally { running = null; }
     })();
