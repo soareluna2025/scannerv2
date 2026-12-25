@@ -140,6 +140,8 @@ function mdRenderSumar(d){
   if(!live)nums+=cell('Încredere',cs==null?'—':cs+'%',cs==null?'':cs>=70?'#22c55e':cs>=55?'#f59e0b':'#ff6b78');
   out+='<div class="mdx-hero"><div class="mdx-tm">'+team(th,hn,_md.homeId)+'<div class="mdx-mid">'+mid+'</div>'+team(ta,an,_md.awayId)+'</div><div class="mdx-4">'+nums+'</div>'+(note?'<p>'+note+'</p>':'')+'</div>';
 
+  // Pe ecran lat .mdx-c se așază pe două coloane; pe telefon curg una sub alta
+  out+='<div class="mdx-c"><div>';
   // Goluri + cine câștigă
   var rH=calcScoringProb(d,'home'),rA=calcScoringProb(d,'away');
   var who=function(k,n,r,w){return r?mdxBar(n+' '+w,r.prob,{key:k,exp:buildScoringExplain(k==='ms_h'?nm[0]:nm[1],r)}):'';};
@@ -179,7 +181,7 @@ function mdRenderSumar(d){
   }
   if(sx)out+='<div class="md-section">'+mdxH('Statistici')+sx+'</div>';
 
-  out+=mdxH2H(en.h2hForm);
+  out+='</div><div>'+mdxH2H(en.h2hForm);
 
   // Detalii (strânse)
   var det='';
@@ -202,6 +204,7 @@ function mdRenderSumar(d){
   }
   det+=mdxReferee(fx.referee,en.refereeStats)+mdxVenue(fx);
   if(det)out+='<div class="md-section">'+mdxH('Detalii')+det+'</div>';
+  out+='</div></div>';
   document.getElementById('md-body').innerHTML=out;
   if(hasPm&&!ft)mdxPrice(fk,hg+ag);
 }
@@ -287,11 +290,11 @@ function mdRenderFormatii(d){
     var pl=p.player||{},m=(d.players||[]).find(function(x){return x.id===pl.id;}),r=m&&m.rating;
     return '<div class="mdx-p"><small>'+(pl.number||'')+'</small><span>'+htmlEsc(pl.name||'?')+'</span>'+mdxRate(r)+'</div>';
   };
-  body.innerHTML=l.map(function(t,i){
+  body.innerHTML='<div class="mdx-c">'+l.map(function(t,i){
     var s=t.substitutes||[];
     return '<div class="md-section">'+mdxH(htmlEsc(t.team&&t.team.name||'?'),htmlEsc(t.formation||'')+(t.coach&&t.coach.name?' · '+htmlEsc(t.coach.name):''))
       +(t.startXI||[]).map(row).join('')+(s.length?mdxFold('sub'+i,'Rezerve',s.length,s.map(row).join('')):'')+'</div>';
-  }).join('');
+  }).join('')+'</div>';
 }
 function mdxRate(r){return r?'<b class="mdx-r" style="color:'+(r>=7.5?'#22c55e':r>=6.5?'#f59e0b':'#ff6b78')+'">'+Number(r).toFixed(1)+'</b>':'';}
 
@@ -324,7 +327,7 @@ function mdRenderForma(d){
       return '<div class="md-form-row"><div class="md-form-badge '+(x.result||'D')+'">'+mdxRes(x.result)+'</div><div class="md-form-score">'+htmlEsc(String(x.score||'').replace('-',' – '))+'</div><div class="md-form-opp">'+(x.opponent&&x.opponent!=='?'?htmlEsc(x.opponent):'adversar necunoscut')+(x.home!=null?'<small>'+(x.home?'acasă':'deplasare')+'</small>':'')+'</div><div class="md-form-date">'+mdxDate(x.date)+'</div></div>';
     }).join(''):'<div class="mdx-n">Nu avem meciuri terminate.</div>')+'</div>';
   };
-  var out=sec(nm[0],en.homeForm)+sec(nm[1],en.awayForm)+mdxH2H(mg.h2hForm&&mg.h2hForm.length?mg.h2hForm:en.h2hForm);
+  var out='<div class="mdx-c">'+sec(nm[0],en.homeForm)+sec(nm[1],en.awayForm)+'</div>'+mdxH2H(mg.h2hForm&&mg.h2hForm.length?mg.h2hForm:en.h2hForm);
   if(en.h2hSample>0&&en.h2hOver15!=null)out+='<div class="md-section">'+mdxH('Goluri în meciurile directe',en.h2hSample+(en.h2hSample===1?' meci':' meciuri'))+mdxBar('Over 1.5',en.h2hOver15)+mdxBar('GG',en.h2hGG)+'</div>';
   document.getElementById('md-body').innerHTML=out;
 }

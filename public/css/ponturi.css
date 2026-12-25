@@ -183,6 +183,7 @@ nav.nav .nav-btn.active{flex:0 0 auto;padding:0 15px;background:rgba(0,26,20,.86
 nav.nav .nav-btn.active .nav-icon{color:var(--pk);filter:drop-shadow(0 0 7px rgba(46,230,192,.6))}
 nav.nav .nav-btn.active .nav-label{display:block;color:var(--pk)}
 .sim-fab{bottom:86px}
+nav.nav .nav-dk,#dk-empty,.dk{display:none}
 @media (max-width:374px){nav.nav .nav-btn.active{padding:0 9px;gap:5px}nav.nav .nav-label{font-size:12px}}
 @media (min-width:640px){nav.nav{left:50%;right:auto;width:560px;transform:translateX(-50%);background-size:auto,1150px auto}}
 

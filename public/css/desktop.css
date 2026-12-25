@@ -1,165 +1,72 @@
-/* ============================================================================
-   AlohaScan — DESKTOP LAYER  (fix/desktop-layout)
-   ----------------------------------------------------------------------------
-   REGULA DE AUR: mobilul rămâne NEATINS. FIECARE regulă din acest fișier
-   trăiește într-un @media (min-width:1024px) [+ 1440px / pointer:fine]. Nimic
-   NU se activează sub 1024px → sub prag, aplicația e byte-identică cu înainte.
+/* AlohaScan pe ecran lat (laptop), 25.12.2026. Încărcat din index.html DOAR cu media (min-width:1024px): telefonul nu îl vede.
+   Trei coloane: meniu | lista (sau Ponturi / Istoric / Generează / Simulator) | meciul ales. Vezi și public/js/desktop.js. */
+:root{--sb:200px;--ls:clamp(430px,36vw,620px);--dl:rgba(var(--pk-a),.28)}
+.page,.md-body,.g2top10,.g2detail,.g2cats{scrollbar-width:thin;scrollbar-color:rgba(143,160,196,.4) transparent}
 
-   Concept: aplicația e un shell mobil full-bleed (header/nav/feed pe toată
-   lățimea). Pe laptop asta lăsa ~60% ecran gol. Aici aliniem TOTUL la o
-   „coloană-spină" centrată (1200px la 1024, 1400px la 1440) și transformăm
-   listele de carduri în grilă multi-coloană — identitatea glass+teal rămâne.
-   ============================================================================ */
+/* 1. Meniul din stânga */
+.hdr{z-index:101;right:auto;width:var(--sb);height:60px;padding:0;border-right:1px solid var(--dl);background:#000 url("/img/antet-alohascan.jpg") left center/auto 78px no-repeat}
+.hdr .hdr-right{position:fixed;left:14px;bottom:14px;width:calc(var(--sb) - 28px);justify-content:center;z-index:101}
+nav.nav{left:0;right:auto;top:60px;bottom:0;width:var(--sb);height:auto;transform:none;flex-direction:column;justify-content:flex-start;gap:4px;padding:14px 10px;border:0;border-right:1px solid var(--dl);border-radius:0;box-shadow:none;background:linear-gradient(#000 55%,transparent 85%,rgba(0,0,0,.6)),#000 url("/img/antet-alohascan.jpg") right bottom/auto 240px no-repeat}
+nav.nav .nav-btn,nav.nav .nav-btn.active{display:flex;flex:0 0 46px;justify-content:flex-start;gap:12px;padding:0 13px;border-radius:12px}
+nav.nav .nav-icon{color:#a9b6d0}
+nav.nav .nav-label,nav.nav .nav-btn.active .nav-label{display:block;font-size:15px;text-align:left}
+nav.nav .nav-label{color:#a9b6d0}
+nav.nav .nav-btn:hover{background:rgba(255,255,255,.06)}
+nav.nav .nav-btn.on,body:not(.dk-ov) nav.nav .nav-btn.active,nav.nav #nav-gen.active{background:linear-gradient(135deg,rgba(var(--pk-a),.24),rgba(var(--pk-b),.12));box-shadow:inset 0 0 0 1px rgba(var(--pk-a),.55)}
+nav.nav .nav-btn.on .nav-icon,nav.nav .nav-btn.on .nav-label{color:var(--pk)}
+.dk-ov nav.nav .nav-btn.active:not(#nav-gen){background:none;box-shadow:none}
+.dk-ov nav.nav .nav-btn.active:not(#nav-gen) .nav-icon,.dk-ov nav.nav .nav-btn.active:not(#nav-gen) .nav-label{color:#a9b6d0;filter:none}
+nav.nav .nav-btn:focus-visible,.mdx button:focus-visible{outline:2px solid var(--pk);outline-offset:2px}
 
-/* ─── 1. CONTAINER LĂȚIME + CENTRARE (P0 — cauza principală) ──────────────────
-   Coloana-spină: lățime maximă centrată. Barele fixe (header/nav/stats) primesc
-   padding lateral care aliniază conținutul lor la aceeași coloană cu feed-ul,
-   fără wrapper HTML nou (max() păstrează un gutter minim pe ecrane „mici"). */
-@media (min-width:1024px){
-  :root{ --dk-w:1200px; --dk-gut:24px; }
+/* 2. Coloana din mijloc: lista și paginile care pe telefon acoperă tot ecranul */
+.page{left:var(--sb);right:auto;width:var(--ls);top:0;bottom:0;padding-bottom:24px;border-right:1px solid var(--dl)}
+.tab-content{padding:14px 16px 8px}
+#dp-overlay,#hs-overlay,.gen2-ov,#wc-overlay{left:var(--sb);right:auto;width:var(--ls);border-right:1px solid var(--dl);transition:none}
+#dp-overlay .md-close,#hs-overlay .md-close,#md-overlay .md-close{display:none}
+#dp-overlay .md-hdr,#hs-overlay .md-hdr{padding-left:20px}
+#pm-datebar{gap:2px}
+#pm-datebar .pm-datebtn{flex:1 1 0;min-width:0}
+#live-body .hs-open,.hs-open{display:none}
 
-  /* Feed + toate tab-urile: centrate pe coloana-spină. */
-  .tab-content{
-    max-width:var(--dk-w);
-    margin-inline:auto;
-  }
+/* Pre-meci: un rând pe meci. Restul cifrelor sunt în dreapta, la un clic. */
+.pm-card.pmk{display:grid;grid-template-columns:58px minmax(0,1fr) auto 40px;align-items:center;column-gap:10px;min-height:62px;margin:0 0 2px;padding:7px 4px 7px 12px;border-radius:14px;border-color:transparent;background:none;position:relative}
+.pm-card.pmk::after{content:"";position:absolute;left:12px;right:12px;bottom:-2px;height:1px;background:rgba(255,255,255,.07)}
+.pmk .pk-top,.pmk .pk-mid,.pmk .pmk-bot{display:contents}
+.pmk .pmk-t{grid-area:1/1;font-size:16px}
+.pmk .pk-teams{grid-area:1/2/3/3;gap:3px}
+.pmk .pk-team{min-height:22px;gap:8px;font-size:15px;font-weight:700}
+.pmk .pk-ico{width:20px;height:20px;overflow:hidden}.pmk .pk-ico img{width:20px!important;height:20px!important}
+.pmk .pk-pr,.pmk .pmk-an,.pmk .pk-mid>.pmk-st{grid-area:1/3/3/4}
+.pmk .star-btn{grid-area:1/4/3/5;margin:0;justify-self:center}
+.pmk .pmk-st4,.pmk .pmk-bot>span,.pmk .badge-top,.pmk .pk-top .risk00-badge,.pmk .pk-top>.pmk-st{display:none}
+.pmk .pk-pr{display:grid;grid-template-columns:58px 70px;align-items:center;text-align:right}
+.pmk .pk-pr>small:first-child,.pmk .pk-pr>b{display:none}
+.pmk .pk-pr>small{grid-area:1/2;margin:0;font-size:16px;font-weight:800}
+.pmk .dk{display:block}.pmk-05{grid-area:1/1}
+.pmk .pmk-05 b{font-size:17px;font-weight:800;color:var(--tx)}
+.pmk .pmk-05 small{margin:3px 0 0;font-size:11px;font-weight:500}
+.pmk .pk-pm{grid-area:2/1;justify-self:start;gap:3px;padding:3px 5px;font-size:0}
+.pmk .pk-pm svg{width:10px;height:10px}
 
-  /* Bare fixe full-bleed — conținutul lor se aliniază la coloană. */
-  .hdr{
-    padding-inline:max(var(--dk-gut), calc((100% - var(--dk-w)) / 2));
-  }
-  .nav{
-    padding-inline:max(var(--dk-gut), calc((100% - var(--dk-w)) / 2));
-    justify-content:center;
-    gap:8px;
-  }
-  /* Butoanele de navigație nu se mai întind pe tot ecranul: grup centrat. */
-  .nav-btn{
-    flex:0 1 132px;
-    max-width:150px;
-    border-radius:12px;
-  }
+/* 3. Panoul din dreapta: meciul ales și pagina echipei */
+#md-overlay,#tp-overlay,#dk-empty{left:calc(var(--sb) + var(--ls));transition:none}
+.md-overlay:not(.open),.gen2-ov:not(.open){visibility:hidden}
+#md-overlay .md-hdr{padding-left:22px}
+#md-overlay .md-hdr,#tp-overlay .md-hdr{background:linear-gradient(90deg,#000 35%,rgba(0,0,0,.35)),#000 url("/img/antet-alohascan.jpg") right 46%/900px auto no-repeat}
+.mdx .md-tabs{flex-wrap:wrap;padding:12px 20px 6px}
+.mdx .md-tab{height:40px;padding:0 13px}
+.mdx .md-body{padding:8px 20px 28px}
+.mdx .md-body>*{max-width:1080px;margin-left:auto;margin-right:auto}
+.mdx .mlx-sticky{margin-top:-8px;margin-bottom:6px;padding-left:0;padding-right:0}.mlx-chips{flex-wrap:wrap}
+.mdx-f:hover,.mdx-b.tap:hover,.mdx-h.tap:hover{background:rgba(255,255,255,.04)}
+.mdx .md-tab:hover,.sm-tabs button:hover{color:var(--tx)}
+#dk-empty{position:fixed;top:0;right:0;bottom:0;display:grid;place-items:center;padding:24px;text-align:center;background:linear-gradient(90deg,#000 62%,transparent),#000 url("/img/antet-alohascan.jpg") right bottom/auto 200px no-repeat}
+#dk-empty b{font-size:22px;font-weight:800}
+#dk-empty p{max-width:320px;margin:8px auto 0;font-size:15px;line-height:22px;color:#8fa0c4}
+@media (min-width:1360px){.mdx-c{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;align-items:start}}
 
-  /* Stats bar: aceeași aliniere la coloană (ticker-ul rămâne marquee full-width
-     — nu-l atingem, animația translateX -50% depinde de lățimea plină). */
-  .stats{
-    padding-inline:max(var(--dk-gut), calc((100% - var(--dk-w)) / 2));
-    justify-content:center;
-  }
-}
-
-@media (min-width:1440px){
-  :root{ --dk-w:1400px; }
-}
-
-/* ─── 2. GRID MULTI-COLOANĂ (P0) ─────────────────────────────────────────────
-   Ambele feed-uri (LIVE buildCardHtml→.card, PRE-MECI buildPmCard→.pm-card)
-   randează cardurile în `.league-group-body`. Îl facem grilă: umple lățimea cu
-   3-4 carduri/rând la 1024, 4-5 la 1440. Antetul de ligă rămâne rând full-width
-   (e sibling, în afara grilei). `.collapsed` (specificitate .2.0) rămâne
-   display:none peste display:grid (.1.0) → colapsarea funcționează în continuare. */
-@media (min-width:1024px){
-  .league-group-body{
-    display:grid;
-    grid-template-columns:repeat(auto-fill, minmax(300px, 1fr));
-    gap:16px;
-    align-items:start;   /* cardurile nu se întind la înălțimea celui mai înalt */
-  }
-  /* În grilă, spațierea o dă `gap` — anulăm marginile verticale ale cardurilor. */
-  .league-group-body > .card,
-  .league-group-body > .pm-card{ margin-bottom:0; }
-}
-
-@media (min-width:1440px){
-  .league-group-body{
-    grid-template-columns:repeat(auto-fill, minmax(320px, 1fr));
-    gap:18px;
-  }
-}
-
-/* ─── 3. TIPOGRAFIE SCALABILĂ (P1) ───────────────────────────────────────────
-   Fonturile sunt dimensionate pentru 390px → mici/pierdute pe laptop. Urcăm
-   ierarhia „hero" (logo + bara de stats, primul lucru vizibil) ca să aibă impact
-   pe ecran mare. Doar în breakpoint desktop; internele cardurilor rămân intacte. */
-@media (min-width:1024px){
-  .logo{ font-size:22px; letter-spacing:-.6px; }
-  .stat-v{ font-size:22px; }
-  .stat-l{ font-size:10px; letter-spacing:.6px; }
-  .dp-item{ font-size:13px; }
-  .nav-label{ font-size:9px; }
-  .nav-icon{ font-size:20px; }
-}
-
-@media (min-width:1440px){
-  .logo{ font-size:24px; }
-  .stat-v{ font-size:24px; }
-}
-
-/* ─── 4. SPACING DESKTOP (P1) ────────────────────────────────────────────────
-   Spațierea gândită pentru mobil (padding 12px) e prea strânsă pe lat. Aerisim
-   conținutul în coloană; doar în media query. */
-@media (min-width:1024px){
-  .tab-content{ padding:24px 24px 20px; }
-  #tab-live{ padding-top:20px; }
-  .league-group-body{ margin-bottom:22px; }
-  .stats{ padding-block:12px; gap:28px; }
-}
-
-/* ─── 5. HOVER STATES (P2) ───────────────────────────────────────────────────
-   Doar pe dispozitive cu mouse (pointer:fine) ȘI desktop → NU se activează pe
-   mobil (touch = pointer:coarse, plus pragul de lățime). Micro-interacțiuni
-   discrete = senzație de app desktop, păstrând accentul teal. */
-@media (min-width:1024px) and (pointer:fine){
-  .card,
-  .pm-card{
-    cursor:pointer;
-    transition:transform .18s ease, border-color .2s ease,
-               box-shadow .25s ease, background .25s ease;
-  }
-  .card:hover,
-  .pm-card:hover{
-    transform:translateY(-3px);
-    border-color:rgba(0,212,168,.35);
-    box-shadow:0 12px 32px rgba(0,0,0,.5), 0 0 0 1px rgba(0,212,168,.12);
-  }
-  .nav-btn{ transition:background .15s ease, transform .15s ease; }
-  .nav-btn:hover{ background:rgba(255,255,255,.04); }
-  .nav-btn:hover .nav-icon{ transform:translateY(-1px); }
-  .nav-btn:hover .nav-label{ color:var(--mu2); }
-  .btn-connect{ transition:transform .15s ease, box-shadow .2s ease; }
-  .btn-connect:hover{ transform:translateY(-1px); box-shadow:0 6px 24px rgba(0,212,168,.4); }
-}
-
-/* Respectă reduced-motion — dar DOAR pe desktop, ca să nu ating stilul mobil
-   (transformările/tranzițiile de mai sus există exclusiv ≥1024px). */
-@media (min-width:1024px) and (prefers-reduced-motion:reduce){
-  .card,
-  .pm-card,
-  .nav-btn,
-  .btn-connect{ transition:none; }
-  .card:hover,
-  .pm-card:hover,
-  .btn-connect:hover,
-  .nav-btn:hover .nav-icon{ transform:none; }
-}
-
-/* ─── 6. GLASSMORPHISM DESKTOP (P2) ──────────────────────────────────────────
-   Pe fundal negru plat (--bg:#000), blur-ul barelor fixe n-avea ce refracta pe
-   lat → arăta plat. Adăugăm un glow teal foarte discret la topul feed-ului (are
-   ce „prinde" glass-ul) + urcăm ușor blur/saturate pe header și nav. Păstrăm
-   stilul glass existent (cerut) — doar îi dăm profunzime pe ecran mare. */
-@media (min-width:1024px){
-  .hdr{
-    backdrop-filter:blur(24px) saturate(150%);
-    -webkit-backdrop-filter:blur(24px) saturate(150%);
-  }
-  .nav{
-    backdrop-filter:blur(24px) saturate(150%);
-    -webkit-backdrop-filter:blur(24px) saturate(150%);
-  }
-  /* Ambient glow în spatele conținutului — subtil, doar sus-centru. */
-  .page{
-    background:radial-gradient(1100px 520px at 50% -8%,
-              rgba(0,212,168,.06), transparent 62%);
-  }
+@media (pointer:fine){
+  .pm-card.pmk:hover{background:rgba(255,255,255,.05)}
+  .card,.wc-pont.pk{transition:border-color .15s}
+  .card:hover,.wc-pont.pk:hover{border-color:rgba(var(--pk-a),.6)}
 }

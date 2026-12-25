@@ -968,7 +968,7 @@ var pmN=_pmDay.filter(function(m){return m.polymarket_slug;}).length;
     o+='<div class="pk-mid"><div class="pk-teams">'+team(m.teams&&m.teams.home,hn)+team(m.teams&&m.teams.away,an)+'</div>';
     if(enr){
       var cs=enr.confidenceScore;
-      o+='<div class="pk-pr pmk-pr"><small>ÎNCREDERE</small><b style="color:'+(cs==null?'var(--mu2)':cs>=70?'#22c55e':cs>=55?'#f59e0b':'#ef4444')+'">'+(cs==null?'—':cs+'%')+'</b><small>'+_lamV2Span(fid,'','λ ','λ —')+'</small></div></div>';
+      o+='<div class="pk-pr pmk-pr"><small>ÎNCREDERE</small><b style="color:'+(cs==null?'var(--mu2)':cs>=70?'#22c55e':cs>=55?'#f59e0b':'#ef4444')+'">'+(cs==null?'—':cs+'%')+'</b><small>'+_lamV2Span(fid,'','λ ','λ —')+'</small>'+_lam05Span(fid)+'</div></div>';
       o+='<div class="pmk-st4">'+stat('Over 1.5',enr.over15Prob)+stat('GG',enr.ggProb)+stat('Gazde',enr.homeScoreRate)+stat('Oaspeți',enr.awayScoreRate)+'</div>';
       var x=p1x2(enr),hasStr=enr.teamStrengthHome!=null||enr.teamStrengthAway!=null;
       if(pmB||x||hasStr){
@@ -3032,7 +3032,11 @@ function _lamV2Total(fid){var v=_lamBase(fid);return(v&&v.length>1&&isFinite(v[0
 function _lamV2Txt(fid,pre,empty){var t=_lamV2Total(fid);return t!=null?(pre||'')+t.toFixed(2):(empty||'');}
 // Span cu λ v2 TOTAL (gazda+oaspete), umplut/actualizat de _lamV2Paint din cache-ul /api/pre-lambda.
 function _lamV2Span(fid,style,pre,empty,cls){return '<span'+(cls?' class="'+cls+'"':'')+(style?' style="'+style+'"':'')+' data-lamv2="'+fid+'" data-pre="'+(pre||'')+'" data-empty="'+(empty||'')+'">'+_lamV2Txt(fid,pre,empty)+'</span>';}
+// Over 0.5 din λ v2, pe rândul din listă (se vede doar pe ecran lat)
+function _lam05Txt(fid){var t=_lamV2Total(fid);return t==null?'—':Math.round((1-Math.exp(-t))*100)+'%';}
+function _lam05Span(fid){return '<span class="dk pmk-05"><b data-o05="'+fid+'">'+_lam05Txt(fid)+'</b><small>Over 0.5</small></span>';}
 function _lamV2Paint(){
+  document.querySelectorAll('[data-o05]').forEach(function(e){e.textContent=_lam05Txt(e.getAttribute('data-o05'));});
   var els=document.querySelectorAll('[data-lamv2]');
   for(var i=0;i<els.length;i++){var e=els[i];e.textContent=_lamV2Txt(e.getAttribute('data-lamv2'),e.getAttribute('data-pre'),e.getAttribute('data-empty'));}
 }
