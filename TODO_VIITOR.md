@@ -27,6 +27,9 @@
    (d) λ v2 vs Over 0.5, meciuri din 01.12 (total/0–0): <2.0 202/22; 2.0–2.49 644/58; 2.5–2.89 696/58; 2.9–3.29 497/22; 3.3+ 402/8. Adică λ≥2.9: 899/30 (3,3%), sub 2.9: 1.542/138 (8,9%). Pragul 2.9 rămâne.
    (e) De rulat: șansa de gol când e încă 0–0 la minutul 15…60, pe λ (prag ~89% pentru cumpărat la 88c și vândut la 99c).
 
+9. [ ] **Autogolurile în modelele ML** (găsit 25.12.2026, `scripts/measure-live-history.mjs`): în `match_events`, autogolul e scris la echipa care PRIMEȘTE golul (5.342 meciuri din 5.342). `ml/train_live_v2.py` (`_goal_side`) și `ml/train_model.py` (golurile din repriza 1) îl trec la adversar, deci scorul la minut e greșit la meciurile cu autogol.
+   De verificat și în `ml/build-ml-features` / alte scripturi. Întâi măsurătoare Brier before/after, out-of-sample, apoi acordul lui Vlad.
+
 Mai târziu, fără dată: dispecerul cron → `items_processed` (secțiunea 4), cele 2 rânduri false din `fixtures_history` (doar dacă se repetă), probabilitățile 1X2 din aplicație (λ clasic brut le bate — de investigat), verificatorul de tabele zilnic din cron.
 
 ---

@@ -2,8 +2,9 @@
 // Folosit de api/cron/calibrate-live.js (scrie calibration_live_exact) și de scripts/measure-live-history.mjs (doar citește).
 //
 // - Scorul la minutul m = golurile cu elapsed <= m, pe echipe, din match_events. „Missed Penalty” nu e gol.
-// - Autogolul: se încearcă ambele convenții (creditat adversarului / echipei scrise în eveniment) și se păstrează
-//   cea care dă scorul final; un meci intră doar dacă golurile lui dau EXACT scorul final.
+// - Autogolul: în API-Football, echipa scrisă în eveniment e cea care PRIMEȘTE golul (măsurat 25.12.2026: 5.342 meciuri
+//   din 5.342 dau scorul final așa, niciunul invers). Convenția inversă rămâne doar ca rezervă; un meci intră doar dacă
+//   golurile lui dau EXACT scorul final.
 // - Meciurile fără evenimente complete nu pot arăta scorul la minut, dar nici nu se ignoră: fără ele, 0-0-urile finale
 //   (complete mereu, n-au goluri de verificat) ar fi prea multe. De aceea fiecare meci complet cântărește
 //   (toate meciurile terminate cu acel scor) / (cele complete cu acel scor).
@@ -32,7 +33,7 @@ export function goalTimeline(ev, h, a) {
   if (!ev) return null;
   const raw = ev.split(',').map(s => [parseInt(s, 10), s.slice(-1)]);
   if (raw.length !== h + a || raw.some(([m, s]) => !(m >= 0) || s === 'x')) return null;
-  for (const toOther of [true, false]) {
+  for (const toOther of [false, true]) {
     const g = raw.map(([m, s]) => s === 'H' ? [m, toOther ? 'a' : 'h'] : s === 'A' ? [m, toOther ? 'h' : 'a'] : [m, s]);
     if (g.filter(x => x[1] === 'h').length === h) return g.sort((x, y) => x[0] - y[0]);
   }
