@@ -590,8 +590,28 @@ function _pmCount(h,pmN){
   b.querySelector('span').textContent=pmN||'';
 }
 function pmOnlyToggle(){_pmOnly=!_pmOnly;renderPM();}
+// Refresh cerut de utilizator (butonul Reîncarcă sau tras în jos) → toate ligile se strâng, ca în Aloha-Bot.
+// Reîmprospătările automate NU trec pe aici, deci ce ai deschis rămâne deschis.
+function leagueCollapseAll(prefix,ids){
+  try{
+    var ks=(ids||[]).map(function(i){return prefix+i;});
+    for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf(prefix)===0)ks.push(k);}
+    ks.forEach(function(k){localStorage.setItem(k,'1');});
+  }catch(e){}
+}
+function pmCollapseAll(){
+  var other=typeof PM_DATE==='string'&&PM_DATE&&PM_DATE!==pmTodayStr();
+  leagueCollapseAll('pm_collapse_',other&&_pmHistData&&_pmHistData.groups?_pmHistData.groups.map(function(g){return g.league_id;}):[]);
+  var pn=document.getElementById('top-opps-panel'),l=document.querySelector('#btn-topopps span');
+  if(pn&&pn.style.display!=='none'){pn.style.display='none';if(l)l.textContent='Top oportunități';}
+  var pg=document.getElementById('page');if(pg)pg.scrollTop=0;
+}
 // Pe altă zi decât azi se reîncarcă ziua aleasă (loadPM afișează doar azi).
-function pmReload(){if(typeof PM_DATE==='string'&&PM_DATE&&PM_DATE!==pmTodayStr())return pmLoadDate(PM_DATE);return loadPM();}
+function pmReload(){
+  pmCollapseAll();
+  if(typeof PM_DATE==='string'&&PM_DATE&&PM_DATE!==pmTodayStr())return pmLoadDate(PM_DATE);
+  return loadPM();
+}
 function _pmBtn(b,busy){b.disabled=busy;b.classList.add('ic');b.classList.toggle('busy',busy);b.setAttribute('aria-label',busy?'Se încarcă':'Reîncarcă');}
 async function loadPM(){
   var btn=document.getElementById('btn-pm');

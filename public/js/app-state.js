@@ -1139,9 +1139,13 @@ function _ptrActiveTab(){
 }
 function refreshCurrentPage(){
   var t=_ptrActiveTab();
-  if(t==='live'&&typeof loadLive==='function')loadLive();
-  else if(t==='pre'&&typeof loadPM==='function')loadPM();
-  else if(t==='poly'&&typeof loadLive==='function')loadLive();
+  // Tras în jos = refresh cerut de utilizator → ligile deschise se strâng (ca în Aloha-Bot)
+  if((t==='live'||t==='poly')&&typeof loadLive==='function'){
+    leagueCollapseAll('live_collapse_');
+    if(ST&&ST.ms&&ST.ms.length)renderMatches();
+    loadLive();
+  }
+  else if(t==='pre'&&typeof pmReload==='function')pmReload();
   else if(t==='fav'&&typeof renderFavs==='function')renderFavs();
   else if(t==='sim'){ /* calcul local — pull-to-refresh nu reîncarcă pagina */ }
   else window.location.reload();
