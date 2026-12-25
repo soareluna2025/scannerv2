@@ -1243,9 +1243,12 @@ export default async function handler(req, res) {
   // [C3] Cache lookup — live (elapsed>0 / status live) = TTL scurt, altfel lung.
   // `force=1` ocolește DOAR cache-ul (re-enrich țintit) — NU schimbă scoringul.
   const _force = req.query?.force === '1' || req.query?.force === 1;
+  // `view=1` = doar afișare (zilele viitoare din calendar): același calcul, dar NU salvează nimic (predictions, snapshots,
+  // injuries), ca datele de calibrare să rămână cele din ziua meciului. Cheie de cache separată, ca să nu blocheze salvarea normală.
+  const _viewOnly = req.query?.view === '1';
   const _isLiveReq = (parseInt(elapsed) || 0) > 0 || LIVE_STATUSES.has(status_short);
   const _tEnrich = Date.now();   // [SPEED A] cronometrare enrich (vizibil în pm2 logs)
-  const cacheKey = `${hId}-${aId}-${fid || 0}`;
+  const cacheKey = `${hId}-${aId}-${fid || 0}${_viewOnly ? '-v' : ''}`;
   const _cached = enrichCache.get(cacheKey);
   if (!_force && _cached && Date.now() - _cached.ts < (_isLiveReq ? ENRICH_TTL_LIVE : ENRICH_TTL_STATIC)) {
     if (_isLiveReq) console.log(`[enrich] fid=${fid || '-'} CACHE-HIT ${Date.now() - _tEnrich}ms`);
@@ -1984,7 +1987,7 @@ export default async function handler(req, res) {
     } catch (_) { /* ML live indisponibil → fără secțiune live */ }
 
     // Fire-and-forget: colectare injuries + prediction save + pre_match snapshot
-    if (fid) {
+    if (fid && !_viewOnly) {
       fetchAndStoreInjuries(Number(fid));
 
       // Pre-match snapshot for back-testing (only when not live)

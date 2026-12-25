@@ -730,7 +730,7 @@ function toggleFav(fid,btn){
   _toggleFavCommon(fid,'live',m,ed,btn);
 }
 function toggleFavPM(fid,btn){
-  var m=_pmMatches.find(function(x){return x.fixture&&x.fixture.id===fid;});
+  var m=_pmList().find(function(x){return x.fixture&&x.fixture.id===fid;});
   var ed=_pmEnrich[fid]||null;
   _toggleFavCommon(fid,'pre',m,ed,btn);
 }
@@ -760,7 +760,7 @@ function _toggleFavCommon(fid,type,m,ed,btn,pickContext){
 }
 // Variants pentru a apela cu pick context din Top Oportunitati
 function toggleFavPMWithPick(fid,btn,pickMarket,pickMinCota,pickCal){
-  var m=_pmMatches.find(function(x){return x.fixture&&x.fixture.id===fid;});
+  var m=_pmList().find(function(x){return x.fixture&&x.fixture.id===fid;});
   var ed=_pmEnrich[fid]||null;
   _toggleFavCommon(fid,'pre',m,ed,btn,{market:pickMarket,minCota:pickMinCota,cal:pickCal});
 }

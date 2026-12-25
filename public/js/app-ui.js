@@ -416,6 +416,7 @@ function toggleLeagueGroup(headerEl, storageKey, leagueId){
     body.classList.toggle('collapsed', !willExpand);
   }
   localStorage.setItem(storageKey+leagueId, willExpand?'0':'1');
+  if(willExpand&&storageKey==='pm_collapse_'&&_pmFutDay())pmFutLeague(leagueId);
 }
 
 // Eticheta de status pt rândul simplu de meci în grup (FT scor / NS oră / live scor+minut).
@@ -535,6 +536,10 @@ function renderPoly(){
 // ── PRE-MECI ──────────────────────────────────────────────────
 var PM_SENT=new Set();var PM_LOADED=false;
 var _pmMatches=[];
+var _pmFutLoad=false;
+var _pmFut=[];   // meciurile zilei VIITOARE alese în calendar; _pmMatches rămâne mereu „azi" (îl folosesc și Generator, Favorite)
+function _pmFutDay(){return typeof PM_DATE==='string'&&!!PM_DATE&&PM_DATE>pmTodayStr();}
+function _pmList(){return _pmFutDay()?_pmFut:_pmMatches;}
 var _pmEnrich={};
 // [M1] timestamp ultimul fetch /api/enrich per fixture — la refresh live silent
 // NU re-fetch dacă <60s (enrich are oricum cache server-side de 60s live).
@@ -584,6 +589,7 @@ function enrichUrl(hid,aid,m){
 // pmN = câte meciuri sunt pe Polymarket; lipsă/0 → butonul de filtru e ascuns (altă zi, încărcare, niciun meci).
 var _pmOnly=false;   // filtrul „Doar Polymarket" (doar în sesiunea curentă; nu schimbă datele)
 function _pmCount(h,pmN){
+  _pmZeroBtn(0);
   var e=document.getElementById('pm-count');if(e)e.innerHTML=h||'';
   var b=document.getElementById('btn-pmonly');if(!b)return;
   b.style.display=pmN?'':'none';b.classList.toggle('on',_pmOnly);b.setAttribute('aria-pressed',_pmOnly);
@@ -618,14 +624,18 @@ function mdPullRefresh(){
 function pmCollapseAll(){
   var other=typeof PM_DATE==='string'&&PM_DATE&&PM_DATE!==pmTodayStr();
   leagueCollapseAll('pm_collapse_',other&&_pmHistData&&_pmHistData.groups?_pmHistData.groups.map(function(g){return g.league_id;}):[]);
+  leagueCollapseAll('pmd_collapse_',[]);
+  _pmTopClose();
+  var pg=document.getElementById('page');if(pg)pg.scrollTop=0;
+}
+function _pmTopClose(){
   var pn=document.getElementById('top-opps-panel'),l=document.querySelector('#btn-topopps span');
   if(pn&&pn.style.display!=='none'){pn.style.display='none';if(l)l.textContent='Top oportunități';}
-  var pg=document.getElementById('page');if(pg)pg.scrollTop=0;
 }
 // Pe altă zi decât azi se reîncarcă ziua aleasă (loadPM afișează doar azi).
 function pmReload(){
   pmCollapseAll();
-  if(typeof PM_DATE==='string'&&PM_DATE&&PM_DATE!==pmTodayStr())return pmLoadDate(PM_DATE);
+  if(typeof PM_DATE==='string'&&PM_DATE&&PM_DATE!==pmTodayStr())return pmLoadDate(PM_DATE,true);
   return loadPM();
 }
 function _pmBtn(b,busy){b.disabled=busy;b.classList.add('ic');b.classList.toggle('busy',busy);b.setAttribute('aria-label',busy?'Se încarcă':'Reîncarcă');}
@@ -634,7 +644,7 @@ async function loadPM(){
   _pmBtn(btn,true);_pmCount('se încarcă…');
   var body=document.getElementById('pm-body');
   body.innerHTML='<div class="spinner"><div class="spin"></div></div>';
-  _pmMatches=[];_pmEnrich={};
+  _pmMatches=[];_pmEnrich={};pmDoneToday();
   try{
     var r=await fetch('/api/today');
     var d=await r.json();
@@ -642,6 +652,7 @@ async function loadPM(){
     // Accept both d.response (array) and d directly
     var raw=Array.isArray(d.response)?d.response:Array.isArray(d)?d:[];
     console.log('[loadPM] matches found:', raw.length);
+    if(!raw.length&&PM_DATE&&PM_DATE!==pmTodayStr()){_pmBtn(btn,false);return;}   // între timp s-a ales altă zi
     if(!raw.length){
       body.innerHTML='<div class="empty"><div class="empty-icon">📅</div><div class="empty-t">Niciun meci</div><div class="empty-s">API a returnat 0 meciuri'+(d.error?' — '+d.error:'')+'</div></div>';
       _pmBtn(btn,false);return;
@@ -688,6 +699,7 @@ async function loadPM(){
     scheduleRender(true);
   }catch(e){
     console.error('[loadPM] error:', e);
+    if(PM_DATE&&PM_DATE!==pmTodayStr())return;
     body.innerHTML='<div class="empty"><div class="empty-icon">⚠️</div><div class="empty-t">Eroare</div><div class="empty-s">'+e.message+'</div></div>';
     _pmBtn(btn,false);
   }
@@ -703,22 +715,25 @@ async function loadTopOpps(){
   var lbl=btn.querySelector('span')||btn;
   var panel=document.getElementById('top-opps-panel');
   if(panel.style.display!=='none'){panel.style.display='none';lbl.textContent='Top oportunități';return;}
+  var _list=_pmList(),_day=PM_DATE;   // ziua aleasă în calendar (azi sau viitoare)
+  var _done=function(){return _list.filter(function(m){return m.fixture&&_pmEnrich[m.fixture.id];}).length;};
   lbl.textContent='Se încarcă…';btn.disabled=true;
   panel.style.display='block';
   panel.innerHTML='<div class="spinner"><div class="spin"></div></div>';
 
   try{
     // Asigura ca avem meciuri si enrich incarcat (fara await pe loadPM care e long-running)
-    if(!_pmMatches.length){
+    if(!_list.length){
       panel.innerHTML='<div style="padding:14px;text-align:center;color:var(--mu);font-size:12px">📥 Apas&#259; mai &icirc;nt&#226;i „&Icirc;ncarc&#259; Pre-meci" sus pentru a popula datele, apoi reia.</div>';
       lbl.textContent='Top oportunități';btn.disabled=false;return;
     }
     // Asteapta ca enrich-ul sa acumuleze cel putin 10 meciuri analizate (max 6s)
     var t0=Date.now();
-    while(Object.keys(_pmEnrich).length<10 && Date.now()-t0<6000){
-      panel.innerHTML='<div style="padding:14px;text-align:center;color:var(--mu);font-size:12px">⏳ Analizez meciuri... '+Object.keys(_pmEnrich).length+' din '+_pmMatches.length+' procesate</div>';
+    while(_done()<Math.min(10,_list.length) && Date.now()-t0<6000){
+      panel.innerHTML='<div style="padding:14px;text-align:center;color:var(--mu);font-size:12px">⏳ Analizez meciuri... '+_done()+' din '+_list.length+' procesate</div>';
       await new Promise(function(r){setTimeout(r,800);});
     }
+    if(_day!==PM_DATE){btn.disabled=false;return;}   // între timp s-a ales altă zi (panoul e deja închis)
 
     // Helper Poisson pentru corners/cards (lambda = liga avg, fallback default)
     function pPoisAtLeast(needed, lambda){
@@ -757,7 +772,7 @@ async function loadTopOpps(){
       'corn':   {label:'Cornere total',     icon:'⛳', picks:[], minProb:70},
       'cards':  {label:'Cartonase total',   icon:'🟨', picks:[], minProb:70},
     };
-    _pmMatches.forEach(function(m){
+    _list.forEach(function(m){
       var fid=m.fixture&&m.fixture.id;
       if(!fid)return;
       var enr=_pmEnrich[fid];
@@ -885,18 +900,19 @@ async function analyzeMatch(fid,hid,aid){
   var btn=document.getElementById('abtn-'+fid);
   if(btn){btn.textContent='⏳';btn.disabled=true;}
   try{
-    var pm=_pmMatches.find(function(x){return x.fixture&&x.fixture.id===fid;});
-    var r=await fetch(enrichUrl(hid,aid,pm||null));
+    var pm=_pmList().find(function(x){return x.fixture&&x.fixture.id===fid;});
+    var r=await fetch(enrichUrl(hid,aid,pm||null)+(_pmFutDay()?'&view=1':''));
     var ed=await r.json();
     if(!ed.error){_pmEnrich[fid]=ed;renderPM();}
     else{if(btn){btn.textContent='ANALIZEAZA';btn.disabled=false;}}
   }catch(e){if(btn){btn.textContent='ANALIZEAZA';btn.disabled=false;}}
 }
 function renderPM(){
-  // Defense in depth: dacă userul e pe altă zi în date picker, NU suprascrie
-  // pm-body cu view-ul de azi (analyzeMatch, setInterval, callbacks externe etc).
+  // Azi și zilele viitoare au aceeași listă; pe o zi TRECUTĂ nu suprascriem rezultatele
+  // (analyzeMatch, setInterval, callbacks externe etc).
   var _todayLocal=(typeof pmTodayStr==='function')?pmTodayStr():null;
-  if((typeof PM_DATE==='string')&&PM_DATE&&_todayLocal&&PM_DATE!==_todayLocal) return;
+  if((typeof PM_DATE==='string')&&PM_DATE&&_todayLocal&&PM_DATE<_todayLocal) return;
+  if(_pmFutDay()&&_pmFutLoad) return;   // ziua viitoare încă se încarcă (rămâne rotița)
   var body=document.getElementById('pm-body');
   // Filtru zi LOCALĂ: afișează DOAR meciurile din ziua selectată (PM_DATE), nu
   // toată fereastra de ~30h întoarsă de /api/today (azi + parte din mâine).
@@ -905,19 +921,20 @@ function renderPM(){
   var _localDay=function(dl){var dd=new Date(dl);if(isNaN(dd.getTime()))return '';
     return dd.getFullYear()+'-'+String(dd.getMonth()+1).padStart(2,'0')+'-'+String(dd.getDate()).padStart(2,'0');};
   var _pmDay=_selDay
-    ? _pmMatches.filter(function(m){return m.fixture&&m.fixture.date&&_localDay(m.fixture.date)===_selDay;})
+    ? _pmList().filter(function(m){return m.fixture&&m.fixture.date&&_localDay(m.fixture.date)===_selDay;})
     : _pmMatches.slice();
   var total=_pmDay.length;
   if(!total){_pmCount('');body.innerHTML='<div class="empty"><div class="empty-icon">📅</div><div class="empty-t">Niciun meci</div></div>';return;}
   var ec=function(v){return v==null?'#888':v>=70?'#22c55e':v>=50?'#f59e0b':'#ef4444';};
-  // Calculate TOP PICK threshold (top 25% by over15Prob)
-  var probs=Object.values(_pmEnrich).map(function(e){return e.over15Prob||0;}).sort(function(a,b){return b-a;});
+  // Calculate TOP PICK threshold (top 25% by over15Prob) — doar din lista curentă, ca zilele deschise în calendar să nu mute pragul de azi
+  var _enrL=_pmList().map(function(m){return _pmEnrich[m.fixture&&m.fixture.id];}).filter(Boolean);
+  var probs=_enrL.map(function(e){return e.over15Prob||0;}).sort(function(a,b){return b-a;});
   var topThresh=probs.length?probs[Math.floor(probs.length*0.25)]||0:999;
   // Sort chronologically by kickoff; TOP PICK badge still shown based on over15Prob threshold
   var sorted=_pmDay.slice().sort(function(a,b){
     return new Date(a.fixture.date)-new Date(b.fixture.date);
   });
-  var analyzedCount=Object.keys(_pmEnrich).length;
+  var analyzedCount=_pmDay.filter(function(m){return _pmEnrich[m.fixture.id];}).length;
 var pmN=_pmDay.filter(function(m){return m.polymarket_slug;}).length;
   if(!pmN)_pmOnly=false;
   if(_pmOnly)sorted=sorted.filter(function(m){return m.polymarket_slug;});
@@ -987,8 +1004,8 @@ var pmN=_pmDay.filter(function(m){return m.polymarket_slug;}).length;
 
 
 // ── CALENDAR + ISTORIC MECIURI (FlashScore-like) ──────────────
-// Date picker (7 zile: 3 înapoi / azi / 3 înainte) + listă grupată pe
-// competiție din /api/matches-history. Tap pe meci (NS/LIVE/FT) → mdOpen existent.
+// Date picker (3 zile înapoi / azi / 7 înainte). Azi + viitor = aceeași listă (renderPM); trecut = rezultate (pmRenderPast).
+// Datele celorlalte zile: /api/matches-history. AZI rămâne marcat (clasa .azi) și lipit de margine când e în afara ecranului.
 var PM_DATE = null;            // YYYY-MM-DD curent selectat
 var _pmHistData = null;
 var _PM_DAYS_RO = ['DU','LU','MA','MI','JO','VI','SÂ'];
@@ -1023,7 +1040,7 @@ function pmBuildDateBar(){
     var dayLbl, numLbl;
     if (off === 0) { dayLbl = 'AZI'; numLbl = String(d.getDate()).padStart(2,'0'); }
     else            { dayLbl = _PM_DAYS_RO[d.getDay()]; numLbl = String(d.getDate()).padStart(2,'0'); }
-    html += '<button class="pm-datebtn' + (active ? ' active' : '') + '" '
+    html += '<button class="pm-datebtn' + (active ? ' active' : '') + (off === 0 ? ' azi' : '') + '" '
          +  'onclick="pmLoadDate(\'' + dStr + '\')">'
          +  '<span class="pm-datebtn-day">' + dayLbl + '</span>'
          +  '<span class="pm-datebtn-num">' + numLbl + '</span>'
@@ -1033,27 +1050,169 @@ function pmBuildDateBar(){
   try { var _a = bar.querySelector('.pm-datebtn.active'); if (_a && _a.scrollIntoView) _a.scrollIntoView({inline:'center', block:'nearest'}); } catch(e) {}
 }
 
-async function pmLoadDate(dateStr){
+var _pmSeq = 0;   // crește la fiecare zi aleasă → răspunsurile și analizele unei zile părăsite se opresc
+async function pmLoadDate(dateStr, force){
+  if (dateStr !== PM_DATE) _pmTopClose();
   PM_DATE = dateStr;
+  var seq = ++_pmSeq, today = pmTodayStr();
   pmBuildDateBar();
-  _pmCount('');
-  var body = document.getElementById('pm-body');
-  body.innerHTML = '<div class="spinner"><div class="spin"></div></div>';
-  try {
-    var r = await fetch('/api/matches-history?date=' + encodeURIComponent(dateStr));
-    var d = await r.json();
-    if (!d.ok) {
-      body.innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div>'
-        + '<div class="empty-t">Eroare</div><div class="empty-s">'
-        + htmlEsc(d.error || 'unknown') + '</div></div>';
-      return;
-    }
-    _pmHistData = d;
-    pmRenderHistory(d);
-  } catch (e) {
-    body.innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div>'
-      + '<div class="empty-t">Eroare</div><div class="empty-s">' + htmlEsc(e.message) + '</div></div>';
+  _pmCount(''); _pmZero = false;
+  document.getElementById('btn-topopps').style.display = dateStr < today ? 'none' : '';
+  document.getElementById('pm-done').innerHTML = '';
+  if (dateStr === today) {
+    if (!_pmMatches.length) return loadPM();
+    renderPM(); pmDoneToday();
+    return;
   }
+  var body = document.getElementById('pm-body'), btn = document.getElementById('btn-pm');
+  body.innerHTML = '<div class="spinner"><div class="spin"></div></div>';
+  _pmFut = []; _pmFutLoad = true;
+  _pmBtn(btn, true);
+  try {
+    var d = await pmFetchDay(dateStr);
+    if (seq !== _pmSeq) return;
+    _pmBtn(btn, false);
+    _pmHistData = d; _pmFutLoad = false;
+    if (dateStr < today) { pmRenderPast(); return; }
+    _pmFut = pmDayToMatches(d);
+    if (force) _pmFut.forEach(function(m){ delete _pmEnrich[m.fixture.id]; });
+    renderPM();
+    // Analiza: întâi meciurile de pe Polymarket, apoi cronologic, cel mult 100; restul la deschiderea ligii (pmFutLeague).
+    await pmEnrichFut(_pmFut.slice().sort(function(a,b){ return (b.polymarket_slug?1:0)-(a.polymarket_slug?1:0) || new Date(a.fixture.date)-new Date(b.fixture.date); }).slice(0,100), seq);
+  } catch (e) {
+    if (seq !== _pmSeq) return;
+    _pmBtn(btn, false);
+    body.innerHTML = '<div class="empty"><div class="empty-t">Nu s-au putut încărca meciurile</div><div class="empty-s">Trage în jos pentru a reîncerca</div></div>';
+  }
+}
+async function pmFetchDay(dateStr){
+  var tz = '';
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch(e) {}
+  var r = await fetch('/api/matches-history?date=' + encodeURIComponent(dateStr) + (tz ? '&tz=' + encodeURIComponent(tz) : ''));
+  var d = await r.json();
+  if (!d.ok) throw new Error(d.error || 'unknown');
+  return d;
+}
+// Răspunsul /api/matches-history → forma din /api/today, ca zilele viitoare să folosească exact lista și cartonașele de azi.
+function pmDayToMatches(d){
+  var out = [];
+  (d.groups || []).forEach(function(g){
+    g.matches.forEach(function(m){
+      out.push({
+        fixture:{ id:m.fixture_id, date:m.match_date, status:{ short:m.status_short || 'NS' } },
+        league:{ id:g.league_id, name:g.league_name, country:g.country },
+        teams:{ home:{ id:m.home_team_id, name:m.home_team, logo:m.home_logo }, away:{ id:m.away_team_id, name:m.away_team, logo:m.away_logo } },
+        goals:{ home:null, away:null },
+        polymarket_slug:m.polymarket_slug || undefined
+      });
+    });
+  });
+  return out.sort(function(a,b){ return new Date(a.fixture.date)-new Date(b.fixture.date); });
+}
+// Analiză doar pentru afișare (view=1 → serverul nu salvează nimic), câte 5 odată.
+var _pmBusy = {};
+async function pmEnrichFut(list, seq){
+  list = list.filter(function(m){ return m.teams.home.id && m.teams.away.id; });
+  var last = 0;
+  for (var i = 0; i < list.length; i += 5) {
+    if (seq !== _pmSeq) return;
+    var got = false;
+    await Promise.all(list.slice(i, i+5).map(async function(m){
+      var id = m.fixture.id;
+      if (_pmEnrich[id] || _pmBusy[id]) return;
+      _pmBusy[id] = 1;
+      try {
+        var ed = await (await fetch(enrichUrl(m.teams.home.id, m.teams.away.id, m) + '&view=1')).json();
+        if (!ed.error) { _pmEnrich[id] = ed; got = true; }
+      } catch(e) {}
+      delete _pmBusy[id];
+    }));
+    if (seq === _pmSeq && got && Date.now() - last > 1500) { last = Date.now(); renderPM(); }
+  }
+  if (seq === _pmSeq) renderPM();
+}
+function pmFutLeague(leagueId){
+  var ms = _pmFut.filter(function(m){ return m.league.id === leagueId && !_pmEnrich[m.fixture.id]; });
+  if (ms.length) pmEnrichFut(ms, _pmSeq);
+}
+
+// ── ZILE TRECUTE: rezumatul zilei + rezultate pe ligi (25.12.2026) ──
+// Sub scor: ce a zis aplicația înainte de meci (λ v2, Over 1.5, GG); ✓ = s-a întâmplat, ✗ = nu.
+var _pmZero = false;   // filtrul „doar 0–0"
+function _pmZeroBtn(n){
+  var b = document.getElementById('btn-pmzero'); if (!b) return;
+  b.style.display = n ? '' : 'none';
+  b.textContent = '0–0 · ' + n;
+  b.classList.toggle('on', _pmZero); b.setAttribute('aria-pressed', _pmZero);
+  b.setAttribute('aria-label', 'Doar meciurile terminate 0–0: ' + n);
+}
+function pmZeroToggle(){ _pmZero = !_pmZero; pmRenderPast(); }
+var _pmGoals = function(m){ return m.home_goals + m.away_goals; };
+var _pmFinal = function(m){ return ['FT','AET','PEN'].indexOf(m.status_short) >= 0 && m.home_goals != null && m.away_goals != null; };
+function pmPastRow(m){
+  var h = m.home_goals, a = m.away_goals, t = new Date(m.match_date), p = m.pred || {};
+  var team = function(id, n, logo, g, w){
+    return '<div class="pmr-t' + (w ? ' w' : '') + '"><span class="pk-ico">' + tLogo({id:id, name:n, logo:logo}, 24) + '</span><span class="pmr-n">' + htmlEsc(n || '?') + '</span><b>' + g + '</b></div>';
+  };
+  var chip = function(n, v, ok){ return '<span class="' + (ok ? 'y' : 'n') + '">' + n + (v == null ? '' : ' ' + Math.round(v) + '%') + ' ' + (ok ? '✓' : '✗') + '</span>'; };
+  var ids = m.fixture_id && m.home_team_id && m.away_team_id;
+  return '<div class="pmr' + (h + a ? '' : ' z') + '"' + (ids ? ' onclick="mdOpen(' + m.fixture_id + ',' + m.home_team_id + ',' + m.away_team_id + ',this)"' : '') + '>'
+    + team(m.home_team_id, m.home_team, m.home_logo, h, h > a) + team(m.away_team_id, m.away_team, m.away_logo, a, a > h)
+    + '<div class="pmr-c"><i>' + t.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) + (m.status_short !== 'FT' ? ' · ' + m.status_short : '') + '</i>'
+    + (m.lam ? '<u>λ ' + m.lam.toFixed(2) + '</u>' : '') + chip('Over 1.5', p.o15, h + a > 1) + chip('GG', p.gg, h > 0 && a > 0) + '</div></div>';
+}
+function pmPastGroups(groups, key, open){
+  return groups.map(function(g){
+    var ms = g.matches.slice().sort(function(a,b){ return new Date(a.match_date)-new Date(b.match_date); });
+    var z = ms.filter(function(m){ return !_pmGoals(m); }).length;
+    var col = !open && localStorage.getItem(key + g.league_id) !== '0';
+    return '<div class="league-group-header lgr' + (col ? '' : ' expanded') + '" data-lid="' + g.league_id + '" onclick="toggleLeagueGroup(this,\'' + key + '\',' + g.league_id + ')">'
+      + '<span class="league-group-flag">' + (countryToFlag(g.country, 22) || '🏳️') + '</span>'
+      + '<span class="lgr-n"><b>' + htmlEsc(g.league_name || '—') + '</b><small>' + htmlEsc((g.country || 'Altele').replace(/-/g,' ')) + '</small></span>'
+      + (z ? '<span class="lgr-p zz">0–0 · ' + z + '</span>' : '')
+      + '<span class="lgr-c" aria-label="' + ms.length + (ms.length === 1 ? ' meci' : ' meciuri') + '">' + ms.length + '</span>'
+      + '<svg class="league-group-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>'
+      + '<div class="league-group-body' + (col ? ' collapsed' : '') + '"><div class="pmr-g">' + ms.map(pmPastRow).join('') + '</div></div>';
+  }).join('');
+}
+function _pmPastOnly(d, f){
+  return (d.groups || []).map(function(g){
+    return {country:g.country, league_id:g.league_id, league_name:g.league_name, matches:g.matches.filter(function(m){ return _pmFinal(m) && (!f || f(m)); })};
+  }).filter(function(g){ return g.matches.length; });
+}
+function pmRenderPast(){
+  var body = document.getElementById('pm-body'), d = _pmHistData;
+  if (!d || !(PM_DATE < pmTodayStr())) return;
+  var groups = _pmPastOnly(d), all = [];
+  groups.forEach(function(g){ all = all.concat(g.matches); });
+  var n = all.length;
+  if (!n) {
+    _pmCount('');
+    body.innerHTML = '<div class="empty"><div class="empty-icon">📅</div><div class="empty-t">Niciun meci</div><div class="empty-s">În ziua asta nu sunt rezultate în ligile urmărite</div></div>';
+    return;
+  }
+  var cnt = function(l, f){ return l.filter(f).length; };
+  var z = cnt(all, function(m){ return !_pmGoals(m); });
+  if (!z) _pmZero = false;
+  _pmCount('<b>' + (_pmZero ? z : n) + ((_pmZero ? z : n) === 1 ? ' meci' : ' meciuri') + '</b><span>' + (_pmZero ? 'terminate 0–0' : 'rezultate finale') + '</span>');
+  _pmZeroBtn(z);
+  var hi = all.filter(function(m){ return m.lam >= 2.9; });
+  var tile = function(l, k, t){ return '<div><small>' + l + '</small><b>' + Math.round(100*k/t) + '%</b><em>' + k + ' din ' + t + '</em></div>'; };
+  body.innerHTML = '<div class="pmr-s"><div class="t"><small>λ de la 2.9</small><b>' + (hi.length ? (cnt(hi, _pmGoals) + '/' + hi.length) : '–') + '</b><em>' + (hi.length ? 'cu gol' : 'niciun meci') + '</em></div>'
+    + tile('Over 0.5', n - z, n) + tile('Over 1.5', cnt(all, function(m){ return _pmGoals(m) > 1; }), n)
+    + tile('GG', cnt(all, function(m){ return m.home_goals > 0 && m.away_goals > 0; }), n) + '</div>'
+    + pmPastGroups(_pmZero ? _pmPastOnly(d, function(m){ return !_pmGoals(m); }) : groups, 'pm_collapse_', _pmZero);
+}
+// Sub lista de azi: meciurile deja terminate azi (lista de sus are doar ce urmează).
+async function pmDoneToday(){
+  var box = document.getElementById('pm-done'), day = pmTodayStr();
+  if (!box) return;
+  try {
+    var d = await pmFetchDay(day);
+    if (PM_DATE && PM_DATE !== day) return;
+    var g = _pmPastOnly(d), n = g.reduce(function(s,x){ return s + x.matches.length; }, 0);
+    box.innerHTML = n ? '<div class="pmr-h"><b>Terminate azi</b><span>' + n + (n === 1 ? ' meci' : ' meciuri') + '</span></div>' + pmPastGroups(g, 'pmd_collapse_') : '';
+  } catch(e) { /* lista de azi rămâne; secțiunea lipsește */ }
 }
 
 // Maparea numelui de țară (din DB) la emoji-drapel.
@@ -1151,126 +1310,6 @@ function countryToFlag(country, sz){
   }
   // continent / necunoscut → emoji (rar; 🏳️ pentru necunoscut, ca înainte).
   return emoji;
-}
-
-// Format dată scurt românesc: DU/LU/MA/MI/JO/VI/SA + zi luna
-function pmFmtDateShort(dateLike){
-  if (!dateLike) return '';
-  var d = new Date(dateLike);
-  if (isNaN(d.getTime())) return '';
-  return _PM_DAYS_RO[d.getDay()] + ' ' + String(d.getDate()).padStart(2,'0');
-}
-function pmFmtTime(dateLike){
-  if (!dateLike) return '';
-  var d = new Date(dateLike);
-  if (isNaN(d.getTime())) return '';
-  return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
-}
-
-// Expand/collapse helpers (state persistat în localStorage per league_id)
-function pmIsCollapsed(leagueId){
-  try { return localStorage.getItem('pm_collapse_' + leagueId) === '1'; }
-  catch(e) { return false; }
-}
-function pmToggleGroup(leagueId){
-  var key = 'pm_collapse_' + leagueId;
-  var newCollapsed;
-  try {
-    newCollapsed = localStorage.getItem(key) === '1' ? '0' : '1';
-    localStorage.setItem(key, newCollapsed);
-  } catch(e) { newCollapsed = '0'; }
-  var grpEl = document.getElementById('pmg_' + leagueId);
-  if (grpEl) grpEl.classList.toggle('collapsed', newCollapsed === '1');
-  var chevEl = document.getElementById('pmgc_' + leagueId);
-  if (chevEl) chevEl.textContent = newCollapsed === '1' ? '▼' : '▲';
-}
-
-function pmRenderHistory(data){
-  var body = document.getElementById('pm-body');
-  if (!data.groups || !data.groups.length) {
-    body.innerHTML = '<div class="empty"><div class="empty-icon">📅</div>'
-      + '<div class="empty-t">Niciun meci</div>'
-      + '<div class="empty-s">Pe ' + htmlEsc(data.date) + ' nu există meciuri în ligile urmărite</div></div>';
-    return;
-  }
-  var LIVE = {'1H':1,'2H':1,'HT':1,'ET':1,'BT':1,'P':1,'LIVE':1,'INT':1};
-  var FINAL = {'FT':1,'AET':1,'PEN':1,'AWD':1,'WO':1};
-  var html = '<div class="pm-summary"><span class="pm-summary-t">'
-    + data.count + ' meciuri · ' + data.groups.length + ' competiții · '
-    + htmlEsc(data.date) + '</span></div>';
-
-  data.groups.forEach(function(grp){
-    var lid = grp.league_id;
-    var collapsed = lid ? pmIsCollapsed(lid) : false;
-    var flag = countryToFlag(grp.country);
-    var leagueLogo = lid
-      ? '<img src="https://media.api-sports.io/football/leagues/' + lid + '.png" class="pm-group-logo" onerror="this.style.display=\'none\'">'
-      : '';
-    html += '<div class="pm-group' + (collapsed ? ' collapsed' : '') + '" id="pmg_' + lid + '">';
-    html += '<div class="pm-group-h" onclick="pmToggleGroup(' + lid + ')">';
-    if (flag) html += '<span class="pm-group-flag">' + flag + '</span>';
-    html += '<span class="pm-group-country">' + htmlEsc(grp.country || '?') + '</span>';
-    html += '<span style="color:var(--mu)">·</span>';
-    html += '<span class="pm-group-league">' + htmlEsc(grp.league_name || '?') + '</span>';
-    html += leagueLogo;
-    html += '<span class="pm-group-cup">' + grp.matches.length + (grp.matches.length === 1 ? ' meci' : ' meciuri') + '</span>';
-    html += '<span class="pm-group-chev" id="pmgc_' + lid + '">' + (collapsed ? '▼' : '▲') + '</span>';
-    html += '</div>';
-    html += '<div class="pm-group-body">';
-    grp.matches.forEach(function(m){
-      var st = m.status_short || 'NS';
-      var isLive = LIVE[st] === 1;
-      var isFT   = FINAL[st] === 1;
-      var isNS   = st === 'NS' || st === 'TBD' || st === 'PST';
-      var hg = m.home_goals, ag = m.away_goals;
-      var hBold = (isFT && hg > ag) ? 'font-weight:800' : '';
-      var aBold = (isFT && ag > hg) ? 'font-weight:800' : '';
-      var dStr = pmFmtDateShort(m.match_date);
-      var tStr = pmFmtTime(m.match_date);
-      var mid = '';
-      if (isLive) {
-        mid = '<span class="hist-date-prefix">' + dStr + '</span>'
-            + '<span class="hist-score-live"><span class="live-dot"></span>' + (hg||0) + ' - ' + (ag||0) + '</span>'
-            + '<span class="hist-live-badge">LIVE</span>';
-      } else if (isFT) {
-        mid = '<span class="hist-date-prefix">' + dStr + '</span>'
-            + '<span class="hist-score-ft">' + (hg||0) + ' - ' + (ag||0) + '</span>'
-            + '<span class="hist-ft-badge">' + st + '</span>';
-      } else if (isNS) {
-        mid = '<span class="hist-date-prefix">' + dStr + '</span>'
-            + '<span class="hist-time">' + tStr + '</span>'
-            + '<span class="hist-ns-badge">NS</span>';
-      } else {
-        mid = '<span class="hist-date-prefix">' + dStr + '</span>'
-            + '<span class="hist-time">' + htmlEsc(st) + '</span>';
-      }
-
-      // Clickable pentru ORICE status (NS/LIVE/FT) cât timp avem ID-urile —
-      // modalul (mdOpen) funcționează pre-meci, live și final. Anterior gated pe
-      // isFT → meciurile NS din zile viitoare nu deschideau modalul.
-      var clickable = m.fixture_id && m.home_team_id && m.away_team_id;
-      var rowAttrs = clickable
-        ? 'class="hist-row clickable" onclick="mdOpen(' + m.fixture_id + ',' + m.home_team_id + ',' + m.away_team_id + ',this)"'
-        : 'class="hist-row"';
-
-      html += '<div ' + rowAttrs + '>';
-      html += '<div class="hist-team home" style="' + hBold + '">';
-      if (m.home_logo) html += '<img src="' + m.home_logo + '" class="hist-logo" onerror="this.style.display=\'none\'">';
-      html += '<span>' + htmlEsc(m.home_team || '?') + '</span></div>';
-      html += '<div class="hist-mid">' + mid + '</div>';
-      html += '<div class="hist-team away" style="' + aBold + '">';
-      html += '<span>' + htmlEsc(m.away_team || '?') + '</span>';
-      if (m.away_logo) html += '<img src="' + m.away_logo + '" class="hist-logo" onerror="this.style.display=\'none\'">';
-      html += '</div>';
-      html += '</div>';
-    });
-    html += '</div>';   // /pm-group-body
-    html += '</div>';   // /pm-group
-  });
-
-  var sy = body.scrollTop;
-  body.innerHTML = html;
-  body.scrollTop = sy;
 }
 
 // Auto-init date bar la load (idempotent — apare gol până când user-ul îl populează)
