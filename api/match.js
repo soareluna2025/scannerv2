@@ -4,7 +4,25 @@ import { query } from './db.js';
 import { fetchApiFootball } from './utils/fetch-api.js';
 
 const matchCache = new Map();
-const MATCH_CACHE_TTL        =      60_000; // 1 min — live matches
+// Pauza (HT) și întreruperile sunt tot LIVE. Până la 25.12.2026 lipseau: meciul la pauză rămânea 10 minute în cache.
+const LIVE_SHORT = new Set(['1H', 'HT', '2H', 'ET', 'BT', 'P', 'LIVE', 'INT', 'SUSP']);
+
+// Meciul din scanarea live (la 2 s) — aceeași sursă ca lista Live și ca trimiterea la bot. null dacă lipsește sau e veche.
+function liveNow(id) {
+  const l = global.lastLiveData;
+  if (!l || Date.now() - l.ts > 30_000) return null;
+  return l.matches.find(m => String(m.fixture?.id) === String(id)) || null;
+}
+// Răspunsul cu starea, minutul și scorul din scanarea live (fără să schimbe obiectul din cache)
+function withLive(data, live) {
+  if (!live || !data?.fixture?.fixture) return data;
+  return { ...data, fixture: { ...data.fixture,
+    fixture: { ...data.fixture.fixture, status: live.fixture.status },
+    goals: live.goals || data.fixture.goals, score: live.score || data.fixture.score } };
+}
+const stateKey = f => [f?.fixture?.status?.short, f?.goals?.home ?? 0, f?.goals?.away ?? 0].join('|');
+const MATCH_CACHE_TTL        =      15_000; // 15 s — live matches
+const MATCH_CACHE_TTL_SOON   =      30_000; // 30 s — NS aproape de start (sau întârziat)
 const MATCH_CACHE_TTL_STATIC = 10 * 60_000; // 10 min — NS / FT
 
 // Feature flag — afișare cote 1X2 pre-meci (citite din prematch_data). DOAR afișare.
@@ -312,14 +330,17 @@ export default async function handler(req, res) {
   const aId      = Number(a);
 
   // ── Cache check ───────────────────────────────────────────────
+  const live = liveNow(id);
   const cachedEntry = matchCache.get(id);
   if (cachedEntry) {
-    const status = cachedEntry.data?.fixture?.fixture?.status?.short || 'NS';
-    const isLive = ['1H', '2H', 'ET', 'BT', 'P', 'LIVE'].includes(status);
-    const ttl    = isLive ? MATCH_CACHE_TTL : MATCH_CACHE_TTL_STATIC;
-    if (Date.now() - cachedEntry.ts < ttl) {
-      return res.status(200).json(cachedEntry.data);
-    }
+    const cf     = cachedEntry.data?.fixture;
+    const status = cf?.fixture?.status?.short || 'NS';
+    const age    = Date.now() - cachedEntry.ts;
+    const soon   = status === 'NS' && Date.parse(cf?.fixture?.date) - Date.now() < 15 * 60_000;
+    const ttl    = live || LIVE_SHORT.has(status) ? MATCH_CACHE_TTL : soon ? MATCH_CACHE_TTL_SOON : MATCH_CACHE_TTL_STATIC;
+    // Gol, pauză sau repriză nouă în scanarea live → datele din cache (evenimente, statistici) se cer din nou imediat
+    const moved  = live && age > 3000 && stateKey(live) !== stateKey(cf);
+    if (age < ttl && !moved) return res.status(200).json(withLive(cachedEntry.data, live));
     matchCache.delete(id);
   }
 
@@ -719,7 +740,7 @@ export default async function handler(req, res) {
 
     // NU cache-ui răspunsuri degradate (fixture din fallback DB) → reîncearcă API la următorul fetch.
     if (!fixture._degraded) matchCache.set(id, { data: responseData, ts: Date.now() });
-    res.status(200).json(responseData);
+    res.status(200).json(withLive(responseData, liveNow(id)));
   } catch (e) {
     res.status(500).json({ error: e.message });
   }

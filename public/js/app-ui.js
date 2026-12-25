@@ -44,6 +44,7 @@ function _wsForceReconnect(){
   connectWS();
 }
 function _wsResume(){
+  mdPoll();                                                // ecranul meciului, dacă e deschis
   if(!ST.connected||document.hidden)return;
   loadLive();                                              // stare completă imediat (nu așteaptă WS)
   var dead=!_ws||_ws.readyState>1||(Date.now()-_wsLastMsg>_WS_DEAD_MS);
@@ -91,6 +92,7 @@ function connectWS(){
           return m;
         });
         renderMatches();updateStats();trackWR();genUpdateBadge();
+        mdSyncLive();
       } else if(msg.type==='LIVE_DELTA'&&msg.payload&&Array.isArray(msg.payload.changed)){
         var _ed={};var _ngPrev={};var _ng15Prev={};ST.ms.forEach(function(m){
           var fid=m.fixture&&m.fixture.id;
@@ -115,6 +117,7 @@ function connectWS(){
           if(!(_after.length===0&&ST.ms.length>=3))ST.ms=_after;
         }
         renderMatches();updateStats();
+        mdSyncLive();
         if(msg.payload.ts)document.getElementById('s-upd').textContent=new Date(msg.payload.ts).toTimeString().slice(0,5);
       }
     }catch(_){}
@@ -205,6 +208,7 @@ async function loadLive(cb){
     updateStats();
     trackWR();
     genUpdateBadge();
+    mdSyncLive();
     if(cb)cb(true);
   }catch(e){
     console.error('loadLive',e);
@@ -1404,7 +1408,9 @@ async function mdFetch(silent){
       }).catch(function(){});
     }
     // Start auto-refresh for live matches (10s interval)
-    if(isLive&&!silent&&!_mdRefreshTimer){
+    // + meci care stă să înceapă (sau începe cu întârziere): altfel ecranul deschis înainte de start rămânea la NS
+    var _ko=fix&&fix.fixture?Date.parse(fix.fixture.date)-Date.now():NaN,_soon=sh==='NS'&&_ko<10*60e3&&_ko>-3*3600e3;
+    if((isLive||_soon)&&!_mdRefreshTimer){
       _mdRefreshTimer=setInterval(function(){
         var ovEl=document.getElementById('md-overlay');
         if(!ovEl||!ovEl.classList.contains('open')){
@@ -1417,7 +1423,7 @@ async function mdFetch(silent){
         mdFetch(true);
       },10000);
     }
-    if(!isLive&&_mdRefreshTimer){
+    if(!isLive&&!_soon&&_mdRefreshTimer){
       clearInterval(_mdRefreshTimer);_mdRefreshTimer=null;
     }
   }catch(e){
@@ -1425,6 +1431,28 @@ async function mdFetch(silent){
       document.getElementById('md-body').innerHTML='<div class="empty"><div class="empty-icon">⚠️</div><div class="empty-t">Eroare</div><div class="empty-s">'+e.message+'</div></div>';
     }
   }
+}
+
+// ── Ecranul meciului la zi cu lista Live: starea, minutul și scorul vin din aceleași date (WebSocket, la ~2 s).
+// La gol, pauză, repriză nouă sau final se cer imediat și evenimentele + statisticile.
+var _mdPollTs=0,_mdWasLive=0;
+function _mdOpenNow(){var o=document.getElementById('md-overlay');return !!(o&&o.classList.contains('open')&&_md.fixtureId);}
+function mdPoll(){
+  if(document.hidden||!_mdOpenNow()||!_md.data||Date.now()-_mdPollTs<3000)return;
+  _mdPollTs=Date.now();mdFetch(true);
+}
+function mdSyncLive(){
+  if(!_mdOpenNow()||!_md.data||!_md.data.fixture||!_md.data.fixture.fixture)return;
+  var fid=_md.fixtureId,m=ST.ms.find(function(x){return x.fixture&&String(x.fixture.id)===String(fid);});
+  if(!m){if(String(_mdWasLive)===String(fid)){_mdWasLive=0;mdPoll();}return;}   // a ieșit din lista live (final) → starea finală
+  _mdWasLive=fid;
+  var f=_md.data.fixture,st=m.fixture.status||{},o=f.fixture.status||{},g=m.goals||{},og=f.goals||{};
+  var big=st.short!==o.short||(g.home||0)!==(og.home||0)||(g.away||0)!==(og.away||0);
+  if(!big&&st.elapsed===o.elapsed&&(st.extra||0)===(o.extra||0))return;
+  f.fixture.status=st;f.goals=m.goals||f.goals;f.score=m.score||f.score;
+  var act=document.activeElement;
+  if(!(act&&act.tagName==='INPUT'&&document.getElementById('md-overlay').contains(act)))mdRender();
+  if(big)mdPoll();
 }
 
 function mdTab(idx){
