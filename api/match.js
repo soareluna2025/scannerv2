@@ -58,7 +58,7 @@ function fmtDate(val) {
 async function getFormFromDB(teamId) {
   try {
     const r = await query(
-      `SELECT home_team_id, away_team_id, home_goals, away_goals
+      `SELECT home_team_id, away_team_id, home_goals, away_goals, home_team_name, away_team_name, match_date
        FROM fixtures_history
        WHERE (home_team_id = $1 OR away_team_id = $1)
          AND status_short = 'FT'
@@ -68,8 +68,10 @@ async function getFormFromDB(teamId) {
       [teamId]
     );
     return r.rows.map(row => ({
-      teams: { home: { id: row.home_team_id }, away: { id: row.away_team_id } },
+      // numele și data = doar afișare (fila Formă); calculele folosesc id-urile și golurile
+      teams: { home: { id: row.home_team_id, name: row.home_team_name }, away: { id: row.away_team_id, name: row.away_team_name } },
       goals: { home: row.home_goals ?? 0, away: row.away_goals ?? 0 },
+      fixture: { date: row.match_date },
     }));
   } catch (_) { return []; }
 }
@@ -258,14 +260,14 @@ function calcPoisson(hGames, aGames, h2h, hId, aId, lgHome = 1.2, lgAway = 1.2) 
     score: `${m.goals?.home ?? 0}-${m.goals?.away ?? 0}`,
     // BUG #10 FIX: opponent corect — când hId a jucat în deplasare, adversarul e home
     opponent: (m.teams?.home?.id === hId ? m.teams?.away?.name : m.teams?.home?.name) || '?',
-    date: fmtDate(m.fixture?.date)
+    date: fmtDate(m.fixture?.date), home: m.teams?.home?.id === hId
   }));
   const awayForm = aGames.slice(0, 5).map(m => ({
     result: formResult(m, m.teams?.home?.id === aId),
     score: `${m.goals?.home ?? 0}-${m.goals?.away ?? 0}`,
     // BUG #10 FIX: opponent corect — când aId a jucat acasă, adversarul e away
     opponent: (m.teams?.away?.id === aId ? m.teams?.home?.name : m.teams?.away?.name) || '?',
-    date: fmtDate(m.fixture?.date)
+    date: fmtDate(m.fixture?.date), home: m.teams?.home?.id === aId
   }));
   const h2hForm = h2h.slice(0, 5).map(m => ({
     home: m.teams?.home?.name || '?',

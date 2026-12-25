@@ -607,7 +607,7 @@ function leagueCollapseAll(prefix,ids){
 }
 // Ecranul meciului: tras în jos → se strâng meciurile H2H, explicația de formă și grupele din tabul ML (toate tab-urile), apoi se reîncarcă.
 function mdPullRefresh(){
-  _scoringExpanded=null;
+  mdxReset();
   try{
     var del=[];
     for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('h2h_')===0)del.push(k);}
@@ -1332,11 +1332,11 @@ function mdOpen(fid,hid,aid,srcEl){
   if(window.event&&window.event.target&&window.event.target.tagName==='BUTTON'&&window.event.target!==srcEl)return;
   if(_mdRefreshTimer){clearInterval(_mdRefreshTimer);_mdRefreshTimer=null;}
   _md.fixtureId=fid;_md.homeId=hid;_md.awayId=aid;_md.tabIdx=0;_md.data=null;
-  _scoringExpanded=null; // modal nou → explicație colapsată
+  mdxReset(); // modal nou → toate secțiunile strânse
   var ov=document.getElementById('md-overlay');
   ov.classList.add('open');
   document.getElementById('md-body').innerHTML='<div class="spinner"><div class="spin"></div></div>';
-  document.getElementById('md-title').textContent='Detalii meci';
+  document.getElementById('md-title').textContent='Detalii meci';document.getElementById('md-sub').textContent='';
   document.querySelectorAll('.md-tab').forEach(function(t,i){t.classList.toggle('active',i===0);});
   mdFetch(false);
 }
@@ -1345,9 +1345,6 @@ function mdClose(){
   document.getElementById('md-overlay').style.zIndex=''; // resetat după deschiderea din Ponturi/bandă (dpMatch)
   if(_mdRefreshTimer){clearInterval(_mdRefreshTimer);_mdRefreshTimer=null;}
   _mlxEnteredFor=null;   // închiderea modalului → la redeschidere animația ML se rejoacă
-  _scoringExpanded=null; // reset stare explicație la închidere
-  // Golește cache-ul de cote CALIBRARE pt acest meci (userul a închis cartonașul).
-  if(typeof _mevCache!=='undefined'&&_md&&_md.fixtureId!=null)delete _mevCache[String(_md.fixtureId)];
 }
 
 // Swipe-to-close eliminat (cauza închideri accidentale) — închidere DOAR cu ← .
@@ -1368,7 +1365,9 @@ async function mdFetch(silent){
     if(fix){
       var hn=fix.teams&&fix.teams.home&&fix.teams.home.name||'?';
       var an=fix.teams&&fix.teams.away&&fix.teams.away.name||'?';
-      document.getElementById('md-title').textContent=hn+' vs '+an;
+      document.getElementById('md-title').textContent=hn+' – '+an;
+      var _lg=fix.league||{};
+      document.getElementById('md-sub').textContent=[_lg.name,_lg.country].filter(Boolean).join(' · ');
     }
     var sh=fix&&fix.fixture&&fix.fixture.status?fix.fixture.status.short||'NS':'NS';
     var isLive=(['1H','2H','HT','ET','BT','P','LIVE','INT']).indexOf(sh)>=0;
@@ -1417,100 +1416,9 @@ function mdTab(idx){
   _md.tabIdx=idx;
   // Părăsirea tabului ML resetează flag-ul de intrare → la revenire animația se rejoacă.
   if(idx!==6) _mlxEnteredFor=null;
-  document.querySelectorAll('.md-tab').forEach(function(t,i){t.classList.toggle('active',i===idx);});
+  document.querySelectorAll('#md-overlay .md-tab').forEach(function(t,i){t.classList.toggle('active',i===idx);});
+  mdxTabView('md-overlay');
   mdRender();
-}
-
-var _standingsCache={};
-var _venueWeatherCache={};
-
-// Stats helpers — bară comparativă home vs away (FlashScore-like)
-// home/away pot fi number sau null. Procentuale (possession, pass %) sunt
-// deja 0-100. Restul sunt count-uri brute (lățimea barei se normalizează
-// față de suma celor 2).
-function mdStatBar(label, hVal, aVal, fmt){
-  var hRaw = (typeof hVal === 'number' && !isNaN(hVal)) ? hVal : null;
-  var aRaw = (typeof aVal === 'number' && !isNaN(aVal)) ? aVal : null;
-  if (hRaw === null && aRaw === null) return '';     // ascunde rând complet gol
-  var h = hRaw !== null ? hRaw : 0;
-  var a = aRaw !== null ? aRaw : 0;
-  var total = h + a;
-  var hPct = total > 0 ? Math.round(h / total * 100) : 50;
-  var aPct = 100 - hPct;
-  // Verde = avantaj, roșu = dezavantaj. Egalitate sau ambele 0 → gri.
-  var hColor = (h > a) ? '#22c55e' : (h < a ? '#ef4444' : '#64748b');
-  var aColor = (a > h) ? '#22c55e' : (a < h ? '#ef4444' : '#64748b');
-  var hFmt = hRaw === null ? '—' : (fmt ? fmt(hRaw) : hRaw);
-  var aFmt = aRaw === null ? '—' : (fmt ? fmt(aRaw) : aRaw);
-  return '<div class="stat-row">'
-       +   '<div class="stat-val home" style="color:'+hColor+'">'+hFmt+'</div>'
-       +   '<div class="stat-label">'+htmlEsc(label)+'</div>'
-       +   '<div class="stat-val away" style="color:'+aColor+'">'+aFmt+'</div>'
-       + '</div>'
-       + '<div class="stat-bar">'
-       +   '<div class="stat-bar-h" style="width:'+hPct+'%;background:'+hColor+'"></div>'
-       +   '<div class="stat-bar-a" style="width:'+aPct+'%;background:'+aColor+'"></div>'
-       + '</div>';
-}
-
-function mdRenderStatistici(d){
-  var body = document.getElementById('md-body');
-  var ms = d && d.matchStats;
-  var H  = ms && ms.home;
-  var A  = ms && ms.away;
-  if (!H && !A) {
-    body.innerHTML = '<div class="empty"><div class="empty-icon">📊</div>'
-      + '<div class="empty-t">Statistici indisponibile</div>'
-      + '<div class="empty-s">Datele match_stats nu au fost încă colectate pentru acest meci</div></div>';
-    return;
-  }
-  var n = function(o, k){ var v = o ? o[k] : null; return v == null ? null : Number(v); };
-  var f1 = function(v){ return Number(v).toFixed(2); };
-  var pct = function(v){ return Number(v) + '%'; };
-
-  var hName = H && H.team_name ? H.team_name : (d.fixture && d.fixture.teams && d.fixture.teams.home && d.fixture.teams.home.name) || 'Gazde';
-  var aName = A && A.team_name ? A.team_name : (d.fixture && d.fixture.teams && d.fixture.teams.away && d.fixture.teams.away.name) || 'Oaspeți';
-
-  var out = '';
-  out += '<div class="stat-header">'
-       +   '<div class="stat-team home">'+htmlEsc(hName)+'</div>'
-       +   '<div class="stat-vs">vs</div>'
-       +   '<div class="stat-team away">'+htmlEsc(aName)+'</div>'
-       + '</div>';
-
-  // ── ATAC ──
-  out += '<div class="stat-section"><div class="stat-section-title">⚽ ATAC</div>';
-  out += mdStatBar('xG (expected goals)', n(H,'expected_goals'), n(A,'expected_goals'), f1);
-  out += mdStatBar('Șuturi totale',       n(H,'shots_total'),    n(A,'shots_total'));
-  out += mdStatBar('Șuturi pe poartă',    n(H,'shots_on_goal'),  n(A,'shots_on_goal'));
-  out += mdStatBar('Șuturi interior',     n(H,'shots_insidebox'),n(A,'shots_insidebox'));
-  out += mdStatBar('Șuturi exterior',     n(H,'shots_outsidebox'),n(A,'shots_outsidebox'));
-  out += mdStatBar('Șuturi blocate',      n(H,'blocked_shots'),  n(A,'blocked_shots'));
-  out += mdStatBar('Cornere',             n(H,'corner_kicks'),   n(A,'corner_kicks'));
-  out += mdStatBar('Ofsaiduri',           n(H,'offsides'),       n(A,'offsides'));
-  out += '</div>';
-
-  // ── POSESIE & PASE ──
-  out += '<div class="stat-section"><div class="stat-section-title">🎯 POSESIE & PASE</div>';
-  out += mdStatBar('Posesie',             n(H,'ball_possession'), n(A,'ball_possession'), pct);
-  out += mdStatBar('Total pase',          n(H,'total_passes'),    n(A,'total_passes'));
-  out += mdStatBar('Pase precise',        n(H,'passes_accurate'), n(A,'passes_accurate'));
-  out += mdStatBar('Acuratețe pase',      n(H,'pass_percentage'), n(A,'pass_percentage'), pct);
-  out += '</div>';
-
-  // ── APĂRARE ──
-  out += '<div class="stat-section"><div class="stat-section-title">🛡️ APĂRARE</div>';
-  out += mdStatBar('Faulturi',            n(H,'fouls'),           n(A,'fouls'));
-  out += mdStatBar('Cartonașe galbene',   n(H,'yellow_cards'),    n(A,'yellow_cards'));
-  out += mdStatBar('Cartonașe roșii',     n(H,'red_cards'),       n(A,'red_cards'));
-  out += '</div>';
-
-  // ── PORTARI ──
-  out += '<div class="stat-section"><div class="stat-section-title">🧤 PORTARI</div>';
-  out += mdStatBar('Intervenții',         n(H,'goalkeeper_saves'),n(A,'goalkeeper_saves'));
-  out += '</div>';
-
-  body.innerHTML = out;
 }
 
 function mdRender(){
@@ -1957,7 +1865,7 @@ function mdRenderML(d){
   if(lc.status==='1H') order=['r1','match','r2'];
   else if(lc.status==='2H'||lc.status==='HT'||lc.status==='ET') order=['r2','match','r1'];
   else order=['match','r1','r2'];
-  var GROUP_T={ match:'🏟 MECI ÎNTREG', r1:'⏱ REPRIZA 1', r2:'⏱ REPRIZA 2' };
+  var GROUP_T={ match:'Meci întreg', r1:'Repriza 1', r2:'Repriza 2' };
 
   // ⭐ OPORTUNITĂȚI: single-prob, p∈[OPP_MIN,OPP_MAX], relevanță de fază, top OPP_MAX_N.
   var phaseElig=function(it){
@@ -1977,12 +1885,12 @@ function mdRenderML(d){
   }
 
   // ════════ RANDARE (compact · glassmorphism existent · tokens) ════════
-  var semClr=function(p){ return p==null?'#6b7a99':p>=70?'#00e5b8':p>=50?'#ffcc44':'#ff7777'; };
+  var semClr=function(p){ return mdxCol(p); };
   function triCells(cls){
     var mi=-1,mv=-1; cls.forEach(function(c,i){ if(c[1]!=null&&c[1]>mv){mv=c[1];mi=i;} });
     return '<div style="display:grid;grid-template-columns:repeat('+cls.length+',1fr);gap:6px">'+cls.map(function(c,i){
-      var v=c[1],lead=(i===mi&&v!=null),col=lead?'#00e5b8':(v==null?'#6b7a99':'#cdd8e6');
-      return '<div class="mc"'+(lead?' style="border:1px solid #00e5b855"':'')+'><div class="mc-name">'+htmlEsc(c[0])+'</div>'
+      var v=c[1],lead=(i===mi&&v!=null),col=lead?'#2ee6c0':(v==null?'#6b7a99':'#cdd8e6');
+      return '<div class="mc"'+(lead?' style="border-color:rgba(0,212,168,.55)"':'')+'><div class="mc-name">'+htmlEsc(c[0])+'</div>'
         +'<div class="mc-prob" style="color:'+col+';font-weight:'+(lead?900:700)+'">'+(v!=null?v+'%':'—')+'</div></div>';
     }).join('')+'</div>';
   }
@@ -2006,7 +1914,7 @@ function mdRenderML(d){
     var ptxt=(p==null)?'—':(_first?'0%':(p+'%'));
     var rcls=_first?'mlx-row mlx-anim':'mlx-row', rsty=_first?(' style="animation-delay:'+delay+'ms"'):'';
     return '<div class="'+rcls+'" data-fam="'+it.fam+'" data-grp="opp"'+rsty+'>'
-      +'<div class="nm"><b>'+htmlEsc(it.label)+'</b><small style="color:#00e5b8">★ '+htmlEsc(motivOf(it))+'</small>'
+      +'<div class="nm"><b>'+htmlEsc(it.label)+'</b><small style="color:var(--pk)">'+htmlEsc(motivOf(it))+'</small>'
       +'<div class="mlx-bar"><i data-w="'+(p!=null?p:0)+'" style="width:'+binit+'%;background:'+col+'"></i></div></div>'
       +'<div class="pct" data-k="'+htmlEsc(rawkey)+'" data-v="'+(p!=null?p:'')+'" style="color:'+col+'">'+ptxt+'</div></div>';
   }
@@ -2034,60 +1942,14 @@ function mdRenderML(d){
   var chipFam='all'; try{ chipFam=localStorage.getItem('mlx_chip')||'all'; }catch(_){}
   var gopen=function(ph){ try{ return localStorage.getItem('mlx_grp_'+ph)!=='0'; }catch(_){ return true; } };
   var gopenC=function(ph){ try{ return localStorage.getItem('mlx_grp_'+ph)==='1'; }catch(_){ return false; } };   // default ÎNCHIS (ad/dec)
-  var CHIPS=[['all','Toate'],['goals','⚽ Goluri'],['cards','🟨 Cartonașe'],['corners','⛳ Cornere'],['result','🏆 Rezultat']];
+  var CHIPS=[['all','Toate'],['goals','Goluri'],['cards','Cartonașe'],['corners','Cornere'],['result','Rezultat']];
 
   var out='';
-  out+='<style>'
-    +'.mc{background:#0f1620;border:1px solid var(--bor);border-radius:8px;padding:7px;text-align:center}'
-    +'.mc-name{font-size:10px;color:#6b7a99;text-transform:uppercase;letter-spacing:.3px;margin-bottom:3px}'
-    +'.mc-prob{font-size:16px;font-weight:800}'
-    +'.ml-sub{font-size:11px;color:#8b9bb4;font-weight:700}'
-    +'.mlx-sticky{position:sticky;top:0;z-index:20;background:rgba(8,13,24,.98);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--bor);margin:-4px -2px 10px;padding:6px 2px 6px}'
-    +'.mlx-head{display:flex;align-items:center;gap:10px;background:rgba(8,13,24,.6);border:1px solid var(--bor);border-radius:12px;padding:9px 12px}'
-    +'.mlx-head .sc{font-size:20px;font-weight:900;color:var(--tx)}'
-    +'.mlx-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff7777;animation:livePulse 1s infinite;margin-right:6px}'
-    +'.mlx-chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 6px;scrollbar-width:none}'
-    +'.mlx-chips::-webkit-scrollbar{display:none}'
-    +'.mlx-chip{flex:none;cursor:pointer;font-size:11px;font-weight:700;color:#8b9bb4;background:rgba(255,255,255,.04);border:1px solid var(--bor);border-radius:999px;padding:5px 11px;white-space:nowrap}'
-    +'.mlx-chip.on{color:#00e5b8;border-color:#00e5b855;background:rgba(0,229,184,.08)}'
-    +'.mlx-zone{font-size:17px;font-weight:800;color:#d2dbff;letter-spacing:.6px;margin:24px 0 10px;display:flex;align-items:center;gap:9px;border-left:3px solid #00e5b8;padding-left:11px;line-height:1.2}'
-    +'.mlx-zone .gn,.mlx-grpd .gn{font-size:12px;font-weight:700;color:#8b9bb4;background:rgba(255,255,255,.06);border-radius:10px;padding:2px 9px}'
-    +'.mlx-grpd{margin:24px 0 0}'
-    +'.mlx-grpd>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:9px;font-size:17px;font-weight:800;color:#b6c1d4;text-transform:uppercase;letter-spacing:.6px;margin:0 0 10px;border-left:3px solid #5a6a80;padding-left:11px;line-height:1.2}'
-    +'.mlx-grpd>summary::-webkit-details-marker{display:none}'
-    +'.mlx-grpd>summary .arw{margin-left:auto;transition:transform .2s;color:#8b9bb4;font-size:13px}'
-    +'.mlx-grpd[open]>summary .arw{transform:rotate(180deg)}'
-    +'.mlx-row{display:flex;align-items:center;gap:10px;padding:5px 9px;border:1px solid var(--bor);border-radius:9px;background:rgba(255,255,255,.02);margin-bottom:4px}'
-    +'.mlx-row .nm{flex:1;min-width:0}'
-    +'.mlx-row .nm b{font-size:12px;font-weight:700;color:var(--tx);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-    +'.mlx-row .nm small{font-size:10px;color:var(--mu);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-    +'.mlx-row .pct{font-size:17px;font-weight:800;min-width:48px;text-align:right}'
-    +'.mlx-bar{height:3px;border-radius:2px;background:rgba(255,255,255,.06);margin-top:4px;overflow:hidden}'
-    +'.mlx-bar i{display:block;height:100%;border-radius:2px;width:0;transition:width .6s ease-out}'
-    +'.mlx-multi{margin-bottom:6px}'
-    +'details.mlx-acc{margin-top:24px;border:1px solid var(--bor);border-radius:10px;overflow:hidden}'
-    +'details.mlx-acc>summary{cursor:pointer;padding:11px 12px 11px 11px;font-size:17px;font-weight:800;color:#b6c1d4;letter-spacing:.6px;list-style:none;background:rgba(255,255,255,.02);border-left:3px solid #5a6a80;display:flex;align-items:center;gap:9px}'
-    +'details.mlx-acc>summary::-webkit-details-marker{display:none}'
-    +'details.mlx-acc>div{padding:6px 8px}'
-    +'.mlx-set{display:flex;align-items:center;gap:10px;padding:6px 6px;border-top:1px solid var(--bor);font-size:11px;color:#6b7a99}'
-    +'.mlx-set .sg{min-width:86px;font-weight:800;color:#8b9bb4}'
-    +'@keyframes mlxIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}'
-    +'.mlx-anim{animation:mlxIn .32s ease-out both}'
-    +'@keyframes mlxFlashUp{0%{color:#00e5b8;text-shadow:0 0 8px rgba(0,229,184,.7)}100%{text-shadow:none}}'
-    +'@keyframes mlxFlashDn{0%{color:#ff7777;text-shadow:0 0 8px rgba(255,119,119,.7)}100%{text-shadow:none}}'
-    +'.mlx-flash-up{animation:mlxFlashUp .85s ease-out}'
-    +'.mlx-flash-dn{animation:mlxFlashDn .85s ease-out}'
-    +'@keyframes mlxPulse{0%{transform:scale(1)}50%{transform:scale(1.07)}100%{transform:scale(1)}}'
-    +'.mlx-pulse{display:inline-block;animation:mlxPulse .9s ease-out;color:#00e5b8 !important}'
-    +'@media (prefers-reduced-motion: reduce){.mlx-anim{animation:none}.mlx-bar i{transition:none}.mlx-flash-up,.mlx-flash-dn,.mlx-pulse{animation:none}}'
-    +'</style>';
 
   // 1. STICKY: scor + chips de familie
   out+='<div class="mlx-sticky">';
-  out+='<div class="mlx-head">'+liveDot
-    +'<span style="flex:1;font-size:12px;font-weight:700;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+htmlEsc(hn)+' — '+htmlEsc(an)+'</span>'
-    +'<span class="sc">'+hg+'-'+ag+'</span>'
-    +'<span style="font-size:11px;font-weight:700;color:'+minClr+'">'+minTxt+'</span></div>';
+  if(lc.isLive||lc.isHT||ft) out+='<div class="mlx-head"><span class="sc">'+hg+' – '+ag+'</span>'+liveDot
+    +'<span style="font-size:13px;font-weight:700;color:'+minClr+'">'+minTxt+'</span></div>';
   out+='<div class="mlx-chips">'+CHIPS.map(function(c){
     return '<div class="mlx-chip'+(c[0]===chipFam?' on':'')+'" data-fam="'+c[0]+'" onclick="mlxSetChip(\''+c[0]+'\')">'+c[1]+'</div>';
   }).join('')+'</div>';
@@ -2096,7 +1958,7 @@ function mdRenderML(d){
   var aidx=1;
   // 2. ⭐ OPORTUNITĂȚI (prima secțiune)
   if(opps.length){
-    out+='<div class="mlx-zone'+(_first?' mlx-anim':'')+'" data-hideempty="opp">⭐ OPORTUNITĂȚI <span class="gn" data-count-of="opp">'+opps.length+'</span></div>';
+    out+='<div class="mlx-zone'+(_first?' mlx-anim':'')+'" data-hideempty="opp">Oportunități <span class="gn" data-count-of="opp">'+opps.length+'</span></div>';
     opps.forEach(function(it){ out+=rowOpp(it, Math.min(aidx*30,400)); aidx++; });
   }
 
@@ -2105,7 +1967,7 @@ function mdRenderML(d){
     var arr=byPhase[ph]; if(!arr||!arr.length) return;
     out+='<details class="mlx-grpd" data-ph="'+ph+'" data-hideempty="'+ph+'"'+(gopen(ph)?' open':'')
       +' ontoggle="try{localStorage.setItem(\'mlx_grp_\'+this.dataset.ph,this.open?\'1\':\'0\')}catch(e){}">';
-    out+='<summary>'+GROUP_T[ph]+'<span class="gn" data-count-of="'+ph+'">'+arr.length+'</span><span class="arw">▾</span></summary><div>';
+    out+='<summary>'+GROUP_T[ph]+'<span class="gn" data-count-of="'+ph+'">'+arr.length+'</span><span class="arw">'+MDX_CH+'</span></summary><div>';
     arr.forEach(function(it){
       var delay=Math.min(aidx*30,400); aidx++;
       out+= multiKind(it)?rowMulti(it,delay,ph):rowBar(it,delay,ph,'');
@@ -2120,7 +1982,7 @@ function mdRenderML(d){
   if(nearDec.length){
     out+='<details class="mlx-acc" data-ph="ad" data-hideempty="ad"'+(gopenC('ad')?' open':'')
       +' ontoggle="try{localStorage.setItem(\'mlx_grp_\'+this.dataset.ph,this.open?\'1\':\'0\')}catch(e){}">'
-      +'<summary>🔒 APROAPE DECISE <span class="gn" data-count-of="ad">'+nearDec.length+'</span></summary><div>';
+      +'<summary>Aproape decise <span class="gn" data-count-of="ad">'+nearDec.length+'</span></summary><div>';
     nearDec.forEach(function(it){ out+=rowBar(it,0,'ad','ad|'); });
     out+='</div></details>';
   }
@@ -2129,14 +1991,14 @@ function mdRenderML(d){
   if(settled.length){
     out+='<details class="mlx-acc" data-ph="dec"'+(gopenC('dec')?' open':'')
       +' ontoggle="try{localStorage.setItem(\'mlx_grp_\'+this.dataset.ph,this.open?\'1\':\'0\')}catch(e){}">'
-      +'<summary data-n="'+settled.length+'">✓ DECONTATE ('+settled.length+')</summary><div>';
+      +'<summary data-n="'+settled.length+'">Decontate <span class="gn">'+settled.length+'</span></summary><div>';
     settled.forEach(function(it){ out+=rowSettled(it); });
     out+='</div></details>';
   }
 
   // 6. Footer model
   out+='<div style="font-size:10px;color:var(--mu);margin-top:14px;line-height:1.5">'
-    +'🤖 Model: <b>HistGradientBoosting</b> · '+items.length+' piețe · calibrat zilnic'
+    +'Model: <b>HistGradientBoosting</b> · '+items.length+' piețe · calibrat zilnic'
     +(trainedK?(' · antrenat pe '+trainedK):'')+'</div>';
 
   body.innerHTML=out;
@@ -2309,8 +2171,6 @@ function calcScoringProb(d,side){
   }
   return calcScoringProbability(d,side); // fallback NS / date insuficiente
 }
-var _msOrdinal=['','1ul','2lea','3lea','4lea','5lea','6lea','7lea','8lea'];
-function _msOrd(n){return _msOrdinal[n]||(n+'lea');}
 function buildScoringExplain(name,res){
   var R=function(v){return Math.round(v);};
   // Forma LIVE (calcScoringProbabilityLive) — explicație din factorii dinamici.
@@ -2326,7 +2186,7 @@ function buildScoringExplain(name,res){
     if(res.myRed>0) seg.push(res.myRed+' roșu propriu ('+(res.redOwn<0.5?'-55%':'-30%')+')');
     if(res.oppRed>0) seg.push(res.oppRed+' roșu advers ('+(res.redOpp>1.3?'+40%':'+20%')+')');
     if(res.sot!=null) seg.push(res.sot+' șuturi pe poartă');
-    return 'Sistemul estimează că <b>'+htmlEsc(name)+'</b> mai marchează (al '+_msOrd(res.nextGoalNum)+' gol): '+seg.join(', ')+' → '+res.prob+'%.';
+    return 'Sistemul estimează că <b>'+htmlEsc(name)+'</b> mai marchează ('+(res.nextGoalNum===1?'primul':'al '+res.nextGoalNum+'-lea')+' gol): '+seg.join(', ')+' → '+res.prob+'%.';
   }
   var parts=[];
   res.factors.forEach(function(f){
@@ -2352,21 +2212,6 @@ function buildScoringExplain(name,res){
   });
   return 'Sistemul estimează că <b>'+htmlEsc(name)+'</b> marchează pe baza: '+parts.join('; ')+'.';
 }
-// Stare persistentă a explicației „Probabilitate marcare" — supraviețuiește
-// auto-refresh-ului live (modalul se re-renderează la 2-3s). null|'home'|'away'.
-var _scoringExpanded=null;
-function applyScoringExpanded(){
-  var els=document.querySelectorAll('.ms-exp');
-  for(var i=0;i<els.length;i++){
-    var s=els[i].getAttribute('data-side');
-    els[i].style.display=(_scoringExpanded===s)?'block':'none';
-  }
-}
-function mdToggleScoreExp(side){
-  _scoringExpanded=(_scoringExpanded===side)?null:side;
-  applyScoringExpanded();
-}
-
 // ── ECRANUL MECIULUI PE λ v2 (13.12.2026) — DOAR afisare. Formulele vechi, scorul de incredere si LIVE raman neschimbate.
 // Intoarce copia lui en cu λ si probabilitatile recalculate (Poisson simplu) din λ v2; fara v2 -> en neschimbat.
 function _mdV2Stats(en,fid){
@@ -2399,1101 +2244,6 @@ function _mdV2Load(fid){
   }).catch(function(){delete _mdV2Asked[fid];});
 }
 
-function mdRenderSumar(d){
-  var fix=d.fixture;
-  var enrichBase=d.enrich||{};
-  var cached=(_pmEnrich&&_pmEnrich[_md&&_md.fixtureId])||(_genLiveEnrich&&_genLiveEnrich[_md&&_md.fixtureId])||{};
-  var en=Object.assign({},enrichBase,cached);
-  var stats=(fix&&fix.statistics)||[];
-  var hg=fix&&fix.goals?fix.goals.home??0:0;
-  var ag=fix&&fix.goals?fix.goals.away??0:0;
-  var mn=fix&&fix.fixture&&fix.fixture.status?fix.fixture.status.elapsed||0:0;
-  var sh=fix&&fix.fixture&&fix.fixture.status?fix.fixture.status.short||'NS':'NS';
-  var hn=fix&&fix.teams&&fix.teams.home?fix.teams.home.name:'?';
-  var an=fix&&fix.teams&&fix.teams.away?fix.teams.away.name:'?';
-  var isLive=(['1H','2H','HT','ET','BT','P','LIVE','INT']).indexOf(sh)>=0;
-  var ec=function(v){return v==null?'#888':v>=70?'#22c55e':v>=50?'#f59e0b':'#ef4444';};
-  var fk=String((fix&&fix.fixture&&fix.fixture.id)||0);
-
-  var out='';
-  // Confidence circle (from pre-match enrich cache)
-  if(en.confidenceScore!=null){
-    var cs=en.confidenceScore;
-    var ccls=cs>=70?'high':cs>=55?'mid':'low';
-    var confColor=cs>=70?'#22c55e':cs>=55?'#f59e0b':'#ef4444';
-    var _poOrig=(en.breakdown&&en.breakdown.poisson!=null?en.breakdown.poisson:null);
-    var _powVal=(en.breakdown&&en.breakdown.putereEchipe!=null)?0.20:0.25;
-    out+='<div class="conf-circle-wrap" id="mdccw_'+fk+'" data-cs="'+cs+'" data-po="'+(_poOrig!=null?_poOrig:'')+'" data-pow="'+_powVal+'">';
-    out+='<div class="conf-circle '+ccls+'" id="mdcc_'+fk+'">'+cs+'%</div>';
-    if(en.breakdown){
-      var bd=en.breakdown;
-      var bItems=[['Poisson',bd.poisson],['Formă',bd.forma],['H2H',bd.h2h],['Live',bd.live],['Consistență',bd.consistenta],['Putere Echipe',bd.putereEchipe]];
-      out+='<div class="conf-breakdown">';
-      bItems.forEach(function(b){
-        if(b[1]==null){
-          // UPGRADE 2/3: mesaj explicit pentru H2H / Live când lipsesc (NU mai dispar din UI)
-          var missingMsg=null;
-          if(b[0]==='H2H')  missingMsg='Date insuficiente';
-          else if(b[0]==='Live') missingMsg='Doar meciuri active';
-          if(missingMsg){
-            out+='<div class="conf-bd-row"><div class="conf-bd-lbl">'+b[0]+'</div>'+
-              '<div class="conf-bd-bar"></div>'+
-              '<div class="conf-bd-val" style="color:var(--mu);font-size:9px;min-width:auto">'+missingMsg+'</div></div>';
-          }
-          return;
-        }
-        var bc=b[1]>=80?'#22c55e':b[1]>=60?'#f59e0b':'#ef4444';
-        var isPo=b[0]==='Poisson';
-        out+='<div class="conf-bd-row"><div class="conf-bd-lbl">'+b[0]+'</div>'+
-          '<div class="conf-bd-bar"><div class="conf-bd-fill"'+(isPo?' id="mdbd_'+fk+'_po"':'')+' style="width:'+b[1]+'%;background:'+bc+'"></div></div>'+
-          '<div class="conf-bd-val"'+(isPo?' id="mdbdv_'+fk+'_po"':'')+'>'+b[1]+'%</div></div>';
-      });
-      out+='</div>';
-    }
-    // FACTORI INFLUENȚĂ — explică DE CE confidence-ul e ce e
-    // (date deja calculate de enrich.js, doar neafișate anterior)
-    (function(){
-      var badges=[];
-      var pHA=function(s){
-        if(!s||typeof s!=='string')return null;
-        var mm=s.match(/H:([0-9.]+)\|A:([0-9.]+)/);
-        return mm?{h:parseFloat(mm[1]),a:parseFloat(mm[2])}:null;
-      };
-      var fmtD=function(f){var d=Math.round((f-1)*100);return (d>=0?'+':'')+d+'%';};
-      var addBadge=function(icon,label,value,color){
-        badges.push(
-          '<span style="display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:8px;font-size:11px;font-weight:600;background:'+color+'22;border:1px solid '+color+'55;color:'+color+'">'+
-          icon+' <b>'+label+'</b>'+(value?' <span style="opacity:.85;font-weight:500">'+value+'</span>':'')+'</span>'
-        );
-      };
-      // 1. Top Scorer factor (boost/reducere lambda din atacanți de top)
-      var ts=pHA(en._topScorerFactor);
-      if(ts){
-        var hasUp=ts.h>1.02||ts.a>1.02;
-        var hasDn=ts.h<0.98||ts.a<0.98;
-        var clr=hasUp&&!hasDn?'#22c55e':(!hasUp&&hasDn)?'#ef4444':'#f59e0b';
-        addBadge('⚽','Top Scorer','H'+fmtD(ts.h)+' A'+fmtD(ts.a),clr);
-      }
-      // 2. Injury impact (reducere lambda din accidentați)
-      var il=pHA(en._injuryLambda);
-      if(il&&(il.h<0.99||il.a<0.99)){
-        addBadge('🤕','Accidentați','H'+fmtD(il.h)+' A'+fmtD(il.a),'#ef4444');
-      }
-      // 3. Meteo / stadion impact (altitudine, gazon artificial agregate)
-      if(en._venueMeteoImpact){
-        var meteoLabel=String(en._venueMeteoImpact)
-          .replace(/altitude_extreme/g,'altitudine extremă')
-          .replace(/altitude_high/g,'altitudine mare')
-          .replace(/altitude_mid/g,'altitudine medie')
-          .replace(/artificial_turf/g,'gazon artificial');
-        addBadge('🌧️','Stadion',meteoLabel,'#f59e0b');
-      }
-      // 4. Surface artificial (dacă nu deja inclus în meteo)
-      var meteoStr=String(en._venueMeteoImpact||'');
-      if(en._venueSurface==='artificial'&&meteoStr.indexOf('artificial')<0){
-        addBadge('🏟️','Gazon artificial','','#3b82f6');
-      }
-      // 5. Altitudine ridicată
-      var altM=Number(en._venueAltitude);
-      if(isFinite(altM)&&altM>1500&&meteoStr.indexOf('altitude')<0){
-        addBadge('⛰️','Altitudine',altM+'m','#f59e0b');
-      }
-      // 6. Coach impact (factori istorici antrenor)
-      if(en._coachImpact){
-        addBadge('👔','Coach impact','activ','#3b82f6');
-      }
-      // 7. Absențe stelare (din breakdown.injuries.note)
-      if(en.breakdown&&en.breakdown.injuries&&en.breakdown.injuries.note){
-        addBadge('⚠️','Absențe',en.breakdown.injuries.note,'#ef4444');
-      }
-      // 8. Lot incomplet (squad penalty)
-      if(en.breakdown&&en.breakdown.squads&&en.breakdown.squads.penalty<0){
-        var sq=en.breakdown.squads;
-        addBadge('⚠️','Lot incomplet','H:'+sq.home+' A:'+sq.away+' ('+sq.penalty+'pp)','#ef4444');
-      }
-      if(badges.length){
-        out+='<div class="md-section">';
-        out+='<div class="md-section-title">Factori Influență</div>';
-        out+='<div style="display:flex;flex-wrap:wrap;gap:6px;padding:6px 0">';
-        out+=badges.join('');
-        out+='</div></div>';
-      }
-    })();
-    // Player Intelligence section
-    if(en.teamStrengthHome!=null||en.teamStrengthAway!=null){
-      var sh2=en.teamStrengthHome&&en.teamStrengthHome>0?en.teamStrengthHome:null;
-      var sa2=en.teamStrengthAway&&en.teamStrengthAway>0?en.teamStrengthAway:null;
-      out+='<div class="pi-section">';
-      out+='<div class="pi-title">⚡ Player Intelligence</div>';
-      if(!sh2&&!sa2){
-        out+='<div class="pi-na">Date indisponibile — statistici jucători lipsesc pentru ambele echipe</div>';
-      } else {
-        out+='<div class="pi-teams">';
-        // UPGRADE 4: badge "(date limitate)" când strength < 40 (date player_stats insuficiente)
-        var _limWarn=' <span style="color:var(--mu);font-size:10px;font-weight:500">(date limitate)</span>';
-        if(sh2){
-          var _shWarn=sh2<40?_limWarn:'';
-          out+='<div class="pi-team"><div class="pi-team-name">'+hn+'</div><div class="pi-str-val">'+sh2+_shWarn+'</div><div class="pi-str-bar"><div class="pi-str-fill" style="width:'+sh2+'%"></div></div></div>';
-        } else {
-          out+='<div class="pi-team"><div class="pi-team-name">'+hn+'</div><div class="pi-str-val pi-str-na">—</div><div class="pi-str-bar"></div></div>';
-        }
-        if(sa2){
-          var _saWarn=sa2<40?_limWarn:'';
-          out+='<div class="pi-team"><div class="pi-team-name">'+an+'</div><div class="pi-str-val">'+sa2+_saWarn+'</div><div class="pi-str-bar"><div class="pi-str-fill" style="width:'+sa2+'%"></div></div></div>';
-        } else {
-          out+='<div class="pi-team"><div class="pi-team-name">'+an+'</div><div class="pi-str-val pi-str-na">—</div><div class="pi-str-bar"></div></div>';
-        }
-        out+='</div>';
-      }
-      out+='</div>';
-    }
-    out+='</div>';
-  }
-
-  // ── Indicator ELO ajustat (discret, sub Confidence Score) ──
-  if(en.eloAdjusted){
-    out+='<div style="text-align:center;margin:-2px 0 8px"><span style="display:inline-block;font-size:10px;font-weight:700;color:#a5b4fc;background:rgba(99,102,241,.12);border:1px solid rgba(99,102,241,.3);border-radius:8px;padding:3px 9px">⚡ ELO ajustat</span></div>';
-  }
-
-  // ── PIAȚĂ (cote 1X2 pre-meci, DOAR afișare din market_odds; fără calcul) ──
-  if(d.market_odds){
-    var mo=d.market_odds;
-    var fmtO=function(v){return (v==null)?'—':Number(v).toFixed(2);};
-    var bkLbl=mo.bookmaker?(' ('+htmlEsc(mo.bookmaker)+')'):'';
-    var cell=function(lbl,val){
-      return '<div style="flex:1;text-align:center;background:var(--sur2);border-radius:8px;padding:8px">'+
-        '<div style="font-size:10px;color:var(--mu);text-transform:uppercase;letter-spacing:.4px">'+lbl+'</div>'+
-        '<div style="font-size:16px;font-weight:800;color:var(--tx);margin-top:2px">'+fmtO(val)+'</div></div>';
-    };
-    out+='<div class="md-section">';
-    out+='<div class="md-section-title">Piață'+bkLbl+'</div>';
-    out+='<div style="display:flex;gap:8px;padding:6px 0">';
-    out+=cell('Gazde',mo.home)+cell('Egal',mo.draw)+cell('Oaspeți',mo.away);
-    out+='</div></div>';
-  }
-
-  // ── PROBABILITATE MARCARE (sub Player Intelligence) ──────────────────────
-  (function(){
-    var rH=calcScoringProb(d,'home');
-    var rA=calcScoringProb(d,'away');
-    if(rH||rA){
-      var scol=function(p){return p==null?'#888':p>=60?'#22c55e':p>=40?'#f59e0b':'#ef4444';};
-      var card=function(team,name,res,sideKey){
-        var p=res?res.prob:null;
-        var pv=p==null?'—':p+'%';
-        var expId='msx_'+fk+'_'+sideKey;
-        var expHtml=res?buildScoringExplain(name,res):'Date insuficiente pentru estimare.';
-        // Sub-etichetă live: "Gol N+1" pe baza scorului curent al ECHIPEI
-        // (goluri marcate până acum + 1). Pre-meci/non-live: "Marchează în meci".
-        var subLbl=(res&&res.live)?('Gol '+((sideKey==='home'?hg:ag)+1)):'Marchează în meci';
-        // Starea expandată e citită din _scoringExpanded → persistă peste auto-refresh.
-        var disp=(_scoringExpanded===sideKey)?'block':'none';
-        var _tid=(team&&team.id)?team.id:0;
-        var _lg=(fix&&fix.league&&fix.league.id)?fix.league.id:0;
-        return '<div onclick="mdToggleScoreExp(\''+sideKey+'\')" style="flex:1;min-width:0;cursor:pointer;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.10);border-radius:12px;padding:12px;text-align:center">'+
-          '<div style="display:flex;justify-content:center;margin-bottom:6px" onclick="event.stopPropagation();tpOpen('+_tid+','+_lg+')">'+tLogo(team,40)+'</div>'+
-          '<div style="font-size:13px;font-weight:600;margin-bottom:4px;cursor:pointer" onclick="event.stopPropagation();tpOpen('+_tid+','+_lg+')">'+htmlEsc(name)+'</div>'+
-          '<div style="font-size:30px;font-weight:800;line-height:1;color:'+scol(p)+'">'+pv+'</div>'+
-          '<div style="font-size:10px;color:var(--mu);margin-top:3px">'+subLbl+'</div>'+
-          '<div style="font-size:10px;color:var(--mu);margin-top:6px">👆 tap pentru explicație</div>'+
-          '<div class="ms-exp" data-side="'+sideKey+'" id="'+expId+'" style="display:'+disp+';font-size:11px;line-height:1.5;color:var(--mu2,#aaa);margin-top:8px;text-align:left;border-top:1px solid rgba(255,255,255,.10);padding-top:8px">'+expHtml+'</div>'+
-        '</div>';
-      };
-      out+='<div class="md-section"><div class="md-section-title">Probabilitate marcare</div>';
-      out+='<div style="display:flex;gap:10px;align-items:flex-start">';
-      out+=card(fix&&fix.teams&&fix.teams.home,hn,rH,'home');
-      out+=card(fix&&fix.teams&&fix.teams.away,an,rA,'away');
-      out+='</div></div>';
-    }
-  })();
-
-  var _lgId=(fix&&fix.league&&fix.league.id)?fix.league.id:0;
-  var _hId=(fix&&fix.teams&&fix.teams.home&&fix.teams.home.id)?fix.teams.home.id:(_md.homeId||0);
-  var _aId=(fix&&fix.teams&&fix.teams.away&&fix.teams.away.id)?fix.teams.away.id:(_md.awayId||0);
-  out+='<div class="md-score-block">';
-  out+='<div class="md-teams-row">';
-  out+='<div class="md-team-name" style="cursor:pointer" onclick="tpOpen('+_hId+','+_lgId+')">'+tLogo(fix&&fix.teams&&fix.teams.home,48)+'<span>'+hn+'</span></div>';
-  out+='<div class="md-score">'+hg+' - '+ag+'</div>';
-  out+='<div class="md-team-name" style="cursor:pointer" onclick="tpOpen('+_aId+','+_lgId+')">'+tLogo(fix&&fix.teams&&fix.teams.away,48)+'<span>'+an+'</span></div>';
-  out+='</div></div>';
-  if(isLive){
-    var _mdEx=fix&&fix.fixture&&fix.fixture.status?fix.fixture.status.extra:0;
-    var _mb=matchTimeBadge(sh,mn,_mdEx);
-    out+='<div class="md-minute"><div class="md-min-badge" style="color:'+_mb.c+';border-color:'+_mb.c+'40;background:'+_mb.c+'18">'
-      +(_mb.dot?'<div class="min-dot" style="background:'+_mb.c+'"></div>':'')
-      +_mb.t+'</div></div>';
-  }
-
-  // Events (goals/cards) summary
-  var evts=d.events||[];
-  var goalEvts=evts.filter(function(e){return e.type==='Goal';});
-  var cardEvts=evts.filter(function(e){return e.type==='Card';});
-  var subEvts=evts.filter(function(e){return e.type==='subst';});
-  if(evts.length){
-    // Timeline 2 coloane (FlashScore-like): home stânga, away dreapta.
-    // Sortat cronologic (elapsed ASC, apoi extra ASC pentru prelungiri).
-    var _tlHid = (fix && fix.teams && fix.teams.home && fix.teams.home.id);
-    var sortedEvts = evts.slice().sort(function(a,b){
-      var ea=(a.time&&a.time.elapsed)||0;
-      var eb=(b.time&&b.time.elapsed)||0;
-      if(ea!==eb) return ea-eb;
-      var xa=(a.time&&a.time.extra)||0;
-      var xb=(b.time&&b.time.extra)||0;
-      return xa-xb;
-    });
-    out+='<div class="md-section"><div class="md-section-title">Timeline evenimente</div>';
-    out+='<div class="md-timeline">';
-    sortedEvts.forEach(function(ev){
-      var teamId=ev.team&&ev.team.id;
-      var isHome=teamId===_tlHid;
-      var elapsed=(ev.time&&ev.time.elapsed!=null)?ev.time.elapsed:'?';
-      var extra  =(ev.time&&ev.time.extra)?'+'+ev.time.extra:'';
-      var minStr =elapsed+extra+"'";
-      var t =(ev.type||'').toLowerCase();
-      var de=(ev.detail||'').toLowerCase();
-      var icon,body='';
-      if(t==='goal'){
-        icon=(de==='own goal')?'⚽🔴':(de.indexOf('penalty')>=0?'⚽⚪':'⚽');
-        body='<span class="md-tl-player">'+htmlEsc(ev.player&&ev.player.name||'?')+'</span>';
-        if(ev.assist&&ev.assist.name)
-          body+=' <span class="md-tl-assist">('+htmlEsc(ev.assist.name)+')</span>';
-      } else if(t==='card'){
-        icon=(de==='red card')?'🟥':(de==='yellow+red card'?'🟥':'🟨');
-        body='<span class="md-tl-player">'+htmlEsc(ev.player&&ev.player.name||'?')+'</span>';
-      } else if(t==='subst'||t==='substitution'){
-        icon='🔄';
-        var pIn =ev.player&&ev.player.name||'?';
-        var pOut=ev.assist&&ev.assist.name||'';
-        body='<span class="md-tl-in">'+htmlEsc(pIn)+'</span>';
-        if(pOut) body+=' <span class="md-tl-out">↓ '+htmlEsc(pOut)+'</span>';
-      } else if(t==='var'){
-        icon='📺';
-        body=htmlEsc(ev.detail||'VAR');
-      } else {
-        icon='•';
-        body=htmlEsc(ev.detail||ev.type||'');
-      }
-      out+='<div class="md-tl-row '+(isHome?'home':'away')+'">';
-      if(isHome){
-        out+='<div class="md-tl-cell home">'
-           +   '<span class="md-tl-body">'+body+'</span>'
-           +   '<span class="md-tl-icon">'+icon+'</span>'
-           +   '<span class="md-tl-min">'+minStr+'</span>'
-           +'</div>'
-           +'<div class="md-tl-line"></div>'
-           +'<div class="md-tl-cell away"></div>';
-      } else {
-        out+='<div class="md-tl-cell home"></div>'
-           +'<div class="md-tl-line"></div>'
-           +'<div class="md-tl-cell away">'
-           +   '<span class="md-tl-min">'+minStr+'</span>'
-           +   '<span class="md-tl-icon">'+icon+'</span>'
-           +   '<span class="md-tl-body">'+body+'</span>'
-           +'</div>';
-      }
-      out+='</div>';
-    });
-    out+='</div></div>';
-  }
-
-  // Match statistics bars
-  function getSt(idx,type){
-    var t=stats&&stats[idx]&&stats[idx].statistics;
-    if(!Array.isArray(t))return null;
-    var e=t.find(function(s){return s.type===type;});
-    var v=e&&e.value;
-    if(v===null||v===undefined||v==='N/A'||v==='')return null;
-    return v;
-  }
-  function statRow(label,hv,av){
-    if(hv===null&&av===null)return '';
-    var hNum=parseFloat(hv)||0;var aNum=parseFloat(av)||0;
-    var tot=hNum+aNum;
-    var hPct=tot>0?Math.round(hNum/tot*100):50;
-    var aPct=100-hPct;
-    return '<div class="md-stat-row">'+
-      '<div class="md-stat-val">'+hv+'</div>'+
-      '<div class="md-stat-bar-wrap">'+
-        '<div class="md-stat-bar"><div class="md-stat-bar-fill" style="width:'+hPct+'%;float:right"></div></div>'+
-        '<div class="md-stat-label">'+label+'</div>'+
-        '<div class="md-stat-bar"><div class="md-stat-bar-fill away" style="width:'+aPct+'%"></div></div>'+
-      '</div>'+
-      '<div class="md-stat-val">'+av+'</div></div>';
-  }
-  var statsHTML='';
-  var statDefs=[
-    ['Ball Possession','Posesie'],['Shots on Goal','Suturi pe poartă'],
-    ['Shots off Goal','Suturi pe lângă'],['Total Shots','Total suturi'],
-    ['Dangerous Attacks','Atacuri periculoase'],
-    ['Corner Kicks','Cornere'],['Fouls','Fault-uri'],['Yellow Cards','Galbene'],
-    ['expected_goals','xG']
-  ];
-  statDefs.forEach(function(sd){
-    statsHTML+=statRow(sd[1],getSt(0,sd[0]),getSt(1,sd[0]));
-  });
-  // Estimated xG when real xG not available
-  var realXgH=getSt(0,'expected_goals'),realXgA=getSt(1,'expected_goals');
-  if((!realXgH&&!realXgA)){
-    var estH=(parseFloat(getSt(0,'Shots on Goal'))||0)*0.35;
-    var estA=(parseFloat(getSt(1,'Shots on Goal'))||0)*0.35;
-    if(estH||estA){
-      statsHTML+='<div style="font-size:11px;color:var(--mu);padding:3px 0">xG estimat: ~'+(estH+estA).toFixed(2)+' ('+estH.toFixed(2)+' — '+estA.toFixed(2)+')</div>';
-    }
-  }
-  if(statsHTML){
-    out+='<div class="md-section"><div class="md-section-title">Statistici meci</div>'+statsHTML+'</div>';
-  }
-  // NGP for live matches — DUAL: gol anytime in meci + gol in urmatoarele 15 min
-  if(isLive){
-    // Caut _ng + _ng15 pentru acest fixture in ST.ms (calibrat + smoothed de scanner)
-    var _fidM=fix&&fix.fixture&&fix.fixture.id;
-    var _stMatch=_fidM&&ST.ms.find(function(x){return x.fixture&&x.fixture.id===_fidM;});
-    if(_stMatch){
-      if(typeof _stMatch._ng==='number')fix._ng=_stMatch._ng;
-      if(typeof _stMatch._ng15==='number')fix._ng15=_stMatch._ng15;
-    }
-    var ngpData=calcScore(fix);
-    var ng15=(typeof fix._ng15==='number')?fix._ng15:null;
-    var ngRaw=ngpData.ng;
-    // [P25] _ng vine deja calibrat+smoothed de scanner (EXACT sursa badge-ului din lista LIVE).
-    // NU îl recalibrăm a doua oară cu calibrateNgpRest → modalul afișează ACELAȘI NGP ca badge-ul.
-    // calibrateNgpRest rămâne DOAR fallback când nu există _ng de la scanner (ex. static/pre-meci).
-    var ngCal=(typeof fix._ng==='number')?Math.round(fix._ng):calibrateNgpRest(ngRaw);
-    var ngpClr=ngCal>=80?'#00d4a8':ngCal>=60?'#ffd166':'#ff6b6b';
-    var ng15Clr=ng15===null?'#888':ng15>=40?'#00d4a8':ng15>=25?'#ffd166':'#ff6b6b';
-    // NGP nesigur în primele 10 min (scanner forțează 0) → „—" în loc de „0%"
-    var _ngEarly=(mn<10||ngCal===0);
-    var minCotaNgp=ngCal>0?(100/ngCal).toFixed(2):'—';
-    out+='<div class="md-section"><div class="md-section-title">Probabilitate Gol</div>';
-    // Two columns: anytime in match vs next 15 min
-    out+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">';
-    // Column 1: anytime in match — CALIBRAT din backtest 26297 predictii
-    out+='<div style="padding:12px;background:rgba(0,212,168,.06);border-radius:8px;text-align:center">';
-    out+='<div style="font-size:9px;color:var(--mu);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px">Gol oric&acirc;nd &icirc;n meci</div>';
-    out+='<div id="mdngp_'+fk+'" data-orig="'+(_ngEarly?'':ngCal)+'" style="font-size:24px;font-weight:800;color:'+(_ngEarly?'#888':ngpClr)+'">'+(_ngEarly?'—':ngCal+'%')+'</div>';
-    out+='<div style="font-size:9px;color:var(--mu);margin-top:3px">'+(_ngEarly?'se calculează (min &lt;10)':'calibrat &middot; cot&#259; min '+minCotaNgp)+'</div>';
-    if(!_ngEarly&&ngCal!==ngRaw)out+='<div style="font-size:9px;color:var(--mu);margin-top:2px;opacity:.7">raw: '+ngRaw+'%</div>';
-    if(!_ngEarly&&ngpData.forte)out+='<div class="badge-forte" style="margin-top:6px;display:inline-block">⚡ FORTE</div>';
-    out+='</div>';
-    // Column 2: next 15 min — necalibrat (backtest arata discrimination slaba)
-    out+='<div style="padding:12px;background:rgba(245,158,11,.06);border-radius:8px;text-align:center">';
-    out+='<div style="font-size:9px;color:var(--mu);text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px">Gol &icirc;n urm. 15 min</div>';
-    out+='<div id="mdng15_'+fk+'" data-orig="'+(ng15===null?'':ng15)+'" style="font-size:24px;font-weight:800;color:'+ng15Clr+'">'+(ng15===null?'—':ng15+'%')+'</div>';
-    out+='<div style="font-size:9px;color:var(--mu);margin-top:3px">brut · zgomot &gt;30%</div>';
-    out+='</div>';
-    out+='</div>';  // end grid
-    // Disclaimer cu insight backtest
-    out+='<div style="font-size:10px;color:var(--mu);margin-top:8px;line-height:1.4">';
-    out+='ℹ️ <b>St&acirc;nga</b> calibrat din 26000+ predic&#539;ii reale (Brier 0.28 &rarr; 0.18). ';
-    out+='Folose&#537;te pentru pariuri pe tot meciul (Over 0.5/1.5). ';
-    out+='<b>Dreapta</b> necalibrat — backtest arat&#259; c&#259; sub 30% e zgomot.';
-    out+='</div>';
-    out+='</div>';
-
-    // ── 📊 PATTERN LIVE — Over 1.5 ajustat cu calibrarea live (DOAR afișare) ──
-    if(typeof SHOW_LIVE_PATTERN!=='undefined' && SHOW_LIVE_PATTERN && en.over15Prob!=null){
-      var _patFx={
-        elapsed:mn, homeGoals:hg, awayGoals:ag,
-        lambdaHome:en.lambdaHome, lambdaAway:en.lambdaAway,
-        leagueAvgGoals:(en.leagueStats&&en.leagueStats.avg_goals_per_match)||null,
-        poissonOver15:en.over15Prob,
-        poissonOver25:en.over25Prob,
-        poissonOver35:(en.over35Prob!=null?en.over35Prob:en.over25Prob),
-        poissonOver45:(en.over45Prob!=null?en.over45Prob:(en.over35Prob!=null?en.over35Prob:en.over25Prob)),
-      };
-      if(typeof calibLiveFresh==='function' && calibLiveFresh()){
-        var _pat=calcPatternAdjusted(_patFx,_calibCache);
-        if(_pat){
-          var _pclr=_pat.final>=70?'#22c55e':_pat.final>=50?'#f59e0b':'#ef4444';
-          var _mLbl=_pat.market==='over15'?'Over 1.5':_pat.market==='over25'?'Over 2.5':_pat.market==='over35'?'Over 3.5':'Over 4.5';
-          out+='<div class="md-section"><div class="md-section-title">📊 Pattern Live</div>';
-          out+='<div style="background:rgba(99,102,241,.06);border-radius:8px;padding:12px">';
-          out+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">';
-          out+='<span style="font-size:12px;color:var(--mu)">'+_mLbl+' ajustat</span>';
-          out+='<span style="font-size:22px;font-weight:800;color:'+_pclr+'">'+_pat.final+'%</span></div>';
-          out+='<div style="font-size:10px;color:var(--mu);line-height:1.6">';
-          out+='Poisson: <b style="color:var(--tx)">'+_pat.poisson+'%</b> · Pattern real: <b style="color:var(--tx)">'+_pat.patternPct+'%</b> (N='+_pat.patternN+')<br>';
-          out+='w_pattern: <b style="color:var(--tx)">'+_pat.wPattern+'%</b> · w_poisson: <b style="color:var(--tx)">'+_pat.wPoisson+'%</b>';
-          out+='</div></div></div>';
-        }
-      } else if(typeof loadCalibLive==='function'){
-        // Date necache-uite → randează re-randarea după fetch (10min cache).
-        loadCalibLive(function(){ if(_md.tabIdx===0 && String(_md.fixtureId)===fk) mdRender(); });
-      }
-    }
-
-  }
-
-  // Poisson probs — date PRE-MECI, periculoase la pariere live cand meciul a evoluat
-  // Acest bloc e INDEPENDENT de confidenceScore: λ + probabilități se afișează chiar
-  // dacă enrich-ul de încredere lipsește (ex. meci NS din zile viitoare). Când
-  // confidenceScore lipsește dar λ există → marcăm „date parțiale" (cercul % rămâne
-  // ascuns, fiind gated separat pe confidenceScore mai sus).
-  _mdV2Load(fk);
-  var pp=_mdV2Stats(en,fk);
-  if(pp.over15Prob!=null){
-    var _lambdaStale=Number(pp.lambdaTotal||0)<0.5;
-    var _partialData=(pp.confidenceScore==null);
-    // Live + meciul a progresat = Poisson pre-meci nu mai e relevant
-    var _liveProgressed = isLive && (mn > 15 || (hg + ag) > 0);
-    out+='<div class="md-section"><div class="md-section-title">Predicții Poisson <span style="font-size:10px;color:var(--mu);font-weight:400">(pre-meci · '+(pp._v2?'λ v2':'formula veche')+')</span>'
-      +(_partialData?' <span style="font-size:10px;color:#fbbf24;font-weight:400">· date parțiale</span>':'')
-      +'</div>';
-    if(_lambdaStale){
-      out+='<div style="padding:12px;background:rgba(245,158,11,0.1);border-left:3px solid #f59e0b;border-radius:6px;font-size:12px;color:#fbbf24;">';
-      out+='⚠ Predicțiile Poisson nu sunt fiabile pentru acest meci (λ='+Number(pp.lambdaTotal||0).toFixed(2)+' indică date pre-meci incomplete sau corupte). Folosește NGP de mai sus pentru deciziile live.';
-      out+='</div>';
-    } else if(_liveProgressed){
-      out+='<div style="padding:12px;background:rgba(239,68,68,0.08);border-left:3px solid #ef4444;border-radius:6px;font-size:12px;color:#fca5a5;">';
-      out+='⛔ <b>NU folosi pentru pariere live.</b> Aceste predicții sunt calculate <b>înainte de începutul meciului</b> (estimare 90 min total). Meciul a evoluat — scor '+hg+'-'+ag+' la min '+mn+'. Folosește <b>NGP de mai sus</b> care reflectă starea actuală.';
-      out+='</div>';
-      out+='<details style="margin-top:8px"><summary style="cursor:pointer;font-size:11px;color:var(--mu);padding:4px 0">Vezi totuși predicțiile pre-meci →</summary>';
-      out+='<div class="md-prob-row" style="margin-top:8px;opacity:0.6">';
-      out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(pp.over15Prob)+'">'+pctTxt(pp.over15Prob)+'</div><div class="md-prob-lbl">Over 1.5</div></div>';
-      out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(pp.over25Prob)+'">'+pctTxt(pp.over25Prob)+'</div><div class="md-prob-lbl">Over 2.5</div></div>';
-      out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(pp.ggProb)+'">'+pctTxt(pp.ggProb)+'</div><div class="md-prob-lbl">GG</div></div>';
-      out+='</div>';
-      out+='<div class="md-prob-row" style="opacity:0.6">';
-      out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(pp.homeScoreRate)+'">'+(pp.homeScoreRate!=null?pp.homeScoreRate+'%':'—')+'</div><div class="md-prob-lbl">Gazde marcheaza</div></div>';
-      out+='<div class="md-prob"><div class="md-prob-val" style="color:var(--mu2)">'+Number(pp.lambdaTotal||0).toFixed(2)+'</div><div class="md-prob-lbl">λ Total</div></div>';
-      out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(pp.awayScoreRate)+'">'+(pp.awayScoreRate!=null?pp.awayScoreRate+'%':'—')+'</div><div class="md-prob-lbl">Oaspeti marcheaza</div></div>';
-      out+='</div></details>';
-    } else {
-      out+='<div class="md-prob-row">';
-      out+='<div class="md-prob"><div class="md-prob-val" id="mdpv_'+fk+'_o15" style="color:'+ec(pp.over15Prob)+'">'+pctTxt(pp.over15Prob)+'</div><div class="md-prob-lbl">Over 1.5</div></div>';
-      out+='<div class="md-prob"><div class="md-prob-val" id="mdpv_'+fk+'_o25" style="color:'+ec(pp.over25Prob)+'">'+pctTxt(pp.over25Prob)+'</div><div class="md-prob-lbl">Over 2.5</div></div>';
-      out+='<div class="md-prob"><div class="md-prob-val" id="mdpv_'+fk+'_gg" style="color:'+ec(pp.ggProb)+'">'+pctTxt(pp.ggProb)+'</div><div class="md-prob-lbl">GG</div></div>';
-      out+='</div>';
-      out+='<div class="md-prob-row">';
-      out+='<div class="md-prob"><div class="md-prob-val" id="mdpv_'+fk+'_hsc" style="color:'+ec(pp.homeScoreRate)+'">'+(pp.homeScoreRate!=null?pp.homeScoreRate+'%':'—')+'</div><div class="md-prob-lbl">Gazde marcheaza</div></div>';
-      out+='<div class="md-prob"><div class="md-prob-val" id="mdpv_'+fk+'_lt" style="color:var(--mu2)">'+Number(pp.lambdaTotal||0).toFixed(2)+'</div><div class="md-prob-lbl">λ Total</div></div>';
-      out+='<div class="md-prob"><div class="md-prob-val" id="mdpv_'+fk+'_asc" style="color:'+ec(pp.awayScoreRate)+'">'+(pp.awayScoreRate!=null?pp.awayScoreRate+'%':'—')+'</div><div class="md-prob-lbl">Oaspeti marcheaza</div></div>';
-      out+='</div>';
-      // FIX 2 — λ split per echipă (date deja calculate, neexpuse anterior)
-      if(pp.lambdaHome!=null||pp.lambdaAway!=null){
-        out+='<div class="md-prob-row">';
-        out+='<div class="md-prob"><div class="md-prob-val" style="color:var(--mu2)">'+Number(pp.lambdaHome||0).toFixed(2)+'</div><div class="md-prob-lbl">λ Gazde</div></div>';
-        out+='<div class="md-prob"><div class="md-prob-val" style="color:var(--mu2)">'+Number(pp.lambdaAway||0).toFixed(2)+'</div><div class="md-prob-lbl">λ Oaspeți</div></div>';
-        out+='</div>';
-      }
-      // FIX 3 — 1X2 medalions + Double Chance (dc1x, dcx2 deja calculate)
-      var _x3=p1x2(pp);
-      if(_x3){
-        out+='<div class="md-prob-row">';
-        out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(_x3.h)+'">'+pctTxt(_x3.h)+'</div><div class="md-prob-lbl">1 (Gazde)</div></div>';
-        out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(_x3.d)+'">'+pctTxt(_x3.d)+'</div><div class="md-prob-lbl">X (Egal)</div></div>';
-        out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(_x3.a)+'">'+pctTxt(_x3.a)+'</div><div class="md-prob-lbl">2 (Oaspeți)</div></div>';
-        out+='</div>';
-      }
-      var _d1=_x3?_x3.h+_x3.d:_d1,_d2=_x3?_x3.d+_x3.a:_d2;   // 1X și X2 din aceleași 1/X/2 afișate
-      if(_d1!=null||_d2!=null){
-        out+='<div class="md-prob-row">';
-        out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(_d1)+'">'+Math.round(_d1||0)+'%</div><div class="md-prob-lbl">1X</div></div>';
-        out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(_d2)+'">'+Math.round(_d2||0)+'%</div><div class="md-prob-lbl">X2</div></div>';
-        out+='</div>';
-      }
-      // Badge LOW/MED/HIGH derivat din confidenceScore (pragurile noi 70/55)
-      if(pp.confidenceScore!=null){
-        var _csMd=pp.confidenceScore;
-        var _cbMd=_csMd>=70?'HIGH':_csMd>=55?'MED':'LOW';
-        out+='<div style="text-align:center;margin-top:6px"><span class="badge-conf '+_cbMd+'">Incredere: '+_cbMd+'</span></div>';
-      }
-    }
-    out+='</div>';
-  }
-
-  // FIX 4 — PIEȚE SPECIALE (cărți / cornere, deja calculate de enrich)
-  (function(){
-    var hasCards=(pp.cardsOver35!=null&&pp.cardsOver35>0)||(pp.cardsOver45!=null&&pp.cardsOver45>0);
-    var hasCorn =(pp.cornersOver85!=null&&pp.cornersOver85>0)||(pp.cornersOver95!=null&&pp.cornersOver95>0);
-    if(!hasCards&&!hasCorn)return;
-    out+='<div class="md-section"><div class="md-section-title">Piețe Speciale</div>';
-    if(hasCards){
-      // BUG FIX: poissonProbOver returnează deja 0-100 (vezi calc-utils.js).
-      // Înmulțirea cu 100 producea valori 7500% etc. Folosim direct valoarea.
-      var c35=Math.round(+pp.cardsOver35||0);
-      var c45=Math.round(+pp.cardsOver45||0);
-      out+='<div class="md-prob-row">';
-      out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(c35)+'">'+c35+'%</div><div class="md-prob-lbl">🟨 Cărți Over 3.5</div></div>';
-      out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(c45)+'">'+c45+'%</div><div class="md-prob-lbl">🟨 Cărți Over 4.5</div></div>';
-      out+='</div>';
-    }
-    if(hasCorn){
-      var k85=Math.round(+pp.cornersOver85||0);
-      var k95=Math.round(+pp.cornersOver95||0);
-      out+='<div class="md-prob-row">';
-      out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(k85)+'">'+k85+'%</div><div class="md-prob-lbl">📐 Cornere Over 8.5</div></div>';
-      out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(k95)+'">'+k95+'%</div><div class="md-prob-lbl">📐 Cornere Over 9.5</div></div>';
-      out+='</div>';
-    }
-    out+='</div>';
-  })();
-
-  // ── CALIBRARE CU COTE REALE ───────────────────────────────────────
-  if(pp.homeWin!=null||pp.over15Prob!=null){
-    var _lH=+(pp.lambdaHome)||1.3, _lA=+(pp.lambdaAway)||1.1;
-    out+='<div class="md-section">';
-    out+='<div class="md-section-title">🔄 Calibrare cu cote reale</div>';
-    out+='<div style="font-size:10px;color:var(--mu);margin-bottom:14px">Introdu cotele 1/X/2 de la bookmaker. Sistemul recalculează λ și actualizează <b>toate piețele</b>.</div>';
-    out+='<div style="display:flex;gap:10px;margin-bottom:14px">';
-    out+='<div style="flex:1"><div style="font-size:10px;font-weight:600;color:var(--mu);margin-bottom:5px;text-align:center">1 GAZDE</div>';
-    out+='<input type="text" inputmode="decimal" id="mev_c1_'+fk+'" value="" placeholder="1.80" oninput="mevCalibrate(\''+fk+'\')" style="width:100%;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.15);color:var(--tx);padding:10px 6px;border-radius:8px;font-size:18px;font-weight:800;text-align:center;outline:none;box-sizing:border-box"></div>';
-    out+='<div style="flex:1"><div style="font-size:10px;font-weight:600;color:var(--mu);margin-bottom:5px;text-align:center">X EGAL</div>';
-    out+='<input type="text" inputmode="decimal" id="mev_cx_'+fk+'" value="" placeholder="3.40" oninput="mevCalibrate(\''+fk+'\')" style="width:100%;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.15);color:var(--tx);padding:10px 6px;border-radius:8px;font-size:18px;font-weight:800;text-align:center;outline:none;box-sizing:border-box"></div>';
-    out+='<div style="flex:1"><div style="font-size:10px;font-weight:600;color:var(--mu);margin-bottom:5px;text-align:center">2 OASPEȚI</div>';
-    out+='<input type="text" inputmode="decimal" id="mev_c2_'+fk+'" value="" placeholder="4.50" oninput="mevCalibrate(\''+fk+'\')" style="width:100%;background:rgba(255,255,255,.07);border:2px solid rgba(255,255,255,.15);color:var(--tx);padding:10px 6px;border-radius:8px;font-size:18px;font-weight:800;text-align:center;outline:none;box-sizing:border-box"></div>';
-    out+='</div>';
-    out+='<div id="mev_res_'+fk+'"'
-      +' data-lh="'+_lH+'" data-la="'+_lA+'"'
-      +' data-hw="'+(pp.homeWin||'')+'" data-dr="'+(pp.draw||'')+'" data-aw="'+(pp.awayWin||'')+'"'
-      +' data-o15="'+(pp.over15Prob!=null?Math.round(pp.over15Prob):'')+'"'
-      +' data-o25="'+(pp.over25Prob!=null?Math.round(pp.over25Prob):'')+'"'
-      +' data-gg="'+(pp.ggProb!=null?Math.round(pp.ggProb):'')+'"'
-      +' data-hsc="'+(pp.homeScoreRate||'')+'" data-asc="'+(pp.awayScoreRate||'')+'"'
-      +' data-lt="'+Number(pp.lambdaTotal||0).toFixed(2)+'"'
-      +' data-cs="'+(pp.confidenceScore!=null?pp.confidenceScore:'')+'"'
-      +' data-po="'+(_poOrig!=null?_poOrig:'')+'"'
-      +' data-pow="'+_powVal+'">'
-      +'<div style="color:var(--mu);font-size:11px;padding:6px 0">Introdu cotele pentru 1, X și 2 →</div></div>';
-    out+='</div>';
-  }
-
-  // League Profile
-  if(en.leagueStats){
-    var ls=en.leagueStats;
-    var ltMap={open:{icon:'🟢',label:'Deschisă'},closed:{icon:'🔴',label:'Închisă'},aggressive:{icon:'🟡',label:'Agresivă'},balanced:{icon:'⚪',label:'Echilibrată'}};
-    var lt=ltMap[ls.league_type]||ltMap.balanced;
-    out+='<div class="md-section"><div class="md-section-title">Profil Ligă</div>';
-    out+='<div class="league-profile">';
-    out+='<div class="lp-row"><span class="lp-label">Tip ligă</span><span class="lp-val">'+lt.icon+' '+lt.label+'</span></div>';
-    out+='<div class="lp-row"><span class="lp-label">Medie goluri</span><span class="lp-val">'+(ls.avg_goals_per_match!=null?parseFloat(ls.avg_goals_per_match).toFixed(2):'—')+' / meci</span></div>';
-    out+='<div class="lp-row"><span class="lp-label">Over 1.5 / Over 2.5</span><span class="lp-val">'+(ls.pct_over_15!=null?Math.round(ls.pct_over_15):'—')+'% / '+(ls.pct_over_25!=null?Math.round(ls.pct_over_25):'—')+'%</span></div>';
-    out+='<div class="lp-row"><span class="lp-label">GG</span><span class="lp-val">'+(ls.pct_gg!=null?Math.round(ls.pct_gg):'—')+'%</span></div>';
-    out+='</div></div>';
-  }
-
-  // ── PROFIL ARBITRU (Task 3) ───────────────────────────────
-  (function(){
-    var refName=fix&&fix.fixture&&fix.fixture.referee?fix.fixture.referee:null;
-    var rs=en.refereeStats||null;
-    var hasStats=rs&&Number(rs.total_matches)>=5;
-    var rsStyleMap={
-      strict:{icon:'🔴',label:'Strict'},lenient:{icon:'🟢',label:'Permisiv'},
-      open:{icon:'⚽',label:'Ofensiv'},closed:{icon:'🛡️',label:'Defensiv'},
-      neutral:{icon:'⚪',label:'Neutru'},high_scorer:{icon:'⚽',label:'Ofensiv'},
-      low_scorer:{icon:'🛡️',label:'Defensiv'}
-    };
-    out+='<div class="md-section"><div class="md-section-title">Profil Arbitru</div>';
-    out+='<div class="league-profile">';
-    if(refName){
-      out+='<div class="lp-row"><span class="lp-label">Nume</span><span class="lp-val" style="font-size:11px">'+htmlEsc(refName)+'</span></div>';
-    } else {
-      out+='<div class="lp-row"><span class="lp-label">Arbitru</span><span class="lp-val" style="color:var(--mu)">Necunoscut</span></div>';
-    }
-    if(hasStats){
-      var rst=rsStyleMap[rs.referee_style]||rsStyleMap.neutral;
-      out+='<div class="lp-row"><span class="lp-label">Stil</span><span class="lp-val">'+rst.icon+' '+rst.label+'</span></div>';
-      out+='<div class="lp-row"><span class="lp-label">🟡 Galbene</span><span class="lp-val">'+parseFloat(rs.avg_yellow_cards||0).toFixed(1)+' / meci</span></div>';
-      out+='<div class="lp-row"><span class="lp-label">🔴 Roșii</span><span class="lp-val">'+parseFloat(rs.avg_red_cards||0).toFixed(1)+' / meci</span></div>';
-      out+='<div class="lp-row"><span class="lp-label">⚽ Goluri</span><span class="lp-val">'+parseFloat(rs.avg_goals||0).toFixed(1)+' / meci</span></div>';
-      if(rs.avg_corners!=null)out+='<div class="lp-row"><span class="lp-label">📐 Cornere</span><span class="lp-val">'+parseFloat(rs.avg_corners).toFixed(1)+' / meci</span></div>';
-      if(rs.avg_penalties!=null)out+='<div class="lp-row"><span class="lp-label">🎯 Penalty</span><span class="lp-val">'+parseFloat(rs.avg_penalties).toFixed(1)+' / meci</span></div>';
-      // Pattern text
-      var pattern=[];
-      var avgY=parseFloat(rs.avg_yellow_cards||0);
-      var avgG=parseFloat(rs.avg_goals||0);
-      var pctGG=parseFloat(rs.pct_gg||0);
-      if(avgY>4.5)pattern.push('Arbitru sever — intervine frecvent, echipele agresive sunt dezavantajate');
-      else if(avgY<2.5)pattern.push('Arbitru permisiv — lasă jocul să curgă, meciurile tind spre mai multe goluri');
-      if(avgG>2.8)pattern.push('Favorabil meciurilor cu goluri — Over 2.5 are istoric bun cu acest arbitru');
-      if(pctGG>55)pattern.push('Ambele echipe marchează frecvent în meciurile conduse de acest arbitru');
-      if(pattern.length){
-        out+='<div style="margin-top:6px;padding:8px;background:rgba(99,102,241,.1);border-radius:8px;font-size:11px;color:var(--mu2);line-height:1.5">';
-        pattern.forEach(function(p){out+='<div>💡 '+htmlEsc(p)+'</div>';});
-        out+='</div>';
-      }
-    } else {
-      out+='<div class="lp-row"><span class="lp-label">Statistici</span><span class="lp-val" style="color:var(--mu)">Date indisponibile</span></div>';
-    }
-    out+='</div></div>';
-  })();
-
-  // ── STADION & METEO placeholder (Tasks 4 + 5) ────────────────
-  (function(){
-    var fid=_md.fixtureId;
-    var cached=_venueWeatherCache[fid];
-    var venueId=fix&&fix.fixture&&fix.fixture.venue&&fix.fixture.venue.id?fix.fixture.venue.id:0;
-    var venueName=fix&&fix.fixture&&fix.fixture.venue&&fix.fixture.venue.name?fix.fixture.venue.name:null;
-    var venueCity=fix&&fix.fixture&&fix.fixture.venue&&fix.fixture.venue.city?fix.fixture.venue.city:null;
-    var matchDt=fix&&fix.fixture&&fix.fixture.date?fix.fixture.date:null;
-    out+='<div id="md-venue-sec-'+fid+'"></div>';
-    if(cached){
-      out=out.replace('<div id="md-venue-sec-'+fid+'"></div>', mdBuildVenueWeatherHTML(cached, venueName, venueCity));
-    } else if(venueId&&matchDt){
-      // Fire async fetch
-      setTimeout(function(){
-        fetch('/api/venue-weather?venue_id='+venueId+'&dt='+encodeURIComponent(matchDt))
-          .then(function(r){return r.json();})
-          .then(function(d){
-            if(_md.fixtureId!==fid)return;
-            _venueWeatherCache[fid]=d;
-            var el=document.getElementById('md-venue-sec-'+fid);
-            if(el)el.outerHTML=mdBuildVenueWeatherHTML(d, venueName, venueCity);
-          }).catch(function(){});
-      },0);
-    }
-  })();
-
-  // H2H
-  if(en.h2hForm&&en.h2hForm.length){
-    out+='<div class="md-section"><div class="md-section-title">H2H Direct (ultimele 5)</div>';
-    en.h2hForm.forEach(function(h,i){ out+=buildH2HMatchDetail(h,i); });
-    out+='</div>';
-  }
-
-  document.getElementById('md-body').innerHTML=out;
-
-  // Restaurează cotele din "CALIBRARE CU COTE REALE" după re-randarea live
-  // (WebSocket ~2s rescrie tot HTML-ul). Valorile sunt păstrate în _mevCache.
-  (function(){
-    if(typeof _mevCache==='undefined')return;
-    var cc=_mevCache[fk];
-    if(!cc)return;
-    var e1=document.getElementById('mev_c1_'+fk);
-    var ex=document.getElementById('mev_cx_'+fk);
-    var e2=document.getElementById('mev_c2_'+fk);
-    if(e1&&cc.c1!=null)e1.value=cc.c1;
-    if(ex&&cc.cx!=null)ex.value=cc.cx;
-    if(e2&&cc.c2!=null)e2.value=cc.c2;
-    // Dacă toate cotele sunt complete → recalculează rezultatele automat.
-    if(e1&&ex&&e2&&cc.c1&&cc.cx&&cc.c2&&typeof mevCalibrate==='function'){ mevCalibrate(fk); }
-  })();
-}
-
-function mdRenderFormatii(d){
-  var lineups=d.lineups||[];
-  if(!lineups.length){
-    var st=_md&&_md.data&&_md.data.fixture&&_md.data.fixture.fixture&&_md.data.fixture.fixture.status&&_md.data.fixture.fixture.status.short||'';
-    var msg='';
-    if(st==='NS'||st==='TBD'||st==='PST'||st==='CANC'||st==='ABD'){
-      msg='<div class="empty-s">Formațiile vor fi disponibile cu ~1h înainte de startul meciului</div>';
-    } else if(st==='FT'||st==='AET'||st==='PEN'||st==='AWD'||st==='WO'){
-      msg='<div class="empty-s">Formațiile nu au fost transmise de API pentru acest meci</div>';
-    } else if(st==='1H'||st==='2H'||st==='HT'||st==='ET'||st==='BT'||st==='P'){
-      msg='<div class="empty-s">Formațiile nu sunt disponibile pentru această ligă sau competiție</div>';
-    } else {
-      msg='<div class="empty-s">Formațiile nu sunt disponibile pentru această ligă sau meciul nu a început</div>';
-    }
-    // Fallback ANTRENORI din prematch_data (PAS 3) — afișăm cel puțin antrenorii
-    // când lineup-urile încă nu sunt anunțate.
-    var co=d.coaches||{};
-    var hn=_md&&_md.data&&_md.data.fixture&&_md.data.fixture.teams&&_md.data.fixture.teams.home&&_md.data.fixture.teams.home.name||'Gazde';
-    var an=_md&&_md.data&&_md.data.fixture&&_md.data.fixture.teams&&_md.data.fixture.teams.away&&_md.data.fixture.teams.away.name||'Oaspeți';
-    var coachHtml='';
-    if((co.home&&co.home.name)||(co.away&&co.away.name)){
-      coachHtml='<div class="md-section"><div class="md-section-title">Antrenori</div>';
-      coachHtml+='<div class="lp-row"><span class="lp-label">'+htmlEsc(hn)+'</span><span class="lp-val">'+(co.home&&co.home.name?'👔 '+htmlEsc(co.home.name):'—')+'</span></div>';
-      coachHtml+='<div class="lp-row"><span class="lp-label">'+htmlEsc(an)+'</span><span class="lp-val">'+(co.away&&co.away.name?'👔 '+htmlEsc(co.away.name):'—')+'</span></div>';
-      coachHtml+='</div>';
-    }
-    document.getElementById('md-body').innerHTML=coachHtml+'<div class="empty"><div class="empty-icon">📋</div><div class="empty-t">Formații indisponibile</div>'+msg+'</div>';
-    return;
-  }
-  var out='';
-  lineups.forEach(function(team){
-    var tn=team.team&&team.team.name||'?';
-    var fm=team.formation||'?';
-    out+='<div class="md-section">';
-    out+='<div class="md-section-title">'+tn+'</div>';
-    out+='<div class="md-formation-label">'+fm+'</div>';
-    var starters=team.startXI||[];
-    starters.forEach(function(p){
-      var pl=p.player||{};
-      out+=mdPlayerRow(pl,d.players);
-    });
-    var subs=team.substitutes||[];
-    if(subs.length){
-      out+='<div class="md-sub-divider">REZERVE</div>';
-      subs.forEach(function(p){
-        var pl=p.player||{};
-        out+=mdPlayerRow(pl,d.players);
-      });
-    }
-    out+='</div>';
-  });
-  document.getElementById('md-body').innerHTML=out;
-}
-
-function mdPlayerRow(pl,allPlayers){
-  var name=pl.name||'?';
-  var num=pl.number||'';
-  var matched=allPlayers&&allPlayers.find(function(p){return p.id===pl.id;});
-  var rating=matched&&matched.rating;
-  var rClass=rating?rating>=7.5?'high':rating>=6.5?'mid':'low':'';
-  var rText=rating?Number(rating).toFixed(1):'';
-  return '<div class="md-player-row">'+
-    '<div class="md-player-num">'+num+'</div>'+
-    '<div class="md-player-name">'+name+'</div>'+
-    (rText?'<div class="md-player-rating '+rClass+'">'+rText+'</div>':'')+
-    '</div>';
-}
-
-function mdRenderJucatori(d){
-  var players=d.players||[];
-  if(!players.length){
-    var st=_md&&_md.data&&_md.data.fixture&&_md.data.fixture.fixture&&_md.data.fixture.fixture.status&&_md.data.fixture.fixture.status.short||'';
-    var msg='';
-    if(st==='NS'||st==='TBD'||st==='PST'||st==='CANC'||st==='ABD'){
-      msg='<div class="empty-s">Statisticile jucătorilor vor fi disponibile după startul meciului</div>';
-    } else if(st==='FT'||st==='AET'||st==='PEN'||st==='AWD'||st==='WO'){
-      msg='<div class="empty-s">Statisticile nu au fost transmise de API pentru acest meci finalizat</div>';
-    } else {
-      msg='<div class="empty-s">Statistici jucători indisponibile pentru această ligă</div>';
-    }
-    document.getElementById('md-body').innerHTML='<div class="empty"><div class="empty-icon">👤</div><div class="empty-t">Statistici indisponibile</div>'+msg+'</div>';
-    return;
-  }
-  var out='<div class="md-section"><div class="md-section-title">Top jucători după rating</div>';
-  players.slice(0,20).forEach(function(p){
-    if(!p.rating&&!p.goals&&!p.assists)return;
-    var rClass=p.rating?p.rating>=7.5?'high':p.rating>=6.5?'mid':'low':'';
-    out+='<div class="md-player-card">';
-    out+='<div class="md-pc-top">';
-    out+='<div><div class="md-pc-name">'+p.name+'</div><div class="md-pc-team">'+p.teamName+' · '+p.position+'</div></div>';
-    if(p.rating)out+='<div class="md-player-rating '+rClass+'">'+Number(p.rating).toFixed(1)+'</div>';
-    out+='</div>';
-    out+='<div class="md-pc-stats">';
-    if(p.goals)out+='<span class="md-pc-stat">Goluri <span>'+p.goals+'</span></span>';
-    if(p.assists)out+='<span class="md-pc-stat">Assist <span>'+p.assists+'</span></span>';
-    if(p.passAcc)out+='<span class="md-pc-stat">Pase% <span>'+p.passAcc+'</span></span>';
-    if(p.dribbles)out+='<span class="md-pc-stat">Drib <span>'+p.dribbles+'</span></span>';
-    var shTxt=(p.shots_total==null)?'-':(p.shots_total+'/'+(p.shots_on_target==null?0:p.shots_on_target));
-    out+='<span class="md-pc-stat">Șut/SOT <span>'+shTxt+'</span></span>';
-    if(p.yellowCards)out+='<span class="md-pc-stat">🟨 <span>'+p.yellowCards+'</span></span>';
-    if(p.redCards)out+='<span class="md-pc-stat">🟥 <span>'+p.redCards+'</span></span>';
-    out+='<span class="md-pc-stat">Min <span>'+p.minutes+'</span></span>';
-    out+='</div></div>';
-  });
-  out+='</div>';
-  document.getElementById('md-body').innerHTML=out;
-}
-
-// Toggle expand/collapse pe un meci H2H (header + body) din modal. Persistă starea.
-function toggleH2H(id){
-  var body=document.getElementById(id);
-  if(!body)return;
-  var collapsed=body.classList.toggle('collapsed');
-  // headerul e fratele anterior al body-ului
-  var header=body.previousElementSibling;
-  if(header&&header.classList.contains('h2h-match-header'))header.classList.toggle('expanded',!collapsed);
-  // persistă: deschis → '1', închis → șterge. `id` e deja cheia ('h2h_'+fixtureId).
-  try{ if(collapsed) localStorage.removeItem(id); else localStorage.setItem(id,'1'); }catch(e){}
-}
-
-// Randează un meci H2H complet (scor+HT, evenimente goluri/cartonașe, statistici bară).
-// Defensiv: dacă lipsesc events/stats (date bogate), cade pe rândul simplu (scor+data).
-// `idx` = index în listă (fallback pt id unic dacă fixture_id lipsește).
-function buildH2HMatchDetail(h, idx){
-  // Normalizare: acceptă atât forma bogată (home_team/score/events/stats) cât și cea
-  // simplă (homeTeam/homeGoals). Backwards-compat cu mapările existente.
-  var hName=(h.home_team&&h.home_team.name)||h.homeTeam||h.home||'?';
-  var aName=(h.away_team&&h.away_team.name)||h.awayTeam||h.away||'?';
-  var hId=(h.home_team&&h.home_team.id)||h.home_team_id;
-  var hg=(h.score&&h.score.home!=null)?h.score.home:(h.homeGoals!=null?h.homeGoals:h.home_goals);
-  var ag=(h.score&&h.score.away!=null)?h.score.away:(h.awayGoals!=null?h.awayGoals:h.away_goals);
-  var ht=h.score_ht||((h.home_goals_ht!=null||h.away_goals_ht!=null)?{home:h.home_goals_ht,away:h.away_goals_ht}:null);
-  var dt=h.date||h.match_date;
-  var dtTxt=dt?new Date(dt).toLocaleDateString('ro-RO',{day:'2-digit',month:'2-digit',year:'numeric'}):'';
-  var events=Array.isArray(h.events)?h.events:[];
-  var stats=Array.isArray(h.stats)?h.stats:[];
-
-  var hc=(hg!=null&&ag!=null)?(hg>ag?'#22c55e':hg<ag?'#ef4444':'var(--tx)'):'var(--tx)';
-  var ac=(hg!=null&&ag!=null)?(ag>hg?'#22c55e':ag<hg?'#ef4444':'var(--tx)'):'var(--tx)';
-  var scoreTxt=(hg!=null&&ag!=null)?(hg+' - '+ag):'—';
-
-  var subTxt=dtTxt+(ht&&(ht.home!=null||ht.away!=null)?(' · HT: '+(ht.home!=null?ht.home:'-')+'-'+(ht.away!=null?ht.away:'-')):'');
-  var hasBody=(events.length>0 || stats.length>=2);
-  var domId='h2h_'+((h.fixture_id!=null?h.fixture_id:('i'+(idx!=null?idx:0))));
-  // Stare persistată: deschis dacă localStorage[domId]==='1'.
-  var isOpen=false; try{ isOpen=hasBody && localStorage.getItem(domId)==='1'; }catch(e){}
-
-  var o='<div class="h2h-match-detail">';
-  // HEADER (mereu vizibil) — clickabil DOAR dacă există body de expandat.
-  o+='<div class="h2h-match-header'+(hasBody?'':' static')+(isOpen?' expanded':'')+'"'+(hasBody?(' onclick="toggleH2H(\''+domId+'\')"'):'')+'>';
-  o+='<div style="flex:1;min-width:0">';
-  o+=mrRow({name:htmlEsc(hName)},{name:htmlEsc(aName)},mrScore(hg,ag));
-  o+='<div class="h2h-sub">'+subTxt+'</div>';
-  o+='</div>';
-  if(hasBody)o+='<span class="h2h-chevron">▼</span>';
-  o+='</div>';
-
-  // FALLBACK: fără events și fără stats → doar header (scor + data).
-  if(!hasBody){ o+='</div>'; return o; }
-
-  // BODY — colasat by default; deschis dacă starea persistată e '1'.
-  o+='<div id="'+domId+'" class="h2h-match-body'+(isOpen?'':' collapsed')+'">';
-
-  // EVENIMENTE
-  if(events.length){
-    var ev=events.slice().sort(function(a,b){return (a.elapsed||0)-(b.elapsed||0);});
-    o+='<div class="h2h-events">';
-    ev.forEach(function(e){
-      var isHome=(hId!=null && Number(e.team_id)===Number(hId));
-      var icon='';
-      if(e.type==='Goal')icon='⚽';
-      else if(e.type==='Card')icon=(e.detail&&e.detail.indexOf('Red')>=0)?'🟥':'🟨';
-      else return;
-      var assist=(e.type==='Goal'&&e.assist)?'<span class="h2h-assist">(assist: '+htmlEsc(e.assist)+')</span>':'';
-      o+='<div class="'+(isHome?'h2h-event-home':'h2h-event-away')+'">'+
-         icon+' '+(e.elapsed!=null?e.elapsed+"'":'')+' '+htmlEsc(e.player||'?')+assist+'</div>';
-    });
-    o+='</div>';
-  }
-
-  // STATISTICI — bare comparative home vs away
-  if(stats.length>=2){
-    // identifică echipa gazdă/oaspete în array (după team_id), fallback la ordine
-    var sh=stats.find(function(s){return hId!=null&&Number(s.team_id)===Number(hId);})||stats[0];
-    var sa=stats.find(function(s){return s!==sh;})||stats[1];
-    var num=function(v){return (v==null||v==='')?null:Number(v);};
-    var bar=function(label,vh,va,fmt){
-      if(vh==null&&va==null)return '';
-      var h0=vh||0,a0=va||0,tot=h0+a0,hp=tot>0?Math.round(h0/tot*100):50,ap=100-hp;
-      var hf=vh==null?'—':(fmt?fmt(vh):vh), af=va==null?'—':(fmt?fmt(va):va);
-      return '<div class="h2h-stat-row">'+
-        '<span class="h2h-stat-v">'+hf+'</span>'+
-        '<div class="h2h-stat-bars"><div class="h2h-bar-h" style="width:'+hp+'%"></div><div class="h2h-bar-a" style="width:'+ap+'%"></div></div>'+
-        '<span class="h2h-stat-v" style="text-align:right">'+af+'</span>'+
-        '<span class="h2h-stat-l">'+label+'</span></div>';
-    };
-    var pct=function(v){return Number(v)+'%';};
-    var f1=function(v){return Number(v).toFixed(2);};
-    var rows='';
-    rows+=bar('Posesie', num(sh.ball_possession), num(sa.ball_possession), pct);
-    rows+=bar('Șuturi pe poartă', num(sh.shots_on_goal), num(sa.shots_on_goal));
-    rows+=bar('Șuturi total', num(sh.shots_total), num(sa.shots_total));
-    rows+=bar('Cornere', num(sh.corner_kicks), num(sa.corner_kicks));
-    var xgh=num(sh.expected_goals),xga=num(sa.expected_goals);
-    if((xgh&&xgh>0)||(xga&&xga>0))rows+=bar('xG', xgh, xga, f1);
-    rows+=bar('Pase precise', num(sh.passes_accurate), num(sa.passes_accurate));
-    if(rows)o+='<div class="h2h-stats">'+rows+'</div>';
-  }
-
-  o+='</div>';   // închide .h2h-match-body
-  o+='</div>';   // închide .h2h-match-detail
-  return o;
-}
-
-function mdRenderForma(d){
-  var en=d.enrich||{};
-  var fix=d.fixture;
-  var hn=fix&&fix.teams&&fix.teams.home?fix.teams.home.name:'Gazde';
-  var an=fix&&fix.teams&&fix.teams.away?fix.teams.away.name:'Oaspeti';
-  var out='';
-
-  function formSection(title,form){
-    if(!form||!form.length)return '<div class="md-section"><div class="md-section-title">'+title+'</div><div style="color:var(--mu);font-size:12px">Fără date</div></div>';
-    var s='<div class="md-section"><div class="md-section-title">'+title+'</div>';
-    form.forEach(function(f){
-      s+='<div class="md-form-row">';
-      s+='<div class="md-form-badge '+(f.result||'D')+'">'+(f.result||'D')+'</div>';
-      s+='<div class="md-form-score">'+(f.score||'')+'</div>';
-      s+='<div class="md-form-opp">vs '+(f.opponent||'?')+'</div>';
-      s+='<div class="md-form-date">'+(f.date||'')+'</div>';
-      s+='</div>';
-    });
-    s+='</div>';
-    return s;
-  }
-
-  out+=formSection('Forma '+hn+' (ultimele 5 acasă)',en.homeForm);
-  out+=formSection('Forma '+an+' (ultimele 5 deplasare)',en.awayForm);
-
-  if(en.h2hForm&&en.h2hForm.length){
-    out+='<div class="md-section"><div class="md-section-title">H2H Direct (ultimele 5)</div>';
-    en.h2hForm.forEach(function(h,i){ out+=buildH2HMatchDetail(h,i); });
-    out+='</div>';
-  }
-
-  if(en.h2hOver15!=null){
-    // Bug fix: când h2hSample === 0 (sau null), procentele NU sunt H2H reale —
-    // în api/enrich.js, h2hOver15/h2hGG cad pe `?? matrix.X` (Poisson model)
-    // când nu există h2h în DB. Afișarea acelor procente ca „H2H" e falsă.
-    var nH2H=(typeof en.h2hSample==='number')?en.h2hSample:0;
-    out+='<div class="md-section"><div class="md-section-title">Statistici H2H</div>';
-    out+='<div class="md-prob-row">';
-    var ec=function(v){return v==null?'#888':v>=70?'#22c55e':v>=50?'#f59e0b':'#ef4444';};
-    if(nH2H>0){
-      out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(en.h2hOver15)+'">'+en.h2hOver15+'%</div><div class="md-prob-lbl">H2H Over 1.5</div></div>';
-      out+='<div class="md-prob"><div class="md-prob-val" style="color:'+ec(en.h2hGG)+'">'+en.h2hGG+'%</div><div class="md-prob-lbl">H2H GG</div></div>';
-    }else{
-      out+='<div class="md-prob"><div class="md-prob-val" style="color:var(--mu2);font-size:11px">Date insuficiente</div><div class="md-prob-lbl">H2H Over 1.5</div></div>';
-      out+='<div class="md-prob"><div class="md-prob-val" style="color:var(--mu2);font-size:11px">Date insuficiente</div><div class="md-prob-lbl">H2H GG</div></div>';
-    }
-    out+='<div class="md-prob"><div class="md-prob-val" style="color:var(--mu2)">'+nH2H+'</div><div class="md-prob-lbl">Meciuri H2H</div></div>';
-    out+='</div></div>';
-  }
-
-  document.getElementById('md-body').innerHTML=out;
-}
-
-// ── STADION + METEO HTML builder ──────────────────────────────
-function mdBuildVenueWeatherHTML(data, fallbackName, fallbackCity) {
-  var v=data&&data.venue;
-  var w=data&&data.weather;
-  var out='';
-
-  // STADION
-  out+='<div class="md-section"><div class="md-section-title">Stadion & Locație</div>';
-  out+='<div class="league-profile">';
-  var name=v?v.name:fallbackName;
-  var city=v?v.city:fallbackCity;
-  if(name)out+='<div class="lp-row"><span class="lp-label">🏟️ Stadion</span><span class="lp-val" style="font-size:11px">'+htmlEsc(name)+'</span></div>';
-  if(city){
-    var loc=htmlEsc(city)+(v&&v.country?', '+htmlEsc(v.country):'');
-    out+='<div class="lp-row"><span class="lp-label">🌍 Oraș</span><span class="lp-val">'+loc+'</span></div>';
-  }
-  if(v&&v.capacity&&Number(v.capacity)>0)out+='<div class="lp-row"><span class="lp-label">👥 Capacitate</span><span class="lp-val">'+Number(v.capacity).toLocaleString()+' locuri</span></div>';
-  if(v&&v.surface){
-    var surfLabel=v.surface==='artificial'?'Teren artificial ⚡':v.surface==='grass'?'Gazon natural 🌿':htmlEsc(v.surface);
-    out+='<div class="lp-row"><span class="lp-label">🌱 Suprafață</span><span class="lp-val">'+surfLabel+'</span></div>';
-  }
-  if(!v&&!name&&!city)out+='<div class="lp-row"><span style="color:var(--mu);font-size:11px">Date stadion indisponibile</span></div>';
-  out+='</div></div>';
-
-  // METEO
-  out+='<div class="md-section"><div class="md-section-title">Meteo la Ora Meciului</div>';
-  if(w){
-    out+='<div class="league-profile">';
-    out+='<div class="lp-row"><span class="lp-label">'+w.icon+' Condiții</span><span class="lp-val">'+htmlEsc(w.description)+'</span></div>';
-    if(w.temperature!=null)out+='<div class="lp-row"><span class="lp-label">🌡️ Temperatură</span><span class="lp-val">'+w.temperature+'°C</span></div>';
-    out+='<div class="lp-row"><span class="lp-label">💨 Vânt</span><span class="lp-val">'+w.wind+' km/h</span></div>';
-    out+='<div class="lp-row"><span class="lp-label">💧 Precipitații</span><span class="lp-val">'+w.precipitation+' mm</span></div>';
-    out+='</div>';
-    if(w.influence&&w.influence.length){
-      out+='<div style="margin-top:6px;padding:8px;background:rgba(99,102,241,.1);border-radius:8px;font-size:11px;color:var(--mu2);line-height:1.6">';
-      w.influence.forEach(function(n){out+='<div>'+htmlEsc(n)+'</div>';});
-      out+='</div>';
-    }
-  } else if(v&&v.latitude&&Number(v.latitude)){
-    out+='<div style="color:var(--mu);font-size:11px;padding:4px 0">⏳ Se încarcă prognoza...</div>';
-  } else {
-    out+='<div style="color:var(--mu);font-size:11px;padding:4px 0">Meteo indisponibil — coordonate stadion lipsă</div>';
-  }
-  out+='</div>';
-  return out;
-}
-
-// ── CLASAMENT tab renderer ─────────────────────────────────────
-async function mdRenderClasament(d) {
-  var body=document.getElementById('md-body');
-  var fid=_md.fixtureId;
-  var fix=d.fixture;
-  var lid=fix&&fix.league&&fix.league.id?fix.league.id:0;
-  var hid=fix&&fix.teams&&fix.teams.home&&fix.teams.home.id?fix.teams.home.id:_md.homeId;
-  var aid=fix&&fix.teams&&fix.teams.away&&fix.teams.away.id?fix.teams.away.id:_md.awayId;
-  // BUG #14 FIX: înainte de iulie = sezonul trecut; din iulie încolo = sezonul curent
-  var _seasonNow=new Date();
-  var _seasonFallback=_seasonNow.getMonth()<6?_seasonNow.getFullYear()-1:_seasonNow.getFullYear();
-  var season=fix&&fix.league&&fix.league.season?fix.league.season:_seasonFallback;
-
-  if(!lid){
-    body.innerHTML='<div class="empty"><div class="empty-icon">📊</div><div class="empty-t">Indisponibil</div><div class="empty-s">Liga nu a putut fi identificată</div></div>';
-    return;
-  }
-
-  // Use cache or fetch
-  var cacheKey=lid+'_'+season;
-  if(!_standingsCache[cacheKey]){
-    body.innerHTML='<div class="spinner"><div class="spin"></div></div>';
-    try{
-      var r=await fetch('/api/standings-data?league='+lid+'&season='+season+'&hid='+hid+'&aid='+aid);
-      var data2=await r.json();
-      if(data2.error)throw new Error(data2.error);
-      _standingsCache[cacheKey]=data2;
-    }catch(e){
-      body.innerHTML='<div class="empty"><div class="empty-icon">⚠️</div><div class="empty-t">Eroare</div><div class="empty-s">'+e.message+'</div></div>';
-      return;
-    }
-    // Check still on clasament tab and same fixture
-    if(_md.tabIdx!==4||_md.fixtureId!==fid)return;
-  }
-
-  var sd=_standingsCache[cacheKey];
-  var rows=sd.standings||[];
-  if(!rows.length){
-    body.innerHTML='<div class="empty"><div class="empty-icon">📊</div><div class="empty-t">Date indisponibile</div><div class="empty-s">Clasamentul nu este disponibil în baza de date și nu s-a putut prelua din API</div></div>';
-    return;
-  }
-
-  var homeId2=Number(hid),awayId2=Number(aid);
-  var homePoints=sd.homePoints,awayPoints=sd.awayPoints;
-  var isGroup=sd.source==='group';
-  var homeName=(fix&&fix.teams&&fix.teams.home&&fix.teams.home.name)||'Gazde';
-  var awayName=(fix&&fix.teams&&fix.teams.away&&fix.teams.away.name)||'Oaspeți';
-
-  var out='<div style="padding:0 0 8px"><div style="font-size:11px;color:var(--mu);margin-bottom:8px">'+
-    (fix&&fix.league?fix.league.name:'')+'<span style="float:right">Sezon '+season+'</span></div>';
-  if(isGroup&&sd.groupName){
-    out+='<div style="font-size:13px;font-weight:800;color:var(--gold,#f5c542);margin-bottom:8px">'+htmlEsc(sd.groupName)+'</div>';
-  }
-  out+='<div style="overflow-x:auto"><table class="standings-tbl">';
-  out+='<thead><tr><th>#</th><th class="tn">Echipă</th><th>J</th><th>V</th><th>E</th><th>Î</th><th>GF</th><th>GA</th><th>GD</th><th style="color:var(--ac)">Pct</th></tr></thead>';
-  out+='<tbody>';
-  rows.forEach(function(row){
-    var tid=Number(row.team_id);
-    var isHome=tid===homeId2,isAway=tid===awayId2;
-    var rowCls='';
-    if(isHome||isAway){
-      // BUG #15 FIX: guard explicit înainte de logica de comparare puncte
-      if(homePoints==null||awayPoints==null){
-        rowCls=isHome?'srow-home':'srow-away';
-      } else if(homePoints===awayPoints){
-        rowCls='srow-even';
-      } else if(isHome&&homePoints>awayPoints){
-        rowCls='srow-home';
-      } else if(isAway&&awayPoints>homePoints){
-        rowCls='srow-home';
-      } else {
-        rowCls='srow-away';
-      }
-    }
-    // Mod grupă: evidențiere pe culori fixe (verde=gazdă, portocaliu=oaspete),
-    // fără logica de comparare puncte specifică clasamentului general.
-    var rowStyle='';
-    if(isGroup){
-      rowCls='';
-      if(isHome)rowStyle='background:rgba(0,214,125,0.15)';
-      else if(isAway)rowStyle='background:rgba(255,165,0,0.15)';
-    }
-    var logoHtml=row.team_logo?'<img src="'+row.team_logo+'" width="16" height="16" style="vertical-align:middle;margin-right:4px;border-radius:2px" onerror="this.style.display=\'none\'">':'';
-    var bold=isHome||isAway?'font-weight:800;':'';
-    out+='<tr class="'+rowCls+'"'+(rowStyle?' style="'+rowStyle+'"':'')+'>';
-    out+='<td style="color:var(--mu)">'+row.rank+'</td>';
-    out+='<td class="tn" style="'+bold+'">'+logoHtml+htmlEsc(row.team_name||'')+'</td>';
-    out+='<td>'+row.played+'</td><td>'+row.win+'</td><td>'+row.draw+'</td><td>'+row.lose+'</td>';
-    out+='<td>'+row.goals_for+'</td><td>'+row.goals_against+'</td>';
-    out+='<td style="color:'+(Number(row.goals_diff)>=0?'#22c55e':'#ef4444')+'">'+
-      (Number(row.goals_diff)>0?'+':'')+row.goals_diff+'</td>';
-    out+='<td style="font-weight:800;color:var(--ac)">'+row.points+'</td>';
-    out+='</tr>';
-  });
-  out+='</tbody></table></div>';
-  // Legend
-  out+='<div style="display:flex;gap:12px;font-size:10px;color:var(--mu);margin-top:8px;flex-wrap:wrap">';
-  if(isGroup){
-    out+='<span>🟢 '+htmlEsc(homeName)+'</span>';
-    out+='<span>🟡 '+htmlEsc(awayName)+'</span>';
-  }else{
-    out+='<span><span style="display:inline-block;width:10px;height:10px;background:rgba(34,197,94,.3);border-radius:2px;margin-right:4px"></span>Echipă în avantaj</span>';
-    out+='<span><span style="display:inline-block;width:10px;height:10px;background:rgba(239,68,68,.2);border-radius:2px;margin-right:4px"></span>Echipă în dezavantaj</span>';
-    out+='<span><span style="display:inline-block;width:10px;height:10px;background:rgba(245,158,11,.15);border-radius:2px;margin-right:4px"></span>Egal</span>';
-  }
-  out+='</div>';
-  out+='</div>';
-  body.innerHTML=out;
-}
-
 // ══════════════════════════════════════════════════════════════════════════
 // PAGINA DE ECHIPĂ — refolosită din pagina de meci (tap pe logo/nume echipă).
 // Folosește EXCLUSIV clasele CSS existente (md-overlay, md-tabs, md-tab,
@@ -3519,6 +2269,7 @@ function tpClose(){
 function tpTab(idx){
   _tp.tabIdx=idx;
   document.querySelectorAll('#tp-overlay .md-tab').forEach(function(t,i){t.classList.toggle('active',i===idx);});
+  mdxTabView('tp-overlay');
   tpRender();
 }
 
@@ -3557,12 +2308,10 @@ function tpRender(){
 
 // Antet reutilizabil: logo + nume + ligă + loc (clasele md-section existente).
 function tpHeaderHtml(m){
-  var loc=m.rank?('Locul '+m.rank):'';
+  var loc=m.rank?('locul '+m.rank):'';
   var sub=(m.leagueName||'')+(m.season?(' · '+m.season):'')+(loc?(' · '+loc):'');
-  var logo=m.logo?'<img src="'+m.logo+'" width="40" height="40" style="border-radius:6px;object-fit:contain;vertical-align:middle;margin-right:10px" onerror="this.style.display=\'none\'">':'';
-  return '<div class="md-section"><div style="display:flex;align-items:center">'+logo+
-    '<div><div style="font-size:16px;font-weight:800">'+htmlEsc(m.teamName||'Echipă')+'</div>'+
-    '<div style="font-size:11px;color:var(--mu);margin-top:2px">'+htmlEsc(sub)+'</div></div></div></div>';
+  return '<div class="mdx-team">'+tLogo({logo:m.logo,name:m.teamName,id:m.teamId},52)+
+    '<div><b>'+htmlEsc(m.teamName||'Echipă')+'</b><small>'+htmlEsc(sub)+'</small></div></div>';
 }
 
 function tpRenderJucatori(d){
@@ -3615,11 +2364,11 @@ function tpRenderForma(d){
   // Rezumat V-E-I din meciurile afișate (result e W/D/L, ca badge-urile existente)
   var w=0,dr=0,l=0;
   form.forEach(function(f){if(f.result==='W')w++;else if(f.result==='D')dr++;else l++;});
-  out+='<div class="md-section"><div class="md-section-title">Ultimele '+form.length+' meciuri ('+w+'V '+dr+'E '+l+'I)</div>';
+  out+='<div class="md-section"><div class="md-section-title">Ultimele '+form.length+' meciuri <small>'+w+' V · '+dr+' E · '+l+' Î</small></div>';
   form.forEach(function(f){
     var dt=f.date?new Date(f.date).toLocaleDateString('ro-RO',{day:'2-digit',month:'2-digit'}):'';
     out+='<div class="md-form-row">';
-    out+='<div class="md-form-badge '+f.result+'">'+f.result+'</div>';
+    out+='<div class="md-form-badge '+f.result+'">'+mdxRes(f.result)+'</div>';
     out+='<div class="md-form-score">'+htmlEsc(f.score)+'</div>';
     out+='<div class="md-form-opp">'+(f.home?'acasă':'deplasare')+' vs '+htmlEsc(f.opponent)+'</div>';
     out+='<div class="md-form-date">'+dt+'</div>';
@@ -3638,22 +2387,7 @@ function tpRenderClasament(d){
     body.innerHTML=out;return;
   }
   var myId=Number(d.meta&&d.meta.teamId);
-  out+='<div style="overflow-x:auto"><table class="standings-tbl">';
-  out+='<thead><tr><th>#</th><th class="tn">Echipă</th><th>J</th><th>V</th><th>E</th><th>Î</th><th>GF</th><th>GA</th><th>GD</th><th style="color:var(--ac)">Pct</th></tr></thead><tbody>';
-  rows.forEach(function(row){
-    var isMe=Number(row.team_id)===myId;
-    var logoHtml=row.team_logo?'<img src="'+row.team_logo+'" width="16" height="16" style="vertical-align:middle;margin-right:4px;border-radius:2px" onerror="this.style.display=\'none\'">':'';
-    out+='<tr class="'+(isMe?'srow-home':'')+'">';
-    out+='<td style="color:var(--mu)">'+row.rank+'</td>';
-    out+='<td class="tn" style="'+(isMe?'font-weight:800;':'')+'">'+logoHtml+htmlEsc(row.team_name||'')+'</td>';
-    out+='<td>'+row.played+'</td><td>'+row.win+'</td><td>'+row.draw+'</td><td>'+row.lose+'</td>';
-    out+='<td>'+row.goals_for+'</td><td>'+row.goals_against+'</td>';
-    out+='<td style="color:'+(Number(row.goals_diff)>=0?'#22c55e':'#ef4444')+'">'+(Number(row.goals_diff)>0?'+':'')+row.goals_diff+'</td>';
-    out+='<td style="font-weight:800;color:var(--ac)">'+row.points+'</td>';
-    out+='</tr>';
-  });
-  out+='</tbody></table></div>';
-  out+='<div style="display:flex;gap:12px;font-size:10px;color:var(--mu);margin-top:8px"><span><span style="display:inline-block;width:10px;height:10px;background:rgba(34,197,94,.3);border-radius:2px;margin-right:4px"></span>Echipa curentă</span></div>';
+  out+=mdxTable(rows,[myId]);
   body.innerHTML=out;
 }
 
@@ -3665,23 +2399,17 @@ function tpRenderStatistici(d){
     out+='<div class="empty"><div class="empty-icon">📊</div><div class="empty-t">Statistici indisponibile</div><div class="empty-s">Niciun meci finalizat în istoricul echipei</div></div>';
     body.innerHTML=out;return;
   }
-  out+='<div class="md-section"><div class="md-section-title">Statistici (toate meciurile finalizate)</div>';
+  out+='<div class="md-section"><div class="md-section-title">Statistici<small>toate meciurile terminate</small></div>';
   out+='<div class="league-profile">';
   function rowKV(label,val){return '<div class="lp-row"><span class="lp-label">'+label+'</span><span class="lp-val">'+val+'</span></div>';}
-  out+=rowKV('🎮 Meciuri jucate',s.played);
-  out+=rowKV('⚽ Goluri marcate',s.gf+(s.gfPerGame!=null?' ('+s.gfPerGame+'/meci)':''));
-  out+=rowKV('🥅 Goluri primite',s.ga+(s.gaPerGame!=null?' ('+s.gaPerGame+'/meci)':''));
-  out+=rowKV('🛡️ Clean sheets',s.cleanSheets);
-  out+=rowKV('🚫 Meciuri fără gol marcat',s.failedToScore);
+  out+=rowKV('Meciuri jucate',s.played);
+  out+=rowKV('Goluri marcate',s.gf+(s.gfPerGame!=null?' ('+s.gfPerGame+'/meci)':''));
+  out+=rowKV('Goluri primite',s.ga+(s.gaPerGame!=null?' ('+s.gaPerGame+'/meci)':''));
+  out+=rowKV('Meciuri fără gol primit',s.cleanSheets);
+  out+=rowKV('Meciuri fără gol marcat',s.failedToScore);
   out+='</div></div>';
   if(s.teamStrength!=null){
-    var col=s.teamStrength>=70?'#22c55e':s.teamStrength>=50?'#f59e0b':'#ef4444';
-    out+='<div class="md-section"><div class="md-section-title">Putere Echipă</div>';
-    out+='<div class="pi-team"><div class="pi-team-name">'+htmlEsc((d.meta&&d.meta.teamName)||'Echipă')+'</div>';
-    out+='<div class="pi-str-val" style="color:'+col+'">'+s.teamStrength+'</div>';
-    out+='<div class="pi-str-bar"><div class="pi-str-fill" style="width:'+s.teamStrength+'%"></div></div></div>';
-    out+='<div style="font-size:10px;color:var(--mu);margin-top:6px">Calculată din rating/goluri/pase/șuturi jucători (sursa score7, citită).</div>';
-    out+='</div>';
+    out+=mdxH('Puterea echipei','din rating, goluri, pase și șuturi')+mdxBar('Putere',s.teamStrength,{raw:1});
   }
   body.innerHTML=out;
 }

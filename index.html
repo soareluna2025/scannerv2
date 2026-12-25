@@ -26,6 +26,7 @@
 <link rel="stylesheet" href="/css/simulator.css">
 <link rel="stylesheet" href="/css/transmit.css">
 <link rel="stylesheet" href="/css/ponturi.css">
+<link rel="stylesheet" href="/css/meci.css">
 <!-- Strat DESKTOP — DOAR @media (min-width:1024px+); mobilul rămâne neatins. Load ultimul (override). -->
 <link rel="stylesheet" href="/css/desktop.css">
 </head>
@@ -164,20 +165,20 @@
 </main>
 
 <!-- MATCH DETAIL OVERLAY -->
-<div class="md-overlay" id="md-overlay">
+<div class="md-overlay mdx" id="md-overlay">
   <div class="md-hdr">
-    <button class="md-close" onclick="mdClose()">←</button>
-    <div class="md-title" id="md-title">Detalii meci</div>
+    <button class="md-close" onclick="mdClose()" aria-label="Înapoi">←</button>
+    <div class="dp-ttl"><b id="md-title">Detalii meci</b><small id="md-sub"></small></div>
     <div style="width:36px;display:flex;align-items:center;justify-content:center"><span id="md-live-ind" style="display:none;width:8px;height:8px;border-radius:50%;background:#ef4444;animation:livePulse 1s infinite"></span></div>
   </div>
   <div class="md-tabs">
-    <button class="md-tab active" style="order:-2" onclick="mdTab(0)">SUMAR</button>
-    <button class="md-tab" onclick="mdTab(1)">FORMAȚII</button>
-    <button class="md-tab" onclick="mdTab(2)">JUCĂTORI</button>
-    <button class="md-tab" onclick="mdTab(3)">FORMĂ</button>
-    <button class="md-tab" onclick="mdTab(4)">CLASAMENT</button>
-    <button class="md-tab" onclick="mdTab(5)">STATISTICI</button>
-    <button class="md-tab" id="md-tab-ml" style="display:none;order:-1" onclick="mdTab(6)">🤖 ML</button>
+    <button class="md-tab active" style="order:-2" onclick="mdTab(0)">Sumar</button>
+    <button class="md-tab" onclick="mdTab(1)">Formații</button>
+    <button class="md-tab" onclick="mdTab(2)">Jucători</button>
+    <button class="md-tab" onclick="mdTab(3)">Formă</button>
+    <button class="md-tab" onclick="mdTab(4)">Clasament</button>
+    <button class="md-tab" onclick="mdTab(5)">Statistici</button>
+    <button class="md-tab" id="md-tab-ml" style="display:none;order:-1" onclick="mdTab(6)">ML</button>
   </div>
   <div class="md-body" id="md-body">
     <div class="spinner"><div class="spin"></div></div>
@@ -185,17 +186,16 @@
 </div>
 
 <!-- TEAM PAGE OVERLAY — refolosește clasele md-* (același UI ca pagina de meci) -->
-<div class="md-overlay" id="tp-overlay">
+<div class="md-overlay mdx" id="tp-overlay">
   <div class="md-hdr">
     <button class="md-close" onclick="tpClose()">←</button>
-    <div class="md-title" id="tp-title">Echipă</div>
-    <div style="width:36px"></div>
+    <div class="dp-ttl"><b id="tp-title">Echipă</b></div>
   </div>
   <div class="md-tabs">
-    <button class="md-tab active" onclick="tpTab(0)">JUCĂTORI</button>
-    <button class="md-tab" onclick="tpTab(1)">FORMĂ</button>
-    <button class="md-tab" onclick="tpTab(2)">CLASAMENT</button>
-    <button class="md-tab" onclick="tpTab(3)">STATISTICI</button>
+    <button class="md-tab active" onclick="tpTab(0)">Jucători</button>
+    <button class="md-tab" onclick="tpTab(1)">Formă</button>
+    <button class="md-tab" onclick="tpTab(2)">Clasament</button>
+    <button class="md-tab" onclick="tpTab(3)">Statistici</button>
   </div>
   <div class="md-body" id="tp-body">
     <div class="spinner"><div class="spin"></div></div>
@@ -457,6 +457,7 @@
   </button>
 </nav>
 <script src="/js/app-state.js"></script>
+<script src="/js/meci.js"></script>
 <script src="/js/app-ui.js"></script>
 <script src="/js/app-live.js"></script>
 <script src="/js/simulator.js"></script>
