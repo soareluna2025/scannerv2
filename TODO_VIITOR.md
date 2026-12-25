@@ -17,6 +17,15 @@
 7. [ ] **26.12.2026 — 1/X/2 nu dă 100% pe server** (notat 25.12 la cererea lui Vlad). Cauza: `api/enrich.js` ajustează după Poisson doar `homeWin` (amestec ELO, arbitru), fără `draw`/`awayWin` → suma 103–104.
    Făcut 25.12: doar AFIȘAREA e corectată (`p1x2` în `app-state.js`: „1” rămâne, X și 2 împart restul). De decis: (a) corecția și pe server — schimbă intrările ML și datele salvate, deci întâi măsurătoare Brier before/after, out-of-sample;
    (b) cartonașul (formula veche + ELO) și detaliile meciului (λ v2) arată 1/X/2 diferite — alegem o singură sursă; (c) de verificat dacă asta explică observația din 2b, că λ clasic brut bate 1X2 din aplicație.
+8. [ ] **26.12.2026 — ISTORIC / calibrare** (notat 25.12 la cererea lui Vlad, din capturile lui și ieșirile de pe server).
+   (a) **`api/cron/calibrate-live.js` numără greșit 0–0**: un meci fără evenimente în `match_events` are 0 goluri la orice minut, deci intră la „0–0” chiar dacă s-a terminat 3–1. Semn: 0–0 la 61–75' → Over 1.5 „76%” (N=14.723 din max. 20.000), egal cu 0–15' (77%).
+   Reparația: se sar meciurile la care numărul golurilor din evenimente ≠ scorul final; scorul la minut după `team_id`, nu împărțit proporțional; `ORDER BY match_date DESC` înainte de `LIMIT`; de adăugat over05.
+   Unde se vede acum: ecranul meciului LIVE (`liveCalibrate`, `calcPatternAdjusted`) la scor 0–0. Doar afișare, NU scoring. De verificat și cine mai citește tabela (`api/ml-predict.js`, `ml/calibrate.py`).
+   (b) **Over 0.5 e copia lui Over 1.5** (`recalibrate-tables.js`: `goals_total_0.5` pe `over15_prob`/`over15`) → calibrare reală pe Over 0.5.
+   (c) Calibrare 24.12 (12.040 predicții), model → real: Over 1.5 (Brier 0,182): 60–70→71, 70–80→76, 80–90→81 = bun. Over 2.5 (0,246): 60–70→59, 70–80→65, 80–90→72 = exagerează. GG (0,253): 60–70→57, 70–80→58 = nu separă meciurile.
+   Pe ligi, Over 1.5: goluri multe 0,136 / medii 0,182 / puține 0,240 (acolo 80–90 → 68).
+   (d) λ v2 vs Over 0.5, meciuri din 01.12 (total/0–0): <2.0 202/22; 2.0–2.49 644/58; 2.5–2.89 696/58; 2.9–3.29 497/22; 3.3+ 402/8. Adică λ≥2.9: 899/30 (3,3%), sub 2.9: 1.542/138 (8,9%). Pragul 2.9 rămâne.
+   (e) De rulat: șansa de gol când e încă 0–0 la minutul 15…60, pe λ (prag ~89% pentru cumpărat la 88c și vândut la 99c).
 
 Mai târziu, fără dată: dispecerul cron → `items_processed` (secțiunea 4), cele 2 rânduri false din `fixtures_history` (doar dacă se repetă), probabilitățile 1X2 din aplicație (λ clasic brut le bate — de investigat), verificatorul de tabele zilnic din cron.
 
