@@ -78,7 +78,7 @@
 <style>
   .dp-ticker{overflow:hidden;position:sticky;top:0;z-index:60;cursor:pointer;
     background:#03170f;border-bottom:1px solid rgba(0,214,125,.25);white-space:nowrap}
-  .dp-track{display:inline-block;white-space:nowrap;padding:7px 0;
+  .dp-track{display:inline-block;vertical-align:top;line-height:20px;white-space:nowrap;padding:7px 0;
     animation:dp-scroll 45s linear infinite;will-change:transform}
   .dp-ticker:hover .dp-track{animation-play-state:paused}
   .dp-item{font-size:12px;font-weight:700;color:#00D67D;padding:0 4px}
@@ -134,11 +134,12 @@
   <!-- TAB: PRE-MECI -->
   <div class="tab-content" id="tab-pre">
     <!-- Date picker (Calendar) — navigare orice zi (trecut/azi/viitor) -->
-    <div id="pm-datebar" style="display:flex;gap:4px;padding:6px 4px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none"></div>
-    <!-- Toolbar cu butoane (sub wr-bar sticky) -->
-    <div id="pm-toolbar" style="display:flex;gap:6px;padding-bottom:6px">
-      <button onclick="loadPM()" id="btn-pm" style="flex:1;background:#22c55e;color:#000;border:none;padding:9px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer">Încarcă Pre-meci</button>
-      <button onclick="loadTopOpps()" id="btn-topopps" style="flex:1;background:#fff;color:#000;border:none;padding:9px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer">📊 Top Oportunități</button>
+    <div id="pm-datebar"></div>
+    <!-- Un singur rând: număr meciuri · Top oportunități · Reîncarcă (25.12.2026, stil în ponturi.css) -->
+    <div id="pm-toolbar">
+      <div id="pm-count"></div>
+      <button onclick="loadTopOpps()" id="btn-topopps"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9M15 6h6v6"/></svg><span>Top oportunități</span></button>
+      <button onclick="pmReload()" id="btn-pm" aria-label="Încarcă Pre-meci"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6M20 4v7h-7"/></svg><span>Încarcă</span></button>
     </div>
     <div id="top-opps-panel" style="display:none;padding:8px 12px"></div>
     <div id="pm-body">

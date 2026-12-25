@@ -378,7 +378,7 @@ function buildLeagueHeader(group, storageKey){
   h+='<span class="league-group-country">'+htmlEsc(country)+'</span>';
   h+='<span class="league-group-name">'+htmlEsc(group.leagueName)+'</span>';
   h+=ind;
-  h+='<span class="league-group-count">'+group.matches.length+' meciuri</span>';
+  h+='<span class="league-group-count">'+group.matches.length+(group.matches.length===1?' meci':' meciuri')+'</span>';
   h+='<span class="league-group-chevron">▼</span>';
   h+='</div>';
   return { html:h, collapsed:collapsed };
@@ -557,9 +557,14 @@ function enrichUrl(hid,aid,m){
   return u;
 }
 
+// Rândul de sus din Pre-meci: numărul de meciuri (stânga) și butonul Reîncarcă (după prima încărcare rămâne doar săgeata).
+function _pmCount(h){var e=document.getElementById('pm-count');if(e)e.innerHTML=h||'';}
+// Pe altă zi decât azi se reîncarcă ziua aleasă (loadPM afișează doar azi).
+function pmReload(){if(typeof PM_DATE==='string'&&PM_DATE&&PM_DATE!==pmTodayStr())return pmLoadDate(PM_DATE);return loadPM();}
+function _pmBtn(b,busy){b.disabled=busy;b.classList.add('ic');b.classList.toggle('busy',busy);b.setAttribute('aria-label',busy?'Se încarcă':'Reîncarcă');}
 async function loadPM(){
   var btn=document.getElementById('btn-pm');
-  btn.textContent='Se încarcă...';btn.disabled=true;
+  _pmBtn(btn,true);_pmCount('se încarcă…');
   var body=document.getElementById('pm-body');
   body.innerHTML='<div class="spinner"><div class="spin"></div></div>';
   _pmMatches=[];_pmEnrich={};
@@ -572,11 +577,11 @@ async function loadPM(){
     console.log('[loadPM] matches found:', raw.length);
     if(!raw.length){
       body.innerHTML='<div class="empty"><div class="empty-icon">📅</div><div class="empty-t">Niciun meci</div><div class="empty-s">API a returnat 0 meciuri'+(d.error?' — '+d.error:'')+'</div></div>';
-      btn.textContent='Reîncarcă';btn.disabled=false;return;
+      _pmBtn(btn,false);return;
     }
     _pmMatches=raw.sort(function(a,b){return new Date(a.fixture.date)-new Date(b.fixture.date);});
     renderPM();
-    btn.textContent='Reîncarcă';btn.disabled=false;
+    _pmBtn(btn,false);
     // Lazy enrich: batches of 5, max 100 matches.
     // PERFORMANCE: renderPM() rebuilds DOM pentru ~120 cards — costisitor.
     // Apelat dupa fiecare batch (20 ori) blocheaza UI cand se acumuleaza date.
@@ -617,7 +622,7 @@ async function loadPM(){
   }catch(e){
     console.error('[loadPM] error:', e);
     body.innerHTML='<div class="empty"><div class="empty-icon">⚠️</div><div class="empty-t">Eroare</div><div class="empty-s">'+e.message+'</div></div>';
-    btn.textContent='Reîncarcă';btn.disabled=false;
+    _pmBtn(btn,false);
   }
 }
 
@@ -628,9 +633,10 @@ async function loadPM(){
 // - cota minima afisata per pariu
 async function loadTopOpps(){
   var btn=document.getElementById('btn-topopps');
+  var lbl=btn.querySelector('span')||btn;
   var panel=document.getElementById('top-opps-panel');
-  if(panel.style.display!=='none'){panel.style.display='none';btn.textContent='📊 Top Oportunități';return;}
-  btn.textContent='Se încarcă...';btn.disabled=true;
+  if(panel.style.display!=='none'){panel.style.display='none';lbl.textContent='Top oportunități';return;}
+  lbl.textContent='Se încarcă…';btn.disabled=true;
   panel.style.display='block';
   panel.innerHTML='<div class="spinner"><div class="spin"></div></div>';
 
@@ -638,7 +644,7 @@ async function loadTopOpps(){
     // Asigura ca avem meciuri si enrich incarcat (fara await pe loadPM care e long-running)
     if(!_pmMatches.length){
       panel.innerHTML='<div style="padding:14px;text-align:center;color:var(--mu);font-size:12px">📥 Apas&#259; mai &icirc;nt&#226;i „&Icirc;ncarc&#259; Pre-meci" sus pentru a popula datele, apoi reia.</div>';
-      btn.textContent='📊 Top Oportunități';btn.disabled=false;return;
+      lbl.textContent='Top oportunități';btn.disabled=false;return;
     }
     // Asteapta ca enrich-ul sa acumuleze cel putin 10 meciuri analizate (max 6s)
     var t0=Date.now();
@@ -758,7 +764,7 @@ async function loadTopOpps(){
     Object.keys(groups).forEach(function(k){totalPicks+=groups[k].picks.length;});
     if(!totalPicks){
       panel.innerHTML='<div class="empty" style="padding:12px"><div class="empty-icon">📊</div><div class="empty-t">Nicio oportunitate &gt; 70%</div><div class="empty-s">Niciun meci nu indeplineste pragul calibrat. Apasa „Incarca Pre-meci" pentru a actualiza datele.</div></div>';
-      btn.textContent='📊 Top Oportunități';btn.disabled=false;return;
+      lbl.textContent='Top oportunități';btn.disabled=false;return;
     }
 
     var html='<div style="padding:4px 0 8px">';
@@ -800,10 +806,10 @@ async function loadTopOpps(){
     });
     html+='</div>';
     panel.innerHTML=html;
-    btn.textContent='✕ Închide Oportunități';btn.disabled=false;
+    lbl.textContent='✕ Închide';btn.disabled=false;
   }catch(e){
     panel.innerHTML='<div class="empty" style="padding:12px"><div class="empty-icon">⚠️</div><div class="empty-t">Eroare</div><div class="empty-s">'+e.message+'</div></div>';
-    btn.textContent='📊 Top Oportunități';btn.disabled=false;
+    lbl.textContent='Top oportunități';btn.disabled=false;
   }
 }
 
@@ -835,7 +841,7 @@ function renderPM(){
     ? _pmMatches.filter(function(m){return m.fixture&&m.fixture.date&&_localDay(m.fixture.date)===_selDay;})
     : _pmMatches.slice();
   var total=_pmDay.length;
-  if(!total){body.innerHTML='<div class="empty"><div class="empty-icon">📅</div><div class="empty-t">Niciun meci</div></div>';return;}
+  if(!total){_pmCount('');body.innerHTML='<div class="empty"><div class="empty-icon">📅</div><div class="empty-t">Niciun meci</div></div>';return;}
   var ec=function(v){return v==null?'#888':v>=70?'#22c55e':v>=50?'#f59e0b':'#ef4444';};
   // Calculate TOP PICK threshold (top 25% by over15Prob)
   var probs=Object.values(_pmEnrich).map(function(e){return e.over15Prob||0;}).sort(function(a,b){return b-a;});
@@ -845,8 +851,8 @@ function renderPM(){
     return new Date(a.fixture.date)-new Date(b.fixture.date);
   });
   var analyzedCount=Object.keys(_pmEnrich).length;
-  var pendingTxt=analyzedCount<total?' · <span style="opacity:.6">⏳ '+(total-analyzedCount)+' neanalizate</span>':'';
-  var html='<div class="pm-summary"><span class="pm-summary-t">'+total+' meciuri · '+analyzedCount+' analizate'+pendingTxt+'</span></div>';
+  _pmCount('<b>'+total+(total===1?' meci':' meciuri')+'</b> '+(analyzedCount<total?analyzedCount+' analizate':'toate analizate'));
+  var html='';
   // Builder per-meci (markup pm-card existent, neschimbat) — întoarce HTML string.
   function buildPmCard(m){
     var fid=m.fixture&&m.fixture.id;
@@ -875,7 +881,7 @@ function renderPM(){
     o+='<div class="pk-mid"><div class="pk-teams">'+team(m.teams&&m.teams.home,hn)+team(m.teams&&m.teams.away,an)+'</div>';
     if(enr){
       var cs=enr.confidenceScore;
-      o+='<div class="pk-pr pmk-pr"><small>ÎNCREDERE</small><b style="color:'+(cs==null?'var(--mu2)':cs>=70?'#22c55e':cs>=55?'var(--gold)':'#ef4444')+'">'+(cs==null?'—':cs+'%')+'</b><small>'+_lamV2Span(fid,'','λ ','λ —')+'</small></div></div>';
+      o+='<div class="pk-pr pmk-pr"><small>ÎNCREDERE</small><b style="color:'+(cs==null?'var(--mu2)':cs>=70?'#22c55e':cs>=55?'#f59e0b':'#ef4444')+'">'+(cs==null?'—':cs+'%')+'</b><small>'+_lamV2Span(fid,'','λ ','λ —')+'</small></div></div>';
       o+='<div class="pmk-st4">'+stat('Over 1.5',enr.over15Prob)+stat('GG',enr.ggProb)+stat('Gazde',enr.homeScoreRate)+stat('Oaspeți',enr.awayScoreRate)+'</div>';
       var x=p1x2(enr),hasStr=enr.teamStrengthHome!=null||enr.teamStrengthAway!=null;
       if(pmB||x||hasStr){
@@ -915,7 +921,7 @@ function renderPM(){
 // competiție din /api/matches-history. Tap pe meci (NS/LIVE/FT) → mdOpen existent.
 var PM_DATE = null;            // YYYY-MM-DD curent selectat
 var _pmHistData = null;
-var _PM_DAYS_RO = ['DU','LU','MA','MI','JO','VI','SA'];
+var _PM_DAYS_RO = ['DU','LU','MA','MI','JO','VI','SÂ'];
 
 function pmTodayStr(){
   var t = new Date();
@@ -960,6 +966,7 @@ function pmBuildDateBar(){
 async function pmLoadDate(dateStr){
   PM_DATE = dateStr;
   pmBuildDateBar();
+  _pmCount('');
   var body = document.getElementById('pm-body');
   body.innerHTML = '<div class="spinner"><div class="spin"></div></div>';
   try {
@@ -1136,7 +1143,7 @@ function pmRenderHistory(data){
     html += '<span style="color:var(--mu)">·</span>';
     html += '<span class="pm-group-league">' + htmlEsc(grp.league_name || '?') + '</span>';
     html += leagueLogo;
-    html += '<span class="pm-group-cup">' + grp.matches.length + ' meciuri</span>';
+    html += '<span class="pm-group-cup">' + grp.matches.length + (grp.matches.length === 1 ? ' meci' : ' meciuri') + '</span>';
     html += '<span class="pm-group-chev" id="pmgc_' + lid + '">' + (collapsed ? '▼' : '▲') + '</span>';
     html += '</div>';
     html += '<div class="pm-group-body">';
