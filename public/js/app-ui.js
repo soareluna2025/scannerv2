@@ -976,8 +976,6 @@ var pmN=_pmDay.filter(function(m){return m.polymarket_slug;}).length;
     var sh=m.fixture&&m.fixture.status&&m.fixture.status.short||'NS';
     var played=['FT','AET','PEN','1H','2H','HT','ET','BT','P','LIVE'].indexOf(sh)>=0;
     var team=function(t,n){return '<div class="pk-team"><span class="pk-ico">'+tLogo(t,26)+'</span><span>'+htmlEsc(n)+'</span></div>';};
-    var stat=function(l,v){var n=v==null?null:Math.round(v);
-      return '<div><small>'+l+'</small><b style="color:'+ec(v)+'">'+(n==null?'—':n+'%')+'</b><i><em style="width:'+Math.min(n||0,100)+'%;background:'+ec(v)+'"></em></i></div>';};
     var pmB=m.polymarket_slug?'<a href="'+pmUrl(m.polymarket_slug)+'" target="_blank" rel="noopener" onclick="event.stopPropagation();return pmOpen(event,this)" class="pk-pm"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"><path d="M4 5l16-2v8L4 13zM4 13l16-2v8L4 21z"/></svg>Polymarket<svg width="10" height="10" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#22c55e"/><path d="M6.5 12.5l3.5 3.5 7.5-8" fill="none" stroke="#fff" stroke-width="3"/></svg></a>':'';
     var o='<div class="pm-card pk pmk" onclick="mdOpen('+fid+','+hid+','+aid+',this)" style="cursor:pointer">';
     o+='<div class="pk-top"><span class="pmk-t">'+kickoff+'</span>'
@@ -988,7 +986,7 @@ var pmN=_pmDay.filter(function(m){return m.polymarket_slug;}).length;
     if(enr){
       var cs=enr.confidenceScore;
       o+='<div class="pk-pr pmk-pr"><small>ÎNCREDERE</small><b style="color:'+(cs==null?'var(--mu2)':cs>=70?'#22c55e':cs>=55?'#f59e0b':'#ef4444')+'">'+(cs==null?'—':cs+'%')+'</b><small>'+_lamV2Span(fid,'','λ ','λ —')+'</small>'+_lam05Span(fid)+'</div></div>';
-      o+='<div class="pmk-st4">'+stat('Over 1.5',enr.over15Prob)+stat('GG',enr.ggProb)+stat('Gazde',enr.homeScoreRate)+stat('Oaspeți',enr.awayScoreRate)+'</div>';
+      o+='<div class="pmk-st4" data-st4="'+fid+'">'+_st4Html(fid)+'</div>';
       var hasStr=enr.teamStrengthHome!=null||enr.teamStrengthAway!=null;
       o+='<div class="pmk-bot">'+pmB
         +'<span class="pmk-x" data-x12="'+fid+'">'+_x12Html(fid)+'</span>'
@@ -3058,7 +3056,17 @@ function _x12Html(fid){
   var x=_lamV2Total(fid)==null?null:p1x2(_mdV2Stats({},fid));
   return x?'<span>1 <b>'+x.h+'%</b></span><span>X <b>'+x.d+'%</b></span><span>2 <b>'+x.a+'%</b></span>':'';
 }
+// Over 1.5, GG, Gazde/Oaspeți marchează, tot din λ v2 (măsurat 25.12.2026 pe 2.291 meciuri, Brier formula veche → λ v2:
+// Over 1.5 0,181→0,178, GG 0,254→0,249, Gazde 0,175→0,171, Oaspeți 0,212→0,207). Fără λ v2: „—”.
+// TOP PICK, sortarea și Top oportunități folosesc în continuare datele din enrich, neschimbate.
+function _st4Html(fid){
+  var e=_lamV2Total(fid)==null?{}:_mdV2Stats({},fid),st=function(l,v){
+    var c=v==null?'var(--mu2)':v>=70?'#22c55e':v>=50?'#f59e0b':'#ef4444';
+    return '<div><small>'+l+'</small><b style="color:'+c+'">'+(v==null?'—':v+'%')+'</b><i><em style="width:'+Math.min(v||0,100)+'%;background:'+c+'"></em></i></div>';};
+  return st('Over 1.5',e.over15Prob)+st('GG',e.ggProb)+st('Gazde',e.homeScoreRate)+st('Oaspeți',e.awayScoreRate);
+}
 function _lamV2Paint(){
+  document.querySelectorAll('[data-st4]').forEach(function(e){e.innerHTML=_st4Html(e.getAttribute('data-st4'));});
   document.querySelectorAll('[data-x12]').forEach(function(e){e.innerHTML=_x12Html(e.getAttribute('data-x12'));});
   document.querySelectorAll('[data-o05]').forEach(function(e){e.textContent=_lam05Txt(e.getAttribute('data-o05'));});
   var els=document.querySelectorAll('[data-lamv2]');

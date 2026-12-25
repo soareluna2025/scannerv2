@@ -1,4 +1,4 @@
-const CACHE_NAME = 'alohascan-v60'; // bump (1/X/2 din λ v2 pe Pre-meci, 25.12.2026): SW network-first pt HTML/JS/CSS + rezilienta live
+const CACHE_NAME = 'alohascan-v61'; // bump (toate procentele de pe Pre-meci din λ v2, 25.12.2026): SW network-first pt HTML/JS/CSS + rezilienta live
 
 // External API hostnames — never intercept these
 const BYPASS_HOSTS = [
