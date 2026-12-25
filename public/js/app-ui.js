@@ -384,6 +384,29 @@ function buildLeagueHeader(group, storageKey){
   return { html:h, collapsed:collapsed };
 }
 
+// Rândul de ligă din PRE-MECI (25.12.2026): nume; țară + ora primului meci care urmează; etichete; număr meciuri.
+// Albastru = meciuri pe Polymarket; „TOP n" = meciuri TOP PICK; fără TOP PICK, „75%+"/„60%+" = cea mai mare încredere din ligă.
+// Clasele/atributele comune rămân (toggleLeagueGroup funcționează la fel). LIVE folosește în continuare buildLeagueHeader.
+var PM_ICON='<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><path d="M4 5l16-2v8L4 13zM4 13l16-2v8L4 21z"/></svg>';
+function buildPmLeagueRow(group){
+  var collapsed=localStorage.getItem('pm_collapse_'+group.leagueId)!=='0';
+  var ms=group.matches,now=Date.now();
+  var top=ms.filter(function(m){return m._topPick;}).length;
+  var pm=ms.filter(function(m){return m.polymarket_slug;}).length;
+  var next=ms.filter(function(m){return new Date(m.fixture.date).getTime()>now;})[0]||ms[0];
+  var d=new Date(next.fixture.date),t=isNaN(d.getTime())?'':d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  var flag=(typeof countryToFlag==='function'?countryToFlag(group.country,22):'')||'🏳️';
+  var c=group.maxConfidence;
+  var tag=top?'<span class="lgr-p top">TOP '+top+'</span>':c>=75?'<span class="lgr-p top">75%+</span>':c>=60?'<span class="lgr-p mid">60%+</span>':'';
+  var h='<div class="league-group-header lgr'+(collapsed?'':' expanded')+'" data-lid="'+group.leagueId+'" onclick="toggleLeagueGroup(this,\'pm_collapse_\','+group.leagueId+')">'
+    +'<span class="league-group-flag">'+flag+'</span>'
+    +'<span class="lgr-n"><b>'+htmlEsc(group.leagueName)+'</b><small>'+htmlEsc(group.country==='OTHER'?'Altele':group.country.replace(/-/g,' '))+(t?' · <i>'+t+'</i>':'')+'</small></span>'
+    +(pm?'<span class="lgr-p pm" aria-label="'+pm+' pe Polymarket">'+PM_ICON+pm+'</span>':'')+tag
+    +'<span class="lgr-c" aria-label="'+ms.length+(ms.length===1?' meci':' meciuri')+'">'+ms.length+'</span>'
+    +'<svg class="league-group-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>';
+  return {html:h,collapsed:collapsed};
+}
+
 // Toggle expand/collapse + persistă în localStorage ('0'=expanded, altfel colasat).
 function toggleLeagueGroup(headerEl, storageKey, leagueId){
   var body=headerEl.nextElementSibling;
@@ -558,7 +581,15 @@ function enrichUrl(hid,aid,m){
 }
 
 // Rândul de sus din Pre-meci: numărul de meciuri (stânga) și butonul Reîncarcă (după prima încărcare rămâne doar săgeata).
-function _pmCount(h){var e=document.getElementById('pm-count');if(e)e.innerHTML=h||'';}
+// pmN = câte meciuri sunt pe Polymarket; lipsă/0 → butonul de filtru e ascuns (altă zi, încărcare, niciun meci).
+var _pmOnly=false;   // filtrul „Doar Polymarket" (doar în sesiunea curentă; nu schimbă datele)
+function _pmCount(h,pmN){
+  var e=document.getElementById('pm-count');if(e)e.innerHTML=h||'';
+  var b=document.getElementById('btn-pmonly');if(!b)return;
+  b.style.display=pmN?'':'none';b.classList.toggle('on',_pmOnly);b.setAttribute('aria-pressed',_pmOnly);
+  b.querySelector('span').textContent=pmN||'';
+}
+function pmOnlyToggle(){_pmOnly=!_pmOnly;renderPM();}
 // Pe altă zi decât azi se reîncarcă ziua aleasă (loadPM afișează doar azi).
 function pmReload(){if(typeof PM_DATE==='string'&&PM_DATE&&PM_DATE!==pmTodayStr())return pmLoadDate(PM_DATE);return loadPM();}
 function _pmBtn(b,busy){b.disabled=busy;b.classList.add('ic');b.classList.toggle('busy',busy);b.setAttribute('aria-label',busy?'Se încarcă':'Reîncarcă');}
@@ -851,7 +882,10 @@ function renderPM(){
     return new Date(a.fixture.date)-new Date(b.fixture.date);
   });
   var analyzedCount=Object.keys(_pmEnrich).length;
-  _pmCount('<b>'+total+(total===1?' meci':' meciuri')+'</b> '+(analyzedCount<total?analyzedCount+' analizate':'toate analizate'));
+var pmN=_pmDay.filter(function(m){return m.polymarket_slug;}).length;
+  if(!pmN)_pmOnly=false;
+  if(_pmOnly)sorted=sorted.filter(function(m){return m.polymarket_slug;});
+  _pmCount('<b>'+sorted.length+(sorted.length===1?' meci':' meciuri')+'</b><span>'+(_pmOnly?'pe Polymarket':analyzedCount<total?analyzedCount+' analizate':'toate analizate')+'</span>',pmN);
   var html='';
   // Builder per-meci (markup pm-card existent, neschimbat) — întoarce HTML string.
   function buildPmCard(m){
@@ -904,7 +938,7 @@ function renderPM(){
   groups.forEach(function(g){
     // în grup: cronologic după kickoff
     g.matches.sort(function(a,b){return new Date(a.fixture.date)-new Date(b.fixture.date);});
-    var hdr=buildLeagueHeader(g, 'pm_collapse_');
+    var hdr=buildPmLeagueRow(g);
     html+=hdr.html;
     html+='<div class="league-group-body'+(hdr.collapsed?' collapsed':'')+'">';
     g.matches.forEach(function(m){ html+=buildPmCard(m); });

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'alohascan-v41'; // bump (accent turcoaz + partea de sus Pre-meci, 25.12.2026): SW network-first pt HTML/JS/CSS + rezilienta live
+const CACHE_NAME = 'alohascan-v42'; // bump (lista ligilor Pre-meci + filtru Polymarket, 25.12.2026): SW network-first pt HTML/JS/CSS + rezilienta live
 
 // External API hostnames — never intercept these
 const BYPASS_HOSTS = [
