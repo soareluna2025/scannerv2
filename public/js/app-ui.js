@@ -2209,8 +2209,8 @@ function calcScoringProb(d,side){
   var sh=(fix.fixture&&fix.fixture.status&&fix.fixture.status.short)||'NS';
   var isLive=(['1H','2H','HT','ET','BT','P','LIVE','INT']).indexOf(sh)>=0;
   if(isLive){
-    var st=fix.fixture.status,id=fix.fixture.id||_md.fixtureId,g=liveGoalP(id,sh,st.elapsed);
-    if(g)return {prob:Math.round((side==='home'?g.h:g.a)*100),live:true,v2:true,lam:_lamBase(id)[side==='home'?0:1],rest:g.rest};
+    var st=fix.fixture.status,id=fix.fixture.id||_md.fixtureId,tm=fix.teams||{},hm=side==='home',g=liveGoalP(id,sh,st.elapsed,liveReds(d.events,tm.home&&tm.home.id,tm.away&&tm.away.id));
+    if(g)return {prob:Math.round((hm?g.h:g.a)*100),live:true,v2:true,lam:_lamBase(id)[hm?0:1],rest:g.rest,own:g.reds[hm?0:1],opp:g.reds[hm?1:0]};
     if(_lamBase(id)&&_calibCache&&_calibCache.toate)return null;   // la 90+ și în prelungiri nu știm cât a mai rămas
     var r=calcScoringProbabilityLive(d,side);                     // meci fără λ v2
     if(r) return r;
@@ -2220,7 +2220,7 @@ function calcScoringProb(d,side){
 function buildScoringExplain(name,res){
   var R=function(v){return Math.round(v);};
   // Forma LIVE (calcScoringProbabilityLive) — explicație din factorii dinamici.
-  if(res.v2)return 'Înainte de meci, <b>'+htmlEsc(name)+'</b> avea λ v2 '+Number(res.lam).toFixed(2)+' (goluri așteptate). Din goluri, de obicei '+R(res.rest*100)+'% se dau după minutul acesta → '+res.prob+'%. Scorul și cartonașele roșii nu intră în calcul.';
+  if(res.v2)return 'Înainte de meci, <b>'+htmlEsc(name)+'</b> avea λ v2 '+Number(res.lam).toFixed(2)+' (goluri așteptate). Din goluri, de obicei '+R(res.rest*100)+'% se dau după minutul acesta'+(res.own?', dar are cartonaș roșu (șansă mai mică)':'')+(res.opp?', iar adversarul are cartonaș roșu (șansă mai mare)':'')+' → '+res.prob+'%.';
   if(res.live){
     var seg=[];
     seg.push('λ='+Number(res.lamBase).toFixed(2));

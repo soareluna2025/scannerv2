@@ -714,23 +714,31 @@ function liveHistoryAt(live, sh, elapsed, hg, ag){
 }
 
 // „Încă un gol” și „Cine mai marchează”, din aceeași formulă, deci se potrivesc mereu între ele:
-//   λ v2 × partea din goluri care se dă de obicei după minutul acesta (live.toate.rest, din istoric).
+//   λ v2 × partea din goluri care se dă de obicei după minutul acesta (live.toate.rest, din istoric) × cartonașe roșii.
 // Măsurat 25.12.2026 pe meciurile din decembrie: mai bun decât vechiul NGP în 7 din 8 situații (scor × fază), egal în a opta.
-// → {all, h, a} în 0–1, rest = partea rămasă; null fără λ v2, fără istoric, la 90+ sau în prelungiri.
+// Pe echipe (2.294 meciuri): mai bun la toate minutele; cu factorul pentru roșu, echipa rămasă în 10 iese 22% (real 19%), nu 29%.
+// → {all, h, a} în 0–1, rest = partea rămasă, reds = [gazde, oaspeți]; null fără λ v2, fără istoric, la 90+ sau în prelungiri.
 // NGP-ul de pe server (_ng) rămâne neschimbat: alerte, scoring, sortare.
-function liveGoalP(fid, sh, elapsed){
+function liveReds(events, hid, aid){
+  var n=[0,0];
+  (events||[]).forEach(function(e){if(e.type==='Card'&&/red|second yellow/i.test(e.detail||'')&&e.team){if(e.team.id===hid)n[0]++;else if(e.team.id===aid)n[1]++;}});
+  return n;
+}
+function liveGoalP(fid, sh, elapsed, reds){
   var v=typeof _lamBase==='function'?_lamBase(fid):null, t=_calibCache&&_calibCache.toate, m=Number(elapsed)||0;
   if(!v||!t||!t.rest||!isFinite(v[0])||!isFinite(v[1])||['1H','HT','2H','LIVE','INT'].indexOf(sh)<0)return null;
   if(sh==='1H'&&m>=45)m=44;
   if(sh==='HT')m=45;
   var r=m<1?100:t.rest[m-1];
   if(r==null)return null;
-  r/=100;var p=function(l){return 1-Math.exp(-l*r);};
-  return {all:p(v[0]+v[1]),h:p(v[0]),a:p(v[1]),rest:r};
+  r/=100;reds=reds||[0,0];
+  var k=function(own,opp){return (own>1?.45:own?.7:1)*(opp>1?1.4:opp?1.2:1);},p=function(l){return 1-Math.exp(-l*r);};
+  var lh=v[0]*k(reds[0],reds[1]),la=v[1]*k(reds[1],reds[0]);
+  return {all:p(lh+la),h:p(lh),a:p(la),rest:r,reds:reds};
 }
 // Procentul „Încă un gol” de afișat: formula nouă; NGP-ul de la scanner doar dacă meciul nu are λ v2
-function liveGoalPct(m){
-  var f=m.fixture||{},st=f.status||{},g=liveGoalP(f.id,st.short,st.elapsed);
+function liveGoalPct(m, events){
+  var f=m.fixture||{},st=f.status||{},t=m.teams||{},g=liveGoalP(f.id,st.short,st.elapsed,liveReds(events||m.events,t.home&&t.home.id,t.away&&t.away.id));
   if(g)return Math.round(g.all*100);
   if(typeof _lamBase==='function'&&_lamBase(f.id)&&_calibCache&&_calibCache.toate)return null;   // la 90+ și în prelungiri: „—”
   return (st.elapsed||0)>=10&&typeof m._ng==='number'&&m._ng?Math.round(m._ng):null;

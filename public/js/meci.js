@@ -133,7 +133,7 @@ function mdRenderSumar(d){
     var sm=ST.ms.find(function(x){return x.fixture&&String(x.fixture.id)===fk;});
     if(sm){if(typeof sm._ng==='number')fix._ng=sm._ng;if(typeof sm._ng15==='number')fix._ng15=sm._ng15;}
     if(!calibLiveFresh())loadCalibLive(function(){if(_md.tabIdx===0&&String(_md.fixtureId)===fk)mdRender();});
-    var ng=liveGoalPct(fix),n15=typeof fix._ng15==='number'?Math.round(fix._ng15):null;
+    var ng=liveGoalPct(fix,d.events),n15=typeof fix._ng15==='number'?Math.round(fix._ng15):null;
     nums=cell('Încă un gol',ng==null?'—':ng+'%',ng==null?'':ng>=80?'#22c55e':ng>=60?'#f59e0b':'#ff6b78')+cell('În 15 min',n15==null?'—':n15+'%',n15==null?'':n15>=40?'#22c55e':n15>=25?'#f59e0b':'#ff6b78');
     note=ng==null&&mn>=90?'După minutul 90 nu mai calculăm „Încă un gol”.':'„În 15 min” e o estimare brută: sub 30% nu spune nimic.';
   }else nums=cell('Over 0.5',lt==null||stale?'—':pctTxt((1-Math.exp(-lt))*100),lt==null||stale?'':mdxCol((1-Math.exp(-lt))*100));
