@@ -713,7 +713,7 @@ function liveHistoryAt(live, sh, elapsed, hg, ag){
   return any ? r : null;
 }
 
-// „Încă un gol” și „Cine mai marchează”, din aceeași formulă, deci se potrivesc mereu între ele:
+// „Încă un gol”, „În 15 min” și „Cine mai marchează”, din aceeași formulă, deci se potrivesc mereu între ele:
 //   λ v2 × partea din goluri care se dă de obicei după minutul acesta (live.toate.rest, din istoric) × cartonașe roșii.
 // Măsurat 25.12.2026 pe meciurile din decembrie: mai bun decât vechiul NGP în 7 din 8 situații (scor × fază), egal în a opta.
 // Pe echipe (2.294 meciuri): mai bun la toate minutele; cu factorul pentru roșu, echipa rămasă în 10 iese 22% (real 19%), nu 29%.
@@ -734,15 +734,19 @@ function liveGoalP(fid, sh, elapsed, reds){
   r/=100;reds=reds||[0,0];
   var k=function(own,opp){return (own>1?.45:own?.7:1)*(opp>1?1.4:opp?1.2:1);},p=function(l){return 1-Math.exp(-l*r);};
   var lh=v[0]*k(reds[0],reds[1]),la=v[1]*k(reds[1],reds[0]);
-  return {all:p(lh+la),h:p(lh),a:p(la),rest:r,reds:reds};
+  // Următoarele 15 minute: doar golurile care se dau de obicei în ele; de la minutul 75 = tot ce a mai rămas
+  var w=m>=75?r:r-t.rest[m+14]/100;
+  return {all:p(lh+la),h:p(lh),a:p(la),rest:r,reds:reds,n15:1-Math.exp(-(lh+la)*w)};
 }
-// Procentul „Încă un gol” de afișat: formula nouă; NGP-ul de la scanner doar dacă meciul nu are λ v2
-function liveGoalPct(m, events){
+// Procentele „Încă un gol” și „În 15 min” de afișat: formula nouă; cifrele de la scanner doar dacă meciul nu are λ v2
+function _liveGoalPct(m, events, key, old){
   var f=m.fixture||{},st=f.status||{},t=m.teams||{},g=liveGoalP(f.id,st.short,st.elapsed,liveReds(events||m.events,t.home&&t.home.id,t.away&&t.away.id));
-  if(g)return Math.round(g.all*100);
+  if(g)return Math.round(g[key]*100);
   if(typeof _lamBase==='function'&&_lamBase(f.id)&&_calibCache&&_calibCache.toate)return null;   // la 90+ și în prelungiri: „—”
-  return (st.elapsed||0)>=10&&typeof m._ng==='number'&&m._ng?Math.round(m._ng):null;
+  return (st.elapsed||0)>=10&&typeof m[old]==='number'&&m[old]?Math.round(m[old]):null;
 }
+function liveGoalPct(m, events){return _liveGoalPct(m,events,'all','_ng');}
+function liveGoal15Pct(m, events){return _liveGoalPct(m,events,'n15','_ng15');}
 setTimeout(function(){loadCalibLive(function(){if(typeof renderMatches==='function'&&ST.ms.length)renderMatches();});},800);
 
 // ── WIN RATE ──────────────────────────────────────────────────

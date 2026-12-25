@@ -1,12 +1,12 @@
 // Tab „Generează" (25.12.2026): cele mai bune meciuri pentru piața aleasă, pe zile, și șansa ca toate cele alese să iasă.
-// DOAR afișare. Golurile: Poisson din λ v2, la fel ca în ecranul meciului (_mdV2Stats). Live: liveGoalPct (λ v2 + timpul rămas) / _ng15 de la scanner, ca pe cartonașele LIVE.
+// DOAR afișare. Golurile: Poisson din λ v2, la fel ca în ecranul meciului (_mdV2Stats). Live: liveGoalPct și liveGoal15Pct (λ v2 + timpul rămas), ca pe cartonașele LIVE.
 (function(){
   var over=function(l,k){var t=Math.exp(-l),c=t;for(var i=1;i<=k;i++){t*=l/i;c+=t;}return 1-c;},one=function(l){return 1-Math.exp(-l);};
   // [cheie, nume, șansa 0-1, linia Polymarket (goluri) sau null]
   var PRE=[['o05','Over 0.5',function(m){return over(m.t,0);},0],['o15','Over 1.5',function(m){return over(m.t,1);},1],['o25','Over 2.5',function(m){return over(m.t,2);},2],
     ['gg','GG',function(m){return one(m.lam[0])*one(m.lam[1]);}],['h','Gazde marchează',function(m){return one(m.lam[0]);}],['a','Oaspeți marchează',function(m){return one(m.lam[1]);}],
     ['y35','Cartonașe 3.5',function(m){return m.y35==null?null:m.y35/100;}],['k85','Cornere 8.5',function(m){return m.k85==null?null:m.k85/100;}]];
-  var LIVE=[['ng','Încă un gol',function(x){var p=liveGoalPct(x);return p==null?null:p/100;}],['n15','În 15 min',function(x){return typeof x._ng15==='number'?x._ng15/100:null;}]];
+  var LIVE=[['ng','Încă un gol',function(x){var p=liveGoalPct(x);return p==null?null:p/100;}],['n15','În 15 min',function(x){var p=liveGoal15Pct(x);return p==null?null:p/100;}]];
   var S={day:'azi',mk:{pre:'o05',live:'ng'},lam:true,pm:false,n:10,panel:false},data=null,err=false,busy=false,at=0,picks={},px={},drawn='';
   try{var s=JSON.parse(localStorage.getItem('gn_state')||'null');if(s){S.lam=s.lam!==false;S.pm=!!s.pm;if(PRE.some(function(p){return p[0]===s.mk;}))S.mk.pre=s.mk;}}catch(e){}
   function save(){try{localStorage.setItem('gn_state',JSON.stringify({lam:S.lam,pm:S.pm,mk:S.mk.pre}));}catch(e){}}
