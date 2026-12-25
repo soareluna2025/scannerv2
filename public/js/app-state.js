@@ -1109,8 +1109,6 @@ function _ptrBlockedOverlay(){
   if(ma&&ma.style.display&&ma.style.display!=='none')return true;
   var g2=document.getElementById('gen2-ov');
   if(g2&&g2.classList&&g2.classList.contains('open'))return true;
-  var hm=document.getElementById('hist-modal');
-  if(hm&&hm.style.display&&hm.style.display!=='none')return true;
   var wcm=document.getElementById('wc-match-modal');
   if(wcm&&wcm.classList.contains('open'))return true;
   return false;
@@ -1125,6 +1123,9 @@ function _ptrContext(){
   var dp=document.getElementById('dp-overlay');
   if(dp&&dp.classList.contains('open')&&window.txm)
     return {el:document.getElementById('dp-page-body'), refresh:function(){ txm.refresh(); }};
+  var hs=document.getElementById('hs-overlay');
+  if(hs&&hs.classList.contains('open')&&window.hsRefresh)
+    return {el:document.getElementById('hs-body'), refresh:hsRefresh};
   var tp=document.getElementById('tp-overlay');
   if(tp&&tp.classList.contains('open'))
     return {el:document.getElementById('tp-body'), refresh:function(){ if(typeof tpFetch==='function')tpFetch(); }};

@@ -122,7 +122,7 @@
       <div id="wc-featured" style="display:none"></div>
       <div class="score-chips" id="score-chips"></div>
       <div id="match-list"></div>
-      <button onclick="showHistoricModal()" style="width:100%;background:rgba(99,102,241,.1);color:#a5b4fc;border:1px solid rgba(99,102,241,.3);padding:12px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;margin:16px 0 24px">📊 ISTORIC — Verifică calibrarea reală vs afișat</button>
+      <button type="button" class="hs-open" onclick="showHistoricModal()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-10"/></svg><span><b>Istoric</b><small>ce a zis aplicația și ce a ieșit</small></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
     </div>
   </div>
 
@@ -150,21 +150,8 @@
         <div class="empty-s">Apasă butonul pentru a încărca meciurile de azi</div>
       </div>
     </div>
-    <button onclick="showHistoricModal()" style="width:calc(100% - 24px);background:rgba(99,102,241,.1);color:#a5b4fc;border:1px solid rgba(99,102,241,.3);padding:12px;border-radius:8px;font-weight:700;font-size:12px;cursor:pointer;margin:16px 12px 24px">📊 ISTORIC — Verifică calibrarea reală vs afișat</button>
+    <button type="button" class="hs-open" onclick="showHistoricModal()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20v-7M12 20V4M19 20v-10"/></svg><span><b>Istoric</b><small>ce a zis aplicația și ce a ieșit</small></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
   </div>
-
-<!-- MODAL: ISTORIC CALIBRARE -->
-<div id="hist-modal" style="display:none;position:fixed;top:56px;left:0;right:0;bottom:0;background:rgba(0,0,0,.85);z-index:90;overflow-y:auto" onclick="if(event.target===this)this.style.display='none'">
-  <div style="background:#0f172a;min-height:100%;max-width:600px;margin:0 auto;padding:0">
-    <div id="hist-modal-body" style="padding:16px">
-      <div style="text-align:center;color:var(--mu);padding:30px;font-size:12px">Se încarcă...</div>
-    </div>
-    <!-- Buton inchide jos pentru a fi accesibil dupa scroll -->
-    <div style="padding:14px 16px 80px">
-      <button onclick="document.getElementById('hist-modal').style.display='none'" style="width:100%;background:rgba(239,68,68,.1);color:#ef4444;border:1px solid rgba(239,68,68,.3);padding:14px;border-radius:10px;font-size:14px;font-weight:800;cursor:pointer">✕ Închide</button>
-    </div>
-  </div>
-</div>
 
   <!-- TAB: PREFERATE -->
   <div class="tab-content" id="tab-fav">
@@ -344,6 +331,15 @@
   </div>
   <!-- Apare doar când e ceva selectat (txm.head din transmit.js) -->
   <button type="button" class="tx-send" id="dp-send" onclick="txm.send()" hidden></button>
+</div>
+
+<!-- ISTORIC — pagină dedicată (istoric.js) -->
+<div class="md-overlay" id="hs-overlay">
+  <div class="md-hdr">
+    <button class="md-close" onclick="hsClose()" aria-label="Înapoi">←</button>
+    <div class="dp-ttl"><b>Istoric</b><small>ce a zis aplicația și ce a ieșit</small></div>
+  </div>
+  <div class="md-body" id="hs-body"><div id="hs-over"></div><div id="hs-mods"></div></div>
 </div>
 
 <!-- ACURATEȚE MODEL — modal detalii (separat de md-overlay) -->
@@ -567,5 +563,6 @@
 <script src="/js/compus-cal.js"></script>
 <script src="/js/cal-events.js"></script>
 <script src="/js/transmit.js"></script>
+<script src="/js/istoric.js"></script>
 </body>
 </html>
