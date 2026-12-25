@@ -78,13 +78,13 @@
   .dp-ticker{overflow:hidden;position:sticky;top:0;z-index:60;cursor:pointer;
     background:#03170f;border-bottom:1px solid rgba(0,214,125,.25);white-space:nowrap}
   .dp-track{display:inline-block;vertical-align:top;line-height:20px;white-space:nowrap;padding:7px 0;
-    animation:dp-scroll 45s linear infinite;will-change:transform}
-  .dp-ticker:hover .dp-track{animation-play-state:paused}
+    will-change:transform}
+  @media (hover:hover){.dp-ticker:hover .dp-track{animation-play-state:paused!important}}
   .dp-item{font-size:12px;font-weight:700;color:#00D67D;padding:0 4px}
   .dp-sep{opacity:.5;padding:0 12px;color:#00D67D}
   .dp-ticker.dp-empty{background:#1a0808;border-bottom-color:rgba(239,68,68,.25)}
   .dp-ticker.dp-empty .dp-item,.dp-ticker.dp-empty .dp-sep{color:#ef4444}
-  @keyframes dp-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+  @keyframes dp-scroll{from{transform:translateX(0)}to{transform:translateX(var(--dpw,-50%))}}
   /* Carduri Ponturi — logo echipe + steag/ligă */
   .dp-logo{width:22px;height:22px;object-fit:contain;vertical-align:middle;margin:0 5px}
   .dp-flag{width:18px;height:13px;object-fit:cover;border-radius:2px;vertical-align:middle;margin-right:4px}

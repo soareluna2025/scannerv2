@@ -7,10 +7,10 @@ function teamLine(t,n){return '<div class="tm-l"><span>'+tLogo(t||{name:n},22)+'
 // Cartonașul unui meci live. m = formatul API-Football; star = html-ul butonului din colț.
 function lvCardHtml(m,star){
   var f=m.fixture,st=f.status||{},t=m.teams||{},h=t.home||{},a=t.away||{},g=m.goals||{},hg=g.home||0,ag=g.away||0,el=st.elapsed||0,b=matchTimeBadge(st.short,el,st.extra),lg=m.league||{};
-  var ng=el>=10&&typeof m._ng==='number'&&m._ng?Math.round(m._ng):null,lt=_lamV2Total(f.id),pm=!!(window._pmLinks||{})[f.id];
+  var ng=el>=10&&typeof m._ng==='number'&&m._ng?Math.round(m._ng):null,lt=_lamV2Total(f.id),sl=(window._pmLinks||{})[f.id],pm=!!sl;
   var side=function(x){return '<div>'+tLogo(x,48)+'<b>'+htmlEsc(x.name||'?')+'</b></div>';};
   var red=function(id){var n=(m.events||[]).filter(function(e){return e.type==='Card'&&/Red|Second Yellow/.test(e.detail||'')&&e.team&&e.team.id===id;}).length;return n?'<i class="lv-red">'+(n>1?n:'')+'</i>':'';};
-  return '<div class="lv" onclick="mdOpen('+f.id+','+(h.id||0)+','+(a.id||0)+',this)"><div class="lv-top"><span>'+htmlEsc([lg.name,lg.country].filter(Boolean).join(' · '))+'</span>'+(star||'')+'</div>'
+  return '<div class="lv" onclick="mdOpen('+f.id+','+(h.id||0)+','+(a.id||0)+',this)"><div class="lv-top"><span>'+htmlEsc([lg.name,String(lg.country||'').replace(/-/g,' ')].filter(Boolean).join(' · '))+'</span>'+(pm?'<a href="'+pmUrl(sl)+'" target="_blank" rel="noopener" onclick="event.stopPropagation();return pmOpen(event,this)" class="pk-pm">'+PM_ICON+'Polymarket</a>':'')+(star||'')+'</div>'
     +'<div class="lv-m">'+side(h)+'<div class="lv-sc"><strong>'+red(h.id)+hg+' – '+ag+red(a.id)+'</strong><small style="color:'+b.c+'">'+(b.dot?'<i class="mdx-dot" style="background:'+b.c+'"></i>':'')+b.t+'</small></div>'+side(a)+'</div>'
     +'<div class="lv-f"><div><small>Încă un gol</small><b'+(ng==null?'':' style="color:'+(ng>=80?'#22c55e':ng>=60?'#f59e0b':'#ff6b78')+'"')+'>'+(ng==null?'—':ng+'%')+'</b></div><div><small>Over '+(hg+ag)+'.5</small>'+(pm?_pmLivePx(f.id,hg+ag):'<b>—</b>')+'</div><div><small>λ înainte</small><b'+(lt==null?'':' style="color:'+(lt>=2.9?'#22c55e':'#f59e0b')+'"')+'>'+(lt==null?'—':lt.toFixed(2))+'</b></div></div></div>';
 }

@@ -145,27 +145,36 @@ function loadDailyPicks(){
   }catch(e){}
 }
 function _dpTickerList(){return _dpPolyOnly();}   // 10.12.2026: TOATE ponturile cu Polymarket (fara plafon 2/liga), ordine cronologica
+// Banda ține în pagină doar două bucăți de câte 6 ponturi; când prima a ieșit din ecran, se adaugă următoarea (25.12.2026).
+// Înainte erau toate, de două ori: la ~48 de ponturi banda ajungea la zeci de mii de pixeli și pe iPhone rămânea goală.
+var _dpT={k:'',c:[],i:0};
+function _dpTickerDraw(){
+  var tr=document.getElementById('dp-track'),c=_dpT.c;if(!tr||!c.length)return;
+  tr.innerHTML='<span>'+c[_dpT.i%c.length]+'</span><span>'+c[(_dpT.i+1)%c.length]+'</span>';
+  var w=tr.firstChild.getBoundingClientRect().width||1800;
+  tr.style.setProperty('--dpw',-w+'px');
+  tr.style.animation='none';void tr.offsetWidth;          // fiecare bucată își pornește propria animație
+  tr.style.animation='dp-scroll '+(w/55).toFixed(2)+'s linear 1 forwards';   // aceeași viteză, oricâte ponturi sunt
+}
 function dpRenderTicker(){
   var tk=document.getElementById('dp-ticker'), tr=document.getElementById('dp-track');
   if(!tk||!tr)return;
-  var L=_dpTickerList();
-  if(!L.length){
-    tk.classList.add('dp-empty');   // roșu
-    var one='<span class="dp-item">LIPSĂ PONTURI</span><span class="dp-sep">•</span>';
-    var rep=''; for(var i=0;i<12;i++){rep+=one;}   // umple banda
-    tr.innerHTML=rep+rep;            // dublat → loop continuu (translateX -50%)
-    return;
-  }
-  tk.classList.remove('dp-empty');   // verde
-  var item=function(p){
+  var L=_dpTickerList(),sep='<span class="dp-sep">•</span>',it;
+  tk.classList.toggle('dp-empty',!L.length);   // fără ponturi = roșu, cu ponturi = verde
+  if(!L.length)it=['<span class="dp-item">LIPSĂ PONTURI</span>'];
+  else it=L.map(function(p){
     var pct=Math.round((p.p_cal!=null?p.p_cal:0)*100);
     // Banda NU deschide meciul direct: tap oriunde pe bandă → pagina Ponturi (dpOpen, ca înainte);
     // meciul se alege apoi din cartonașele paginii Ponturi (dpMatch).
-    return '<span class="dp-item">'+_dpEsc(p.home)+' vs '+_dpEsc(p.away)+
-           ' · '+_dpEsc(p.market)+' · '+pct+'%</span>';
-  };
-  var html=L.map(item).join('<span class="dp-sep">•</span>');
-  tr.innerHTML=html+'<span class="dp-sep">•</span>'+html;
+    return '<span class="dp-item">'+_dpEsc(p.home)+' vs '+_dpEsc(p.away)+' · '+_dpEsc(p.market)+' · '+pct+'%</span>';
+  });
+  var k=it.join('');if(k===_dpT.k)return;      // aceleași ponturi → banda merge mai departe, nu o ia de la capăt
+  var min=L.length?6:12,all=it.slice();while(all.length<min)all=all.concat(it);
+  var c=[];for(var i=0;i<all.length;i+=min)c.push(all.slice(i,i+min));
+  if(c.length>1&&c[c.length-1].length<min){var r=c.pop();c[c.length-1]=c[c.length-1].concat(r);}   // restul intră în ultima bucată
+  _dpT={k:k,c:c.map(function(x){return x.join(sep)+sep;}),i:0};
+  if(!tr._dp){tr._dp=1;tr.addEventListener('animationend',function(){_dpT.i++;_dpTickerDraw();});}
+  _dpTickerDraw();
 }
 // Pont → cartonașul meciului. Refolosește mdOpen (același cartonaș ca în Pre-meci, cu ← sus-stânga).
 // md-overlay și dp-overlay au același z-index, iar dp-overlay e mai jos în DOM → ridicăm md-overlay

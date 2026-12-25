@@ -5,7 +5,7 @@
 /* Cartonașul live */
 .lv{margin-bottom:12px;padding:8px 14px 12px;border-radius:18px;border:1px solid rgba(255,77,94,.5);background:linear-gradient(135deg,rgba(255,77,94,.12),rgba(var(--pk-b),.04));cursor:pointer;font-variant-numeric:tabular-nums}
 .lv-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px;font-size:13px;color:#a9b6d0}
-.lv-top>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lv-top .fv-s,.lv-top .star-btn{margin-right:-12px}
+.lv-top>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lv-top .fv-s,.lv-top .star-btn{margin-right:-12px}.lv-top .pk-pm{flex-shrink:0;padding:6px 9px;font-size:11px}
 .lv-m{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start;gap:8px;margin-bottom:12px;text-align:center}
 .lv-m img{display:block!important;margin:0 auto}
 .lv-m b{display:block;margin-top:6px;font-size:16px;font-weight:800;line-height:19px;overflow-wrap:anywhere}
@@ -41,3 +41,8 @@
 .fv-r em.z{color:#ff6b78;background:rgba(255,77,94,.13)}.fv-r em.n{color:#8fa0c4;background:rgba(255,255,255,.06)}
 #tab-fav .empty{padding:56px 20px}#tab-fav .empty-t{font-size:17px;color:var(--tx)}#tab-fav .empty-s{font-size:14px;color:#8fa0c4}
 @media (max-width:374px){.fv-r{grid-template-columns:41px minmax(0,1fr) auto auto 30px;gap:6px}.tm-l{gap:5px}.tm-l>b{font-size:14px}.fv-n b,.fv-r .fv-n .pm-lpx{font-size:15px}.fv-r time{font-size:14px}.fv-n{min-width:34px}}
+/* Live și PolyMarket */
+#score-chips{padding:0 0 6px}
+.lv-h{margin:2px 4px 12px}.lv-h b{display:block;font-size:17px;font-weight:800}.lv-h small{font-size:12px;color:#8fa0c4}
+#score-chips .score-chip{height:36px;padding:0 13px;display:inline-flex;align-items:center;border-radius:11px;border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.05);color:#c3cde0;font-family:inherit;font-size:14px;font-weight:700}
+#score-chips .score-chip.active{border-color:rgba(var(--pk-a),.6);background:rgba(var(--pk-a),.13);color:var(--pk)}

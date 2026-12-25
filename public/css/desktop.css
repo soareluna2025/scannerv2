@@ -26,6 +26,7 @@ nav.nav .nav-btn:focus-visible,.mdx button:focus-visible{outline:2px solid var(-
 #dp-overlay,#hs-overlay,#wc-overlay{left:var(--sb);right:auto;width:var(--ls);border-right:1px solid var(--dl);transition:none}
 #dp-overlay .md-close,#hs-overlay .md-close,#md-overlay .md-close{display:none}
 #dp-overlay .md-hdr,#hs-overlay .md-hdr{padding-left:20px}
+#stats-bar{display:none!important}   /* bara veche, acoperită de antet pe telefon */
 #pm-datebar{gap:2px}
 #pm-datebar .pm-datebtn{flex:1 1 0;min-width:0}
 #live-body .hs-open,.hs-open{display:none}

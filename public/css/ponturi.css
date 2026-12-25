@@ -59,9 +59,9 @@
 .pk-pm::after{content:"";position:absolute;inset:-10px -8px -14px}
 .pmk-an{flex-shrink:0;height:44px;padding:0 14px;border-radius:12px;border:1.5px solid rgba(var(--pk-a),.6);background:transparent;color:var(--pk);font-size:12px;font-weight:800;letter-spacing:.4px;cursor:pointer}
 /* Randul de liga in Pre-meci (buildPmLeagueRow) */
-#pm-body .lgr,#pm-done .lgr{gap:10px;height:54px;min-height:0;margin:0;padding:0 2px 0 4px;background:none;border:0;border-radius:0;position:relative}
-#pm-body .lgr::after,#pm-done .lgr::after{content:"";position:absolute;left:38px;right:0;bottom:0;height:1px;background:rgba(255,255,255,.07)}
-#pm-body .lgr.expanded::after,#pm-done .lgr.expanded::after{display:none}
+#pm-body .lgr,#pm-done .lgr,#match-list .lgr{gap:10px;height:54px;min-height:0;margin:0;padding:0 2px 0 4px;background:none;border:0;border-radius:0;position:relative}
+#pm-body .lgr::after,#pm-done .lgr::after,#match-list .lgr::after{content:"";position:absolute;left:38px;right:0;bottom:0;height:1px;background:rgba(255,255,255,.07)}
+#pm-body .lgr.expanded::after,#pm-done .lgr.expanded::after,#match-list .lgr.expanded::after{display:none}
 .lgr .league-group-flag{width:24px;font-size:20px;line-height:1;display:flex}
 .lgr-n{flex:1;min-width:0}
 .lgr-n b{display:block;font-size:15px;font-weight:700;line-height:19px;color:var(--tx);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
