@@ -599,6 +599,22 @@ function leagueCollapseAll(prefix,ids){
     ks.forEach(function(k){localStorage.setItem(k,'1');});
   }catch(e){}
 }
+// Ecranul meciului: tras în jos → se strâng meciurile H2H, explicația de formă și grupele din tabul ML (toate tab-urile), apoi se reîncarcă.
+function mdPullRefresh(){
+  _scoringExpanded=null;
+  try{
+    var del=[];
+    for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('h2h_')===0)del.push(k);}
+    del.forEach(function(k){localStorage.removeItem(k);});
+  }catch(e){}
+  leagueCollapseAll('mlx_grp_',[]);
+  try{
+    var ph=['match','r1','r2','ad','dec'];document.querySelectorAll('#md-body details[data-ph]').forEach(function(d){ph.push(d.getAttribute('data-ph'));});
+    ph.forEach(function(x){localStorage.setItem('mlx_grp_'+x,'0');});
+  }catch(e){}
+  mdRender();
+  mdFetch(true);
+}
 function pmCollapseAll(){
   var other=typeof PM_DATE==='string'&&PM_DATE&&PM_DATE!==pmTodayStr();
   leagueCollapseAll('pm_collapse_',other&&_pmHistData&&_pmHistData.groups?_pmHistData.groups.map(function(g){return g.league_id;}):[]);

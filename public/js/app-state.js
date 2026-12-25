@@ -1120,7 +1120,7 @@ function _ptrBlockedOverlay(){
 function _ptrContext(){
   var md=document.getElementById('md-overlay');
   if(md&&md.classList.contains('open'))
-    return {el:document.getElementById('md-body'), refresh:function(){ if(typeof mdFetch==='function')mdFetch(true); }};
+    return {el:document.getElementById('md-body'), refresh:function(){ if(typeof mdPullRefresh==='function')mdPullRefresh(); }};
   var tp=document.getElementById('tp-overlay');
   if(tp&&tp.classList.contains('open'))
     return {el:document.getElementById('tp-body'), refresh:function(){ if(typeof tpFetch==='function')tpFetch(); }};
