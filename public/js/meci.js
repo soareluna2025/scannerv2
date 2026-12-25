@@ -260,7 +260,7 @@ function mdxPattern(live,sh,mn,hg,ag,fk){
   var g=hg+ag,v=function(p){return p<1?'sub 1%':p>99?'peste 99%':Math.round(p)+'%';},h='',n2=r.n%100;
   [[0,'încă un gol'],[1,'încă două goluri'],[2,'încă trei goluri']].forEach(function(x){var p=r['over'+(g+x[0])+'5'];if(p!=null)h+=mdxRow('Over '+(g+x[0])+'.5 · '+x[1],'<span style="color:'+mdxCol(p)+'">'+v(p)+'</span>');});
   if(r.gg!=null)h+=mdxRow('Au marcat ambele echipe','<span style="color:'+mdxCol(r.gg)+'">'+v(r.gg)+'</span>');
-  return mdxFold('pt','Meciuri asemănătoare',r['over'+g+'5']!=null?'Over '+g+'.5 · '+v(r['over'+g+'5']):'',
+  return mdxFold('pt','Meciuri asemănătoare',r['over'+g+'5']!=null?'gol '+v(r['over'+g+'5']):'',
     '<div class="mdx-n">'+r.n.toLocaleString('ro-RO')+(r.n>=20&&(n2===0||n2>=20)?' de':'')+' meciuri din istoric erau '+hg+' – '+ag+(sh==='HT'?' la pauză':' în minutul '+r.min)+'. Până la final:</div>'+h
     +'<div class="mdx-n">Intră toate meciurile, indiferent de echipe și de λ.</div>');
 }
