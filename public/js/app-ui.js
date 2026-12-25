@@ -989,12 +989,10 @@ var pmN=_pmDay.filter(function(m){return m.polymarket_slug;}).length;
       var cs=enr.confidenceScore;
       o+='<div class="pk-pr pmk-pr"><small>ÎNCREDERE</small><b style="color:'+(cs==null?'var(--mu2)':cs>=70?'#22c55e':cs>=55?'#f59e0b':'#ef4444')+'">'+(cs==null?'—':cs+'%')+'</b><small>'+_lamV2Span(fid,'','λ ','λ —')+'</small>'+_lam05Span(fid)+'</div></div>';
       o+='<div class="pmk-st4">'+stat('Over 1.5',enr.over15Prob)+stat('GG',enr.ggProb)+stat('Gazde',enr.homeScoreRate)+stat('Oaspeți',enr.awayScoreRate)+'</div>';
-      var x=p1x2(enr),hasStr=enr.teamStrengthHome!=null||enr.teamStrengthAway!=null;
-      if(pmB||x||hasStr){
-        o+='<div class="pmk-bot">'+pmB
-          +(x?'<span class="pmk-x"><span>1 <b>'+x.h+'%</b></span><span>X <b>'+x.d+'%</b></span><span>2 <b>'+x.a+'%</b></span></span>':'')
-          +(hasStr?'<span>Putere <b>'+(enr.teamStrengthHome!=null?enr.teamStrengthHome:'?')+'\u2009–\u2009'+(enr.teamStrengthAway!=null?enr.teamStrengthAway:'?')+'</b></span>':'')+'</div>';
-      }
+      var hasStr=enr.teamStrengthHome!=null||enr.teamStrengthAway!=null;
+      o+='<div class="pmk-bot">'+pmB
+        +'<span class="pmk-x" data-x12="'+fid+'">'+_x12Html(fid)+'</span>'
+        +(hasStr?'<span>Putere <b>'+(enr.teamStrengthHome!=null?enr.teamStrengthHome:'?')+'\u2009–\u2009'+(enr.teamStrengthAway!=null?enr.teamStrengthAway:'?')+'</b></span>':'')+'</div>';
     }else{
       o+=(hid&&aid?'<button class="pmk-an" id="abtn-'+fid+'" onclick="event.stopPropagation();analyzeMatch('+fid+','+hid+','+aid+')">ANALIZEAZA</button>':'<span class="pmk-st">Neanalizat</span>')+'</div>';
       if(pmB)o+='<div class="pmk-bot">'+pmB+'</div>';
@@ -3054,7 +3052,14 @@ function _lamV2Span(fid,style,pre,empty,cls){return '<span'+(cls?' class="'+cls+
 // Over 0.5 din λ v2, pe rândul din listă (se vede doar pe ecran lat)
 function _lam05Txt(fid){var t=_lamV2Total(fid);return t==null?'—':Math.round((1-Math.exp(-t))*100)+'%';}
 function _lam05Span(fid){return '<span class="dk pmk-05"><b data-o05="'+fid+'">'+_lam05Txt(fid)+'</b><small>Over 0.5</small></span>';}
+// 1/X/2 pe cartonașul Pre-meci, din λ v2: aceleași cifre ca în ecranul meciului (măsurat 25.12.2026 pe 2.186 meciuri:
+// Brier 0,601 față de 0,621 cu formula veche + ELO). Fără λ v2 nu se afișează nimic.
+function _x12Html(fid){
+  var x=_lamV2Total(fid)==null?null:p1x2(_mdV2Stats({},fid));
+  return x?'<span>1 <b>'+x.h+'%</b></span><span>X <b>'+x.d+'%</b></span><span>2 <b>'+x.a+'%</b></span>':'';
+}
 function _lamV2Paint(){
+  document.querySelectorAll('[data-x12]').forEach(function(e){e.innerHTML=_x12Html(e.getAttribute('data-x12'));});
   document.querySelectorAll('[data-o05]').forEach(function(e){e.textContent=_lam05Txt(e.getAttribute('data-o05'));});
   var els=document.querySelectorAll('[data-lamv2]');
   for(var i=0;i<els.length;i++){var e=els[i];e.textContent=_lamV2Txt(e.getAttribute('data-lamv2'),e.getAttribute('data-pre'),e.getAttribute('data-empty'));}

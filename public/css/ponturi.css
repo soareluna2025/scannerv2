@@ -55,6 +55,7 @@
 .pmk-bot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;font-size:12px;color:var(--mu2)}
 .pmk-bot b{color:var(--tx);font-weight:700}
 .pmk-x{display:flex;gap:9px}
+.pmk-x:empty{display:none}
 .pk-pm{position:relative;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:8px;background:#1e40af;color:#fff;font-size:10px;font-weight:700;line-height:1;text-decoration:none}
 .pk-pm::after{content:"";position:absolute;inset:-10px -8px -14px}
 .pmk-an{flex-shrink:0;height:44px;padding:0 14px;border-radius:12px;border:1.5px solid rgba(var(--pk-a),.6);background:transparent;color:var(--pk);font-size:12px;font-weight:800;letter-spacing:.4px;cursor:pointer}
