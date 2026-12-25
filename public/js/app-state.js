@@ -734,8 +734,9 @@ function liveGoalP(fid, sh, elapsed, reds){
   r/=100;reds=reds||[0,0];
   var k=function(own,opp){return (own>1?.45:own?.7:1)*(opp>1?1.4:opp?1.2:1);},p=function(l){return 1-Math.exp(-l*r);};
   var lh=v[0]*k(reds[0],reds[1]),la=v[1]*k(reds[1],reds[0]);
-  // Următoarele 15 minute: doar golurile care se dau de obicei în ele; de la minutul 75 = tot ce a mai rămas
-  var w=m>=75?r:r-t.rest[m+14]/100;
+  // Următoarele 15 minute: doar golurile care se dau de obicei în ele. După 75 intră treptat și prelungirile
+  // (golurile din „90” și 90+), complet de la minutul 81, când 15 minute acoperă tot ce a mai rămas.
+  var end=t.rest[88]/100,w=m<=74?r-t.rest[m+14]/100:r-end*(1-Math.min(1,(m-75)/6));
   return {all:p(lh+la),h:p(lh),a:p(la),rest:r,reds:reds,n15:1-Math.exp(-(lh+la)*w)};
 }
 // Procentele „Încă un gol” și „În 15 min” de afișat: formula nouă; cifrele de la scanner doar dacă meciul nu are λ v2

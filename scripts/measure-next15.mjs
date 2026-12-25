@@ -29,7 +29,7 @@ await eachMatch(q, (r, tl) => {
   const d = Date.parse(r.match_date);
   if (d < START) hist.add(r.h, r.a, tl); else if (tl && L.has(Number(r.fixture_id))) T.push({ id: Number(r.fixture_id), d, tl });
 });
-const rest = hist.rest(), win = m => (rest[m - 1] - (m + 15 >= 90 ? 0 : rest[m + 14])) / 100;
+const rest = hist.rest(), win = m => (rest[m - 1] - rest[Math.min(m + 15, 89) - 1]) / 100;   // la 75: pana la 89', fara 90+
 console.log('Partea din goluri in urmatoarele 15 minute: ' + MIN.map(m => m + ' -> ' + (100 * win(m)).toFixed(1) + '%').join(', '));
 const f2 = (o, p) => (o > 1 ? .45 : o ? .7 : 1) * (p > 1 ? 1.4 : p ? 1.2 : 1);
 const R = [];
@@ -39,7 +39,7 @@ for (const x of T) for (const m of MIN) {
   for (const c of red[x.id] || []) if (Number(c.elapsed) <= m) String(c.team_id) === String(l.hid) ? rh++ : ra++;
   const old = calcNextGoalWindow({ mn, txg: Number(s.xg) || 0, homeFormGoals: hs ? hs / mn * 9 : form('h' + l.hid, x.d), awayFormGoals: as ? as / mn * 9 : form('a' + l.aid, x.d) }, 15) / 100;
   const nw = 1 - Math.exp(-(Number(l.vh) * f2(rh, ra) + Number(l.va) * f2(ra, rh)) * win(m));
-  R.push({ id: x.id, m, z: !x.tl.some(g => g[0] <= m), xg: Number(s.xg) > 0, old, nw, y: x.tl.some(g => g[0] > m && (g[0] <= m + 15 || m + 15 >= 90)) ? 1 : 0 });
+  R.push({ id: x.id, m, z: !x.tl.some(g => g[0] <= m), xg: Number(s.xg) > 0, old, nw, y: x.tl.some(g => g[0] > m && g[0] <= Math.min(m + 15, 89)) ? 1 : 0 });
 }
 const avg = (a, f) => a.reduce((s, v) => s + f(v), 0) / a.length, pc = v => (100 * v).toFixed(1);
 function line(nm, a) {
