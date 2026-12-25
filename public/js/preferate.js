@@ -1,5 +1,5 @@
 // Tab „Preferate" (25.12.2026): Live, apoi pe zile, apoi Terminate. Lista rămâne în localStorage, aceeași cheie (loadFavs/saveFavs din app-live.js).
-// DOAR afișare. Live: _ng de la scanner; Over 0.5 și λ din λ v2; prețul prin _pmLivePx (îl ține _pmLiveTick). Scorurile finale: /api/fixture-status.
+// DOAR afișare. Live: „Încă un gol” din liveGoalPct (λ v2 + timpul rămas); Over 0.5 și λ din λ v2; prețul prin _pmLivePx (îl ține _pmLiveTick). Scorurile finale: /api/fixture-status.
 // Tot aici: lvCardHtml (cartonașul live) și rândul de echipă cu siglă, folosite și de alte pagini.
 var LV_ON=['1H','HT','2H','ET','BT','P','LIVE','INT'],LV_END=['FT','AET','PEN','AWD','WO'];
 var FAV_STAR='<svg width="20" height="20" viewBox="0 0 24 24" fill="#f5b83d" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.8.8-5 4.6 1.4 6.7L12 17.4l-6.1 3.4 1.4-6.7-5-4.6 6.8-.8z"/></svg>';
@@ -7,7 +7,7 @@ function teamLine(t,n){return '<div class="tm-l"><span>'+tLogo(t||{name:n},22)+'
 // Cartonașul unui meci live. m = formatul API-Football; star = html-ul butonului din colț.
 function lvCardHtml(m,star){
   var f=m.fixture,st=f.status||{},t=m.teams||{},h=t.home||{},a=t.away||{},g=m.goals||{},hg=g.home||0,ag=g.away||0,el=st.elapsed||0,b=matchTimeBadge(st.short,el,st.extra),lg=m.league||{};
-  var ng=el>=10&&typeof m._ng==='number'&&m._ng?Math.round(m._ng):null,lt=_lamV2Total(f.id),sl=(window._pmLinks||{})[f.id],pm=!!sl;
+  var ng=liveGoalPct(m),lt=_lamV2Total(f.id),sl=(window._pmLinks||{})[f.id],pm=!!sl;
   var side=function(x){return '<div>'+tLogo(x,48)+'<b>'+htmlEsc(x.name||'?')+'</b></div>';};
   var red=function(id){var n=(m.events||[]).filter(function(e){return e.type==='Card'&&/Red|Second Yellow/.test(e.detail||'')&&e.team&&e.team.id===id;}).length;return n?'<i class="lv-red">'+(n>1?n:'')+'</i>':'';};
   return '<div class="lvk" onclick="mdOpen('+f.id+','+(h.id||0)+','+(a.id||0)+',this)"><div class="lv-top"><span>'+htmlEsc([lg.name,String(lg.country||'').replace(/-/g,' ')].filter(Boolean).join(' · '))+'</span>'+(pm?'<a href="'+pmUrl(sl)+'" target="_blank" rel="noopener" onclick="event.stopPropagation();return pmOpen(event,this)" class="pk-pm">'+PM_ICON+'Polymarket</a>':'')+(star||'')+'</div>'

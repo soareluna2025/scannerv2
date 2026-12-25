@@ -2209,7 +2209,10 @@ function calcScoringProb(d,side){
   var sh=(fix.fixture&&fix.fixture.status&&fix.fixture.status.short)||'NS';
   var isLive=(['1H','2H','HT','ET','BT','P','LIVE','INT']).indexOf(sh)>=0;
   if(isLive){
-    var r=calcScoringProbabilityLive(d,side);
+    var st=fix.fixture.status,id=fix.fixture.id||_md.fixtureId,g=liveGoalP(id,sh,st.elapsed);
+    if(g)return {prob:Math.round((side==='home'?g.h:g.a)*100),live:true,v2:true,lam:_lamBase(id)[side==='home'?0:1],rest:g.rest};
+    if(_lamBase(id)&&_calibCache&&_calibCache.toate)return null;   // la 90+ și în prelungiri nu știm cât a mai rămas
+    var r=calcScoringProbabilityLive(d,side);                     // meci fără λ v2
     if(r) return r;
   }
   return calcScoringProbability(d,side); // fallback NS / date insuficiente
@@ -2217,6 +2220,7 @@ function calcScoringProb(d,side){
 function buildScoringExplain(name,res){
   var R=function(v){return Math.round(v);};
   // Forma LIVE (calcScoringProbabilityLive) — explicație din factorii dinamici.
+  if(res.v2)return 'Înainte de meci, <b>'+htmlEsc(name)+'</b> avea λ v2 '+Number(res.lam).toFixed(2)+' (goluri așteptate). Din goluri, de obicei '+R(res.rest*100)+'% se dau după minutul acesta → '+res.prob+'%. Scorul și cartonașele roșii nu intră în calcul.';
   if(res.live){
     var seg=[];
     seg.push('λ='+Number(res.lamBase).toFixed(2));
@@ -3132,6 +3136,7 @@ function _preLamTick(){
     if(d.lc)Object.keys(d.lc).forEach(function(k){window._preLamC[k]=d.lc[k];});
     if(d.v2)Object.keys(d.v2).forEach(function(k){window._preLamV2[k]=d.v2[k];});
     _preLamPaint();_lamV2Paint();
+    if(d.v2&&ST.ms.some(function(m){return m.fixture&&d.v2[m.fixture.id];}))renderMatches();   // „Încă un gol” de pe cartonașele live
   }).catch(function(){});
 }
 setInterval(_preLamTick,3000);

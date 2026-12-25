@@ -713,6 +713,30 @@ function liveHistoryAt(live, sh, elapsed, hg, ag){
   return any ? r : null;
 }
 
+// „Încă un gol” și „Cine mai marchează”, din aceeași formulă, deci se potrivesc mereu între ele:
+//   λ v2 × partea din goluri care se dă de obicei după minutul acesta (live.toate.rest, din istoric).
+// Măsurat 25.12.2026 pe meciurile din decembrie: mai bun decât vechiul NGP în 7 din 8 situații (scor × fază), egal în a opta.
+// → {all, h, a} în 0–1, rest = partea rămasă; null fără λ v2, fără istoric, la 90+ sau în prelungiri.
+// NGP-ul de pe server (_ng) rămâne neschimbat: alerte, scoring, sortare.
+function liveGoalP(fid, sh, elapsed){
+  var v=typeof _lamBase==='function'?_lamBase(fid):null, t=_calibCache&&_calibCache.toate, m=Number(elapsed)||0;
+  if(!v||!t||!t.rest||!isFinite(v[0])||!isFinite(v[1])||['1H','HT','2H','LIVE','INT'].indexOf(sh)<0)return null;
+  if(sh==='1H'&&m>=45)m=44;
+  if(sh==='HT')m=45;
+  var r=m<1?100:t.rest[m-1];
+  if(r==null)return null;
+  r/=100;var p=function(l){return 1-Math.exp(-l*r);};
+  return {all:p(v[0]+v[1]),h:p(v[0]),a:p(v[1]),rest:r};
+}
+// Procentul „Încă un gol” de afișat: formula nouă; NGP-ul de la scanner doar dacă meciul nu are λ v2
+function liveGoalPct(m){
+  var f=m.fixture||{},st=f.status||{},g=liveGoalP(f.id,st.short,st.elapsed);
+  if(g)return Math.round(g.all*100);
+  if(typeof _lamBase==='function'&&_lamBase(f.id)&&_calibCache&&_calibCache.toate)return null;   // la 90+ și în prelungiri: „—”
+  return (st.elapsed||0)>=10&&typeof m._ng==='number'&&m._ng?Math.round(m._ng):null;
+}
+setTimeout(function(){loadCalibLive(function(){if(typeof renderMatches==='function'&&ST.ms.length)renderMatches();});},800);
+
 // ── WIN RATE ──────────────────────────────────────────────────
 function loadWR(){try{var s=localStorage.getItem(WR_KEY);return s?JSON.parse(s):{predictions:[]};}catch(e){return{predictions:[]};}}
 function saveWR(d){try{localStorage.setItem(WR_KEY,JSON.stringify(d));}catch(e){}}

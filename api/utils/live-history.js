@@ -55,7 +55,8 @@ const cap = v => Math.min(v, 7);
 
 export function createHistory() {
   const strata = new Map();   // scor final → { h, a, n: toate, c: complete, z: { '1-0': Uint32Array pe minute } }
-  let total = 0, complete = 0;
+  let total = 0, complete = 0, goals = 0;
+  const after = new Uint32Array(MAX_MIN + 1);   // golurile date după minutul m
   return {
     add(h, a, timeline) {
       const k = cap(h) + '-' + cap(a);
@@ -64,6 +65,7 @@ export function createHistory() {
       s.n++; total++;
       if (!timeline) return;
       s.c++; complete++;
+      for (const [min] of timeline) { goals++; for (let m = 1; m <= MAX_MIN && m < min; m++) after[m]++; }
       let ch = 0, ca = 0, i = 0;
       for (let m = 1; m <= MAX_MIN; m++) {
         while (i < timeline.length && timeline[i][0] <= m) { if (timeline[i][1] === 'h') ch++; else ca++; i++; }
@@ -74,6 +76,12 @@ export function createHistory() {
     },
     get total() { return total; },
     get complete() { return complete; },
+    // Ce parte din golurile unui meci se dă după minutul m (index 0 = minutul 1), în procente
+    rest() {
+      const pct = [];
+      for (let m = 1; m <= MAX_MIN; m++) pct.push(goals ? Math.round(after[m] / goals * 1000) / 10 : null);
+      return pct;
+    },
     // → { '0-0': { n: [pe minut, index 0 = minutul 1], over05: [procente sau null], … } }
     result(minN = MIN_N) {
       const out = {};

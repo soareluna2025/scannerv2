@@ -51,7 +51,7 @@ export default async function handler(req, res) {
       const o = live[r.score_state] || (live[r.score_state] = { n: r.n_samples });
       o[r.market] = r.pct;
     }
-    if (!liveRows.length && Date.now() - _buildTs > 60 * 60 * 1000) {   // prima instalare: calculul pornește în fundal
+    if (!live.toate && Date.now() - _buildTs > 60 * 60 * 1000) {   // prima instalare (sau rând nou): calculul pornește în fundal
       _buildTs = Date.now();
       rebuildLiveHistory()
         .then(r => { _cache = null; console.log('[calibration] istoric live calculat:', JSON.stringify(r)); })

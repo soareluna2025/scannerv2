@@ -1,7 +1,7 @@
 // „Meciuri asemănătoare” (ecranul meciului LIVE): din istoric, câte meciuri aveau același scor la același minut
 // și în câte s-a împlinit fiecare piață. Regulile de numărare: api/utils/live-history.js.
 //
-// Scrie calibration_live_exact: un rând pe (scor, piață), cu 89 de valori (minutele 1–89).
+// Scrie calibration_live_exact: un rând pe (scor, piață), cu 89 de valori (minutele 1–89), plus rândul ('toate', 'rest').
 // Tabela veche calibration_live nu mai e scrisă și nici citită; rămâne pentru revenirea la varianta dinainte.
 //
 // GET /api/cron/calibrate-live — cron: 30 5 * * 0 (duminica 05:30). Dacă tabela e goală (prima instalare),
@@ -31,6 +31,8 @@ async function build() {
   const hist = createHistory();
   await eachMatch(query, (r, timeline) => hist.add(r.h, r.a, timeline));
   const res = hist.result();
+  // Rândul ('toate', 'rest') = ce parte din goluri se dă după fiecare minut; cu λ v2 dă „Încă un gol” și „Cine mai marchează”
+  res.toate = { n: res['0-0']?.n || Array(89).fill(0), rest: hist.rest() };
   let rows = 0;
   for (const [score, o] of Object.entries(res)) {
     for (const [market, pct] of Object.entries(o)) {

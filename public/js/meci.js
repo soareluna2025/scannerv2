@@ -129,12 +129,13 @@ function mdRenderSumar(d){
   var cell=function(l,v,c){return '<div><small>'+l+'</small>'+(/^</.test(v)?v:'<b'+(c?' style="color:'+c+'"':'')+'>'+v+'</b>')+'</div>';};
   var hasPm=!!(window._pmLinks||{})[fk],px=hasPm?_pmLivePx(fk,hg+ag):'—',cs=en.confidenceScore,nums='',note='';
   if(live){
-    // Aceleași cifre ca pe cartonașul LIVE: _ng/_ng15 vin gata calibrate de la scanner; calibrateNgpRest doar dacă lipsesc.
+    // Aceleași cifre ca pe cartonașul LIVE: „Încă un gol” din liveGoalPct; _ng15 vine de la scanner.
     var sm=ST.ms.find(function(x){return x.fixture&&String(x.fixture.id)===fk;});
     if(sm){if(typeof sm._ng==='number')fix._ng=sm._ng;if(typeof sm._ng15==='number')fix._ng15=sm._ng15;}
-    var ng=typeof fix._ng==='number'?Math.round(fix._ng):calibrateNgpRest(calcScore(fix).ng),n15=typeof fix._ng15==='number'?Math.round(fix._ng15):null,early=mn<10||ng===0;
-    nums=cell('Încă un gol',early?'—':ng+'%',early?'':ng>=80?'#22c55e':ng>=60?'#f59e0b':'#ff6b78')+cell('În 15 min',n15==null?'—':n15+'%',n15==null?'':n15>=40?'#22c55e':n15>=25?'#f59e0b':'#ff6b78');
-    note=early?'„Încă un gol” apare după minutul 10.':'„În 15 min” e o estimare brută: sub 30% nu spune nimic.';
+    if(!calibLiveFresh())loadCalibLive(function(){if(_md.tabIdx===0&&String(_md.fixtureId)===fk)mdRender();});
+    var ng=liveGoalPct(fix),n15=typeof fix._ng15==='number'?Math.round(fix._ng15):null;
+    nums=cell('Încă un gol',ng==null?'—':ng+'%',ng==null?'':ng>=80?'#22c55e':ng>=60?'#f59e0b':'#ff6b78')+cell('În 15 min',n15==null?'—':n15+'%',n15==null?'':n15>=40?'#22c55e':n15>=25?'#f59e0b':'#ff6b78');
+    note=ng==null&&mn>=90?'După minutul 90 nu mai calculăm „Încă un gol”.':'„În 15 min” e o estimare brută: sub 30% nu spune nimic.';
   }else nums=cell('Over 0.5',lt==null||stale?'—':pctTxt((1-Math.exp(-lt))*100),lt==null||stale?'':mdxCol((1-Math.exp(-lt))*100));
   if(!ft)nums+=cell(live?'Over '+(hg+ag)+'.5':'Polymarket',px);
   nums+=cell(live?'λ înainte':'λ total',lt==null?'—':lt.toFixed(2),lt==null?'':lt>=2.9?'#22c55e':'#f59e0b');
