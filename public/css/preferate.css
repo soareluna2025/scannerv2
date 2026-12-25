@@ -3,7 +3,7 @@
 .tm-l>span{flex:0 0 24px;display:flex;justify-content:center}.tm-l>span img{max-width:24px!important}
 .tm-l>b{min-width:0;font-size:15px;font-weight:700;line-height:18px;overflow-wrap:anywhere}
 /* Cartonașul live */
-.lv{margin-bottom:12px;padding:8px 14px 12px;border-radius:18px;border:1px solid rgba(255,77,94,.5);background:linear-gradient(135deg,rgba(255,77,94,.12),rgba(var(--pk-b),.04));cursor:pointer;font-variant-numeric:tabular-nums}
+.lvk{margin-bottom:12px;padding:8px 14px 12px;border-radius:18px;border:1px solid rgba(255,77,94,.5);background:linear-gradient(135deg,rgba(255,77,94,.12),rgba(var(--pk-b),.04));cursor:pointer;font-variant-numeric:tabular-nums}
 .lv-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px;font-size:13px;color:#a9b6d0}
 .lv-top>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lv-top .fv-s,.lv-top .star-btn{margin-right:-12px}.lv-top .pk-pm{flex-shrink:0;padding:6px 9px;font-size:11px}
 .lv-m{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start;gap:8px;margin-bottom:12px;text-align:center}
@@ -14,8 +14,8 @@
 .lv-red{display:inline-grid;place-items:center;width:11px;height:15px;margin:0 6px;border-radius:2px;background:#ff4d5e;color:#fff;font-size:10px;font-style:normal;letter-spacing:0;vertical-align:middle}
 .lv-f{display:flex;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.09)}
 .lv-f small{display:block;font-size:12px;color:#8fa0c4}
-.lv-f b,.lv .lv-f .pm-lpx{display:block;margin-top:2px;font-family:inherit;font-size:19px;font-weight:800;line-height:24px;text-align:left}
-.lv .lv-f .pm-lpx:not(.gr):not(.lo),.fv-r .pm-lpx:not(.gr):not(.lo){color:var(--tx)}
+.lv-f b,.lvk .lv-f .pm-lpx{display:block;margin-top:2px;font-family:inherit;font-size:19px;font-weight:800;line-height:24px;text-align:left}
+.lvk .lv-f .pm-lpx:not(.gr):not(.lo),.fv-r .pm-lpx:not(.gr):not(.lo){color:var(--tx)}
 /* Preferate */
 #tab-fav{font-variant-numeric:tabular-nums}#tab-fav button{font-family:inherit;cursor:pointer}
 #tab-fav h3{display:flex;justify-content:space-between;align-items:baseline;margin:20px 4px 4px;font-size:17px;font-weight:800}

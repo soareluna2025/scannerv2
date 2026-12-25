@@ -103,7 +103,7 @@ function nm(k,t){
 var IX='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 function rowHtml(m){
   var lv=isLive(m),can=m.home_id&&m.away_id,sc=m.score.home+'–'+m.score.away;
-  var t=lv?(m.status==='half_time'?'PAUZĂ':m.status==='interrupted'?'STOP':'LIVE'):new Date(m.kickoff).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'});
+  var t=lv?(m.status==='half_time'?'HT':m.status==='interrupted'?'STOP':'LIVE'):new Date(m.kickoff).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'});
   var st=lv||isFin(m)?'<span class="tl-sc'+(isZero(m)?' z':'')+'">'+sc+'</span>':m.status==='scheduled'?'':'<span class="tl-p">'+(ST[m.status]||m.status)+'</span>';
   var sy=m.sync==='sent'?'':'<span class="tl-p"'+(m.error?' title="'+_dpEsc(m.error).replace(/"/g,'&quot;')+'"':'')+'>'+(m.sync==='error'?'reîncearcă':m.sync==='removing'?'se retrage':'în așteptare')+'</span>';
   return '<div class="tl-r"'+(can?' onclick="txm.open('+m.fixture_id+')"':'')+'><span class="tl-t'+(lv?' lv':'')+'">'+t+'</span>'
