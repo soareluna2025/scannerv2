@@ -23,11 +23,7 @@
 <link rel="stylesheet" href="/css/layout.css">
 <link rel="stylesheet" href="/css/cards.css">
 <link rel="stylesheet" href="/css/components.css">
-<link rel="stylesheet" href="/css/perp-sim.css">
-<link rel="stylesheet" href="/css/compus-sim.css">
-<link rel="stylesheet" href="/css/compus-cal.css">
-<link rel="stylesheet" href="/css/pdf-tab.css">
-<link rel="stylesheet" href="/css/pick-cal.css">
+<link rel="stylesheet" href="/css/simulator.css">
 <link rel="stylesheet" href="/css/transmit.css">
 <link rel="stylesheet" href="/css/ponturi.css">
 <!-- Strat DESKTOP — DOAR @media (min-width:1024px+); mobilul rămâne neatins. Load ultimul (override). -->
@@ -162,104 +158,8 @@
     </div>
   </div>
 
-  <!-- TAB: SIMULATOR PERPETUALS -->
-  <div class="tab-content" id="tab-sim">
-    <div class="ps-seg ps-mode" role="group" aria-label="Tip simulator" style="margin-bottom:12px">
-      <button type="button" id="ps-mode-perp" class="on">Perpetuals</button>
-      <button type="button" id="ps-mode-poly">Polymarket</button>
-    </div>
-    <div id="ps-view-perp">
-    <div class="ps-card">
-      <div class="ps-title">Simulator Perpetuals</div>
-      <div class="ps-sub">Fiecare modificare recalculează instant. Valorile se păstrează pe acest telefon.</div>
-      <div class="ps-form">
-        <div><label class="ps-lbl" for="ps-capital">Capital USD</label><input class="ps-inp" id="ps-capital" type="text" inputmode="decimal" autocomplete="off"></div>
-        <div><label class="ps-lbl" for="ps-coin">Monedă</label><input class="ps-inp" id="ps-coin" type="text" autocomplete="off" autocapitalize="characters"></div>
-        <div class="ps-seg"><button type="button" id="ps-long" class="long on">LONG</button><button type="button" id="ps-short" class="short">SHORT</button></div>
-        <div>
-          <label class="ps-lbl" for="ps-lev">Levier</label>
-          <input class="ps-inp" id="ps-lev" type="text" inputmode="decimal" autocomplete="off">
-          <input class="ps-range" id="ps-range" type="range" min="1" max="100" step="1" aria-label="Levier">
-          <div class="ps-ticks"><span>1x</span><span>25x</span><span>50x</span><span>75x</span><span>100x</span></div>
-        </div>
-        <div class="ps-row2">
-          <div><label class="ps-lbl" for="ps-entry">Intrare USD</label><input class="ps-inp" id="ps-entry" type="text" inputmode="decimal" autocomplete="off"></div>
-          <div><label class="ps-lbl" for="ps-exit">Ieșire USD</label><input class="ps-inp" id="ps-exit" type="text" inputmode="decimal" autocomplete="off"></div>
-        </div>
-        <div class="ps-row2">
-          <div><label class="ps-lbl" for="ps-fee">Comision %</label><input class="ps-inp" id="ps-fee" type="text" inputmode="decimal" autocomplete="off"></div>
-          <div><label class="ps-lbl" for="ps-funding">Funding USD</label><input class="ps-inp" id="ps-funding" type="text" inputmode="decimal" autocomplete="off"></div>
-        </div>
-        <div><label class="ps-lbl" for="ps-mmr">Marjă mentenanță %</label><input class="ps-inp" id="ps-mmr" type="text" inputmode="decimal" autocomplete="off"></div>
-      </div>
-    </div>
-    <div class="ps-card">
-      <div class="ps-panel">
-        <div class="ps-eye">Valoarea poziției</div>
-        <div class="ps-big" id="ps-o-notional">–</div>
-        <div class="ps-line"><span>Cantitate</span><span id="ps-o-qty">–</span></div>
-        <div class="ps-line"><span>Profit brut</span><span id="ps-o-gross">–</span></div>
-        <div class="ps-line"><span>Comisioane totale</span><span id="ps-o-fees">–</span></div>
-        <div class="ps-line"><span>Funding</span><span id="ps-o-funding">–</span></div>
-        <hr class="ps-hr">
-        <div class="ps-eye">Profit / pierdere netă</div>
-        <div class="ps-big" id="ps-o-net">–</div>
-        <div class="ps-roi" id="ps-o-roi">–</div>
-        <div class="ps-line"><span>Capital final</span><span id="ps-o-final">–</span></div>
-        <hr class="ps-hr">
-        <div class="ps-line"><span>Lichidare aproximativă</span><span id="ps-o-liq">–</span></div>
-      </div>
-      <div class="ps-alert" id="ps-alert" style="display:none"></div>
-      <div class="ps-btns">
-        <button type="button" class="ps-btn pri" id="ps-copy">Copiază calculul</button>
-        <button type="button" class="ps-btn" id="ps-reset">Resetare manuală</button>
-      </div>
-      <div class="ps-note">Formule simplificate: lichidarea folosește marja de mentenanță introdusă și ignoră taxele de lichidare ale bursei. Rezultatele sunt orientative.</div>
-    </div>
-    </div>
-
-    <div id="ps-view-poly" style="display:none">
-      <div class="ps-card">
-        <div class="ps-title">Simulator Polymarket</div>
-        <div class="ps-sub">Piață sportivă · comisioane incluse automat</div>
-        <div class="ps-form">
-          <div><label class="ps-lbl" for="pm-inv">Investiție (USDC)</label><input class="ps-inp" id="pm-inv" type="text" inputmode="decimal" autocomplete="off"></div>
-          <div class="ps-row2">
-            <div><label class="ps-lbl" for="pm-buy">Preț cumpărare (¢)</label><input class="ps-inp" id="pm-buy" type="text" inputmode="decimal" autocomplete="off"></div>
-            <div><label class="ps-lbl" for="pm-sell">Preț vânzare (¢)</label><input class="ps-inp" id="pm-sell" type="text" inputmode="decimal" autocomplete="off"></div>
-          </div>
-          <div><label class="ps-lbl" for="pm-fx">Cursul zilei: 1 USDC = ... €</label><input class="ps-inp" id="pm-fx" type="text" inputmode="decimal" autocomplete="off"></div>
-        </div>
-      </div>
-      <div class="ps-card">
-        <div class="ps-panel">
-          <div class="ps-line"><span>Comision cumpărare</span><span id="pm-o-feebuy">–</span></div>
-          <div class="ps-line"><span>Comision vânzare</span><span id="pm-o-feesell">–</span></div>
-          <hr class="ps-hr">
-          <div class="ps-line"><b>Total comisioane</b><span id="pm-o-fees">–</span></div>
-          <div class="ps-note" style="margin-top:0">Rată fixă în simulator: 5%. Comisionul de cumpărare este reținut în acțiuni.</div>
-        </div>
-        <div class="ps-eye" style="margin-top:14px">Profit net estimat în euro</div>
-        <div class="ps-big" id="pm-o-profit-eur">–</div>
-        <div class="ps-roi" id="pm-o-roi">–</div>
-        <hr class="ps-hr" style="margin:14px 0">
-        <div class="ps-title" style="font-size:14px;margin-bottom:8px">Detalii calcul</div>
-        <div class="ps-form" style="gap:8px">
-          <div class="ps-line"><span>Acțiuni inițiale</span><span id="pm-d-shares0">–</span></div>
-          <div class="ps-line"><span>Acțiuni după comision</span><span id="pm-d-shares1">–</span></div>
-          <div class="ps-line"><span>Valoare brută la vânzare</span><span id="pm-d-gross">–</span></div>
-          <div class="ps-line"><span>Sold final după comision</span><span id="pm-d-final">–</span></div>
-          <div class="ps-line"><span>Sold final în euro</span><span id="pm-d-final-eur">–</span></div>
-          <div class="ps-line"><span>Profit net în USDC</span><span id="pm-d-profit">–</span></div>
-          <div class="ps-line"><span>Comisioane totale în euro</span><span id="pm-d-fees-eur">–</span></div>
-        </div>
-        <div class="ps-btns">
-          <button type="button" class="ps-btn" id="pm-reset">Resetează valorile inițiale</button>
-        </div>
-        <div class="ps-note">Comision = acțiuni × 5% × preț × (1 − preț). Presupune execuție integrală la prețurile introduse și nu include spread sau slippage. Comisionul real Polymarket poate fi diferit: verifică-l înainte de decizii reale.</div>
-      </div>
-    </div>
-  </div>
+  <!-- TAB: SIMULATOR — conținutul e construit de public/js/simulator.js (psInit) -->
+  <div class="tab-content" id="tab-sim"></div>
 
 </main>
 
@@ -559,11 +459,7 @@
 <script src="/js/app-state.js"></script>
 <script src="/js/app-ui.js"></script>
 <script src="/js/app-live.js"></script>
-<script src="/js/perp-sim.js"></script>
-<script src="/js/compus-sim.js"></script>
-<script src="/js/pdf-tab.js"></script>
-<script src="/js/compus-cal.js"></script>
-<script src="/js/cal-events.js"></script>
+<script src="/js/simulator.js"></script>
 <script src="/js/transmit.js"></script>
 <script src="/js/istoric.js"></script>
 </body>

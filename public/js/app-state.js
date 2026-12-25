@@ -439,7 +439,7 @@ function setTab(t){
     renderFavs();
   }
   if(t==='poly' && typeof renderPoly==='function')renderPoly();
-  if(t==='sim' && typeof psInit==='function')psInit();   // Simulator Perpetuals (public/js/perp-sim.js)
+  if(t==='sim' && typeof psInit==='function')psInit();   // Simulator (public/js/simulator.js)
   if (t === 'pre' && _pmMatches.length === 0) {
     // Bug fix: dacă userul a navigat pe altă zi în date picker (PM_DATE !== today),
     // NU forța loadPM() — ar suprascrie view-ul istoric/viitor cu meciurile de azi.
@@ -1152,7 +1152,7 @@ function refreshCurrentPage(){
   }
   else if(t==='pre'&&typeof pmReload==='function')pmReload();
   else if(t==='fav'&&typeof renderFavs==='function')renderFavs();
-  else if(t==='sim'){ /* calcul local — pull-to-refresh nu reîncarcă pagina */ }
+  else if(t==='sim'){ if(typeof simCollapse==='function')simCollapse(); /* calcul local — nu reîncarcă pagina */ }
   else window.location.reload();
 }
 function showPullSpinner(dy){
