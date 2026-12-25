@@ -1,15 +1,5 @@
 #!/bin/bash
-# Trigger manual pentru cron-ul calibrare LIVE.
-# Scaneaza max 5000 fixtures FT din ultimele 365 zile, extrage match_events
-# pentru fiecare si construieste calibration_live (per minute_bucket x score x market).
-# Durata estimata: ~30-90 secunde.
-#
+# Recalculează „Meciuri asemănătoare” (tabela calibration_live_exact), ca și cron-ul de duminică 05:30.
 # Usage: bash scripts/calibrate-live-now.sh
-
-echo "Rulez calibrate-live (poate dura ~1 min)..."
-echo ""
-curl -s --max-time 180 http://localhost:3000/api/cron/calibrate-live \
-  | python3 -m json.tool 2>/dev/null \
-  || curl -s --max-time 180 http://localhost:3000/api/cron/calibrate-live
-echo ""
-echo "Done."
+SECRET=$(grep '^CRON_SECRET=' "${ALOHASCAN_ENV:-/root/scannerv2/.env}" | tail -1 | cut -d= -f2-)
+curl -s --max-time 300 -H "x-cron-secret: ${SECRET}" http://localhost:3000/api/cron/calibrate-live; echo

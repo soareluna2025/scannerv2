@@ -1012,6 +1012,16 @@ CREATE TABLE IF NOT EXISTS calibration_live (
   generated_at    TIMESTAMP DEFAULT NOW(),
   UNIQUE(minute_bucket, score_state, market)
 );
+-- 42b. calibration_live_exact — „Meciuri asemănătoare” pe scor exact și minut (1–89). IDENTIC cu api/cron/calibrate-live.js.
+CREATE TABLE IF NOT EXISTS calibration_live_exact (
+  score_state   TEXT NOT NULL,
+  market        TEXT NOT NULL,
+  n_samples     INT[] NOT NULL,
+  real_pct      NUMERIC(4,1)[] NOT NULL,
+  generated_at  TIMESTAMPTZ DEFAULT NOW(),
+  PRIMARY KEY (score_state, market)
+);
+
 
 -- ================================================================
 --  INDECȘI PERFORMANȚĂ — fixtures / fixtures_history (vezi add-indexes.sql)

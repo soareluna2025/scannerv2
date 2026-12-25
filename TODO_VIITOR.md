@@ -18,7 +18,7 @@
    Făcut 25.12: doar AFIȘAREA e corectată (`p1x2` în `app-state.js`: „1” rămâne, X și 2 împart restul). De decis: (a) corecția și pe server — schimbă intrările ML și datele salvate, deci întâi măsurătoare Brier before/after, out-of-sample;
    (b) cartonașul (formula veche + ELO) și detaliile meciului (λ v2) arată 1/X/2 diferite — alegem o singură sursă; (c) de verificat dacă asta explică observația din 2b, că λ clasic brut bate 1X2 din aplicație.
 8. [ ] **26.12.2026 — ISTORIC / calibrare** (notat 25.12 la cererea lui Vlad, din capturile lui și ieșirile de pe server).
-   (a) **`api/cron/calibrate-live.js` numără greșit 0–0**: un meci fără evenimente în `match_events` are 0 goluri la orice minut, deci intră la „0–0” chiar dacă s-a terminat 3–1. Semn: 0–0 la 61–75' → Over 1.5 „76%” (N=14.723 din max. 20.000), egal cu 0–15' (77%).
+   (a) [pe ramura `claude/meciuri-asemanatoare`, 25.12] **`api/cron/calibrate-live.js` numără greșit 0–0**: un meci fără evenimente în `match_events` are 0 goluri la orice minut, deci intră la „0–0” chiar dacă s-a terminat 3–1. Semn: 0–0 la 61–75' → Over 1.5 „76%” (N=14.723 din max. 20.000), egal cu 0–15' (77%).
    Reparația: se sar meciurile la care numărul golurilor din evenimente ≠ scorul final; scorul la minut după `team_id`, nu împărțit proporțional; `ORDER BY match_date DESC` înainte de `LIMIT`; de adăugat over05.
    Unde se vede acum: ecranul meciului LIVE (`liveCalibrate`, `calcPatternAdjusted`) la scor 0–0. Doar afișare, NU scoring. De verificat și cine mai citește tabela (`api/ml-predict.js`, `ml/calibrate.py`).
    (b) **Over 0.5 e copia lui Over 1.5** (`recalibrate-tables.js`: `goals_total_0.5` pe `over15_prob`/`over15`) → calibrare reală pe Over 0.5.

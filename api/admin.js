@@ -810,7 +810,7 @@ router.get('/win-rate-patterns', async (req, res) => {
 });
 
 // ── GET /api/admin/calibration ──────────────────────────────────────────────
-// Vizualizare calibrare pre-meci + LIVE din DB (tabela calibration_tables si calibration_live)
+// Vizualizare calibrare pre-meci + LIVE din DB (tabelele calibration_tables si calibration_live_exact)
 router.get('/calibration', async (req, res) => {
   try {
     const { rows: preRows } = await query(`
@@ -820,9 +820,9 @@ router.get('/calibration', async (req, res) => {
     `).catch(() => ({ rows: [] }));
 
     const { rows: liveRows } = await query(`
-      SELECT market, minute_bucket, score_state, n_samples, real_pct, generated_at
-      FROM calibration_live
-      ORDER BY market, minute_bucket, score_state
+      SELECT market, score_state, (SELECT max(x) FROM unnest(n_samples) x) AS n_samples, generated_at
+      FROM calibration_live_exact
+      ORDER BY market, score_state
     `).catch(() => ({ rows: [] }));
 
     // Group LIVE by market for summary

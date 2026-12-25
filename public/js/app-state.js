@@ -537,9 +537,7 @@ var G2_CALIBRATION={
 };
 // Stocheaza ultima Brier per modul (din /api/calibration). Afisat opt in UI.
 var CALIBRATION_META={};
-// LIVE calibration: {"minute_bucket|score_state|market": {n, pct}}
-var LIVE_CALIBRATION={};
-// Auto-update G2_CALIBRATION din DB (recalibrate-tables cron) si LIVE table.
+// Auto-update G2_CALIBRATION din DB (recalibrate-tables cron).
 var PREDICTIONS_COUNT=0;
 (function loadDynamicCalibration(){
   try{
@@ -556,26 +554,10 @@ var PREDICTIONS_COUNT=0;
           CALIBRATION_META[moduleKey]={n:mod.n,brier:mod.brier,updated:mod.updated};
         });
       }
-      // LIVE calibration
-      if(d.live){LIVE_CALIBRATION=d.live;}
-      console.log('[calibration] modules:'+Object.keys(d.modules||{}).length+' live:'+Object.keys(d.live||{}).length+' predictions:'+PREDICTIONS_COUNT);
+      console.log('[calibration] modules:'+Object.keys(d.modules||{}).length+' predictions:'+PREDICTIONS_COUNT);
     }).catch(function(){});
   }catch(e){}
 })();
-// Helper: calibrare LIVE pentru (minute, scor_h, scor_a, market)
-function liveCalibrate(minute, hg, ag, market){
-  var mb=minute<=15?'0-15':minute<=30?'16-30':minute<=45?'31-45':minute<=60?'46-60':minute<=75?'61-75':'76-90';
-  var sst;
-  if(hg===0&&ag===0)sst='0-0';
-  else if(hg===1&&ag===0)sst='1-0';
-  else if(hg===0&&ag===1)sst='0-1';
-  else if(hg===1&&ag===1)sst='1-1';
-  else if(hg-ag>=2)sst='home_+2';
-  else if(ag-hg>=2)sst='away_+2';
-  else sst='other';
-  var key=mb+'|'+sst+'|'+market;
-  return LIVE_CALIBRATION[key]||null;
-}
 
 // ── NGP CALIBRATION (rest of match) ──────────────────────────
 // Extras din backtest 26297 predictii (24.05.2026, V0_current formula).
@@ -698,11 +680,9 @@ function evRecalc(inputId, realProb, displayId){
   disp.innerHTML = '<span style="color:'+color+'">EV: '+sign+evPct+'% '+icon+' '+label+'</span>';
 }
 
-// ── PATTERN ANALYSIS LIVE (Over 1.5 ajustat cu calibrarea live) ──────────────
-// DOAR afișare: combină Poisson Over1.5 cu % real istoric din /api/calibration
-// (câmpul `live`, per minute_bucket|score_state|over15), ponderat pe timp+credibilitate.
-// Zero atingere scoring/NGP backend. Flag false → feature complet oprit.
-var SHOW_LIVE_PATTERN = true;
+// ── MECIURI ASEMĂNĂTOARE (istoric live, doar afișare) ──────────────────────────
+// /api/calibration → live['0-0'] = { n:[89], over05:[89], over15:[89], …, gg:[89] } (index 0 = minutul 1).
+// Calculat săptămânal pe server: api/cron/calibrate-live.js. Zero atingere scoring/NGP/ponturi.
 var _calibCache = null;            // obiectul d.live din /api/calibration
 var _calibCacheTime = 0;
 var _calibFetching = false;
@@ -720,63 +700,17 @@ function loadCalibLive(cb){
     if(cb)cb(_calibCache);
   }).catch(function(){ _calibFetching = false; });
 }
-function _patMinuteBucket(m){
-  if(m<=15)return '0-15'; if(m<=30)return '16-30'; if(m<=45)return '31-45';
-  if(m<=60)return '46-60'; if(m<=75)return '61-75'; return '76-90';
-}
-function _patScoreState(h,a){
-  if(h===0&&a===0)return '0-0';
-  if(h===1&&a===0)return '1-0';
-  if(h===0&&a===1)return '0-1';
-  if(h===1&&a===1)return '1-1';
-  if(h>=2&&h-a>=2)return 'home_+2';
-  if(a>=2&&a-h>=2)return 'away_+2';
-  return 'other';
-}
-function calcPatternAdjusted(fx, live){
-  if(!live || !fx) return null;
-  var elapsed = Number(fx.elapsed) || 0;
-  var hg = Number(fx.homeGoals) || 0, ag = Number(fx.awayGoals) || 0;
-  var lh = Number(fx.lambdaHome) || 0, la = Number(fx.lambdaAway) || 0;
-  var lgAvg = Number(fx.leagueAvgGoals); if(!(lgAvg>0)) lgAvg = 2.5;
-  // Piața RELEVANTĂ din golurile deja marcate (Over 1.5 e inutil la scor 1-1).
-  var totalGoals = hg + ag;
-  var market;
-  if(totalGoals <= 1)       market = 'over15';
-  else if(totalGoals === 2) market = 'over25';
-  else if(totalGoals === 3) market = 'over35';   // poate lipsi din calibration_live
-  else if(totalGoals === 4) market = 'over45';
-  else return null;                              // ≥5 goluri → piața nu mai e relevantă
-  // Poisson corespunzător pieței
-  var poisson;
-  if(market === 'over15')      poisson = Number(fx.poissonOver15);
-  else if(market === 'over25') poisson = Number(fx.poissonOver25);
-  else if(market === 'over35') { poisson = Number(fx.poissonOver35); if(!isFinite(poisson)) poisson = Number(fx.poissonOver25); }
-  else { poisson = Number(fx.poissonOver45); if(!isFinite(poisson)) poisson = Number(fx.poissonOver35); if(!isFinite(poisson)) poisson = Number(fx.poissonOver25); }
-  if(!isFinite(poisson)) return null;
-  var key = _patMinuteBucket(elapsed) + '|' + _patScoreState(hg,ag) + '|' + market;
-  var entry = live[key];
-  if(!entry) return null;
-  var pattern_pct = Number(entry.pct), pattern_n = Number(entry.n);
-  if(!isFinite(pattern_pct)) return null;
-  var lambda_meci = lh + la;
-  var strength_ratio = lgAvg>0 ? (lambda_meci/lgAvg) : 1;
-  var pattern_ajustat = Math.min(95, pattern_pct * strength_ratio);
-  var credibility = pattern_n / (pattern_n + 300);
-  var w_time = elapsed / 90;
-  var w_pattern = w_time * credibility;
-  var w_poisson = 1 - w_pattern;
-  var final = poisson * w_poisson + pattern_ajustat * w_pattern;
-  final = Math.round(Math.min(95, Math.max(5, final)));
-  return {
-    final: final,
-    poisson: Math.round(poisson),
-    patternPct: Math.round(pattern_pct),
-    patternN: pattern_n,
-    wPattern: Math.round(w_pattern*100),
-    wPoisson: Math.round(w_poisson*100),
-    market: market,
-  };
+// → {min, n, over05|over15|…, gg} pentru minutul și scorul de acum, sau null dacă nu avem destule meciuri
+function liveHistoryAt(live, sh, elapsed, hg, ag){
+  if(['1H','HT','2H','LIVE','INT'].indexOf(sh)<0) return null;      // prelungirile nu au istoric
+  var m = Number(elapsed) || 0;
+  if(sh==='1H' && m>=45) m = 44;                                    // „45” din istoric = pauza, cu tot cu minutele adăugate
+  if(sh==='HT') m = 45;
+  var o = live && live[hg+'-'+ag], i = m - 1;
+  if(!o || i<0 || i>=o.n.length) return null;                       // la 90+ nu știm cât s-a jucat din prelungiri
+  var r = {min:m, n:o.n[i]}, any = false;
+  Object.keys(o).forEach(function(k){ if(k!=='n' && o[k][i]!=null){ r[k] = o[k][i]; any = true; } });
+  return any ? r : null;
 }
 
 // ── WIN RATE ──────────────────────────────────────────────────

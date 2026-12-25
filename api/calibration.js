@@ -6,9 +6,11 @@
 // Response: { ok: true, generated_at, modules: {moduleKey: {buckets, n, brier}} }
 
 import { query } from './db.js';
+import { rebuildLiveHistory } from './cron/calibrate-live.js';
 
 let _cache = null;
 let _cacheTs = 0;
+let _buildTs = 0;
 const CACHE_TTL = 10 * 60 * 1000;  // 10 min
 
 export default async function handler(req, res) {
@@ -40,17 +42,20 @@ export default async function handler(req, res) {
       };
     }
 
-    // Calibrare LIVE: per (minute_bucket, score_state, market) -> real_pct
+    // Istoric LIVE pe scor exact și minut: live['0-0'] = { n: [89], over05: [89], … } (index 0 = minutul 1)
     const { rows: liveRows } = await query(`
-      SELECT minute_bucket, score_state, market, n_samples, real_pct
-      FROM calibration_live
-      ORDER BY market, minute_bucket, score_state
+      SELECT score_state, market, n_samples, real_pct::float8[] AS pct FROM calibration_live_exact
     `).catch(() => ({ rows: [] }));
-
     const live = {};
     for (const r of liveRows) {
-      const key = `${r.minute_bucket}|${r.score_state}|${r.market}`;
-      live[key] = { n: Number(r.n_samples), pct: Number(r.real_pct) };
+      const o = live[r.score_state] || (live[r.score_state] = { n: r.n_samples });
+      o[r.market] = r.pct;
+    }
+    if (!liveRows.length && Date.now() - _buildTs > 60 * 60 * 1000) {   // prima instalare: calculul pornește în fundal
+      _buildTs = Date.now();
+      rebuildLiveHistory()
+        .then(r => { _cache = null; console.log('[calibration] istoric live calculat:', JSON.stringify(r)); })
+        .catch(e => console.error('[calibration] istoric live:', e.message));
     }
 
     const { rows: cntRows } = await query(`
