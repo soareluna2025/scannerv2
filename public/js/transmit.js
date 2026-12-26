@@ -55,15 +55,14 @@ function send(){
 function liveBtn(m,reds){
   var f=m.fixture||{},s=f.status&&f.status.short,g=m.goals||{},x=SENT[f.id],ok=['1H','HT','2H'].indexOf(s)>=0&&!(g.home||0)&&!(g.away||0)&&!reds&&(window._pmLinks||{})[f.id];
   if(!ok)return '';
-  var t=!x?'Trimite la bot':x.forced?(x.sync==='sent'?'La bot ✓':SY[x.sync]||x.sync)+'<small>fără limită de minut · retrage</small>':'La bot ✓<small>scoate limita de minut</small>';
+  var t=!x?'Trimite la bot':(x.sync==='sent'?'La bot ✓':SY[x.sync]||x.sync)+'<small>retrage</small>';
   return '<button type="button" class="tx-lv'+(x?' sent':'')+'" onclick="event.stopPropagation();txm.sendLive('+f.id+')">'+t+'</button>';
 }
 function sendLive(fid){
-  var x=SENT[fid];
-  if(x&&x.forced){remove(fid);return;}
+  if(SENT[fid]){remove(fid);return;}
   var m=ST.ms.filter(function(y){return y.fixture&&y.fixture.id===fid;})[0],t=m&&m.teams||{};
   var n=m?t.home.name+' – '+t.away.name:'meciul';
-  if(!window.confirm((x?'Scot limita de minut pentru ':'Trimit la bot ')+n+'?\n\nBotul îl poate cumpăra până în minutul 90, la prețul tău BUY. Se oprește la gol sau la cartonaș roșu.'))return;
+  if(!window.confirm('Trimit la bot '+n+'?\n\nÎl poate cumpăra doar până la minutul din sliderul botului, la prețul tău BUY.'))return;
   run(function(){return api('POST','/api/transmit',{live_fixture_id:fid}).then(function(j){
     if(j&&!j.configured)say('Salvat, dar legătura cu botul nu e configurată.');
   });});

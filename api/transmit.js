@@ -57,7 +57,7 @@ export default async function handler(req, res) {
       transmitter.sync();
       return res.status(200).json({ ok: true, ...out });
     }
-    // Meci deja început, trimis de pe cartonașul live (fără limita de minut din bot).
+    // Meci deja început, trimis de pe cartonașul live.
     if (req.method === 'POST' && req.body?.live_fixture_id) {
       const fid = Number(req.body.live_fixture_id);
       if (!Number.isSafeInteger(fid) || fid <= 0) return res.status(400).json({ ok: false, error: 'live_fixture_id greșit' });

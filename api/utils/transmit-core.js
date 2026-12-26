@@ -52,8 +52,6 @@ const KEEPALIVE_MS = 60_000;     // fara meciuri live: botul declara API-ul deco
 const ASK_RETRY_MS = 15_000;     // dupa o verificare /fixtures esuata
 const ASK_FRESH_MS = 20_000;     // un raspuns /fixtures mai vechi nu se mai foloseste
 const SLOW_MS = 15_000;          // o etapa mai lunga apare in jurnal, ca o pauza sa aiba explicatie
-// Trimis de mana dupa start: botul nu ii mai aplica minutul din slider. O actualizare pornita inainte de apasare nu are voie sa stearga semnul.
-const KEEP_FORCE = "data=$2::jsonb || jsonb_strip_nulls(jsonb_build_object('ignore_minute_limit', data->'ignore_minute_limit'))";
 const TERMINAL = new Set(['FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO']);
 
 export function mapStatus(short) {
@@ -280,7 +278,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
   }
 
   // Meci deja inceput, trimis de mana de pe cartonasul live. Starea vine din fluxul live al serverului, nu din browser.
-  // Merge si pentru un meci aflat deja la bot (scos de minut): il retrimite cu limita de minut ridicata.
+  // Minutul pana la care se cumpara il hotaraste doar sliderul din bot.
   async function addLive(fid) {
     const m = (getLive() || []).find(x => Number(x.fixture?.id) === fid);
     if (!m) throw new Error('meciul nu apare acum in scorurile live');
@@ -295,7 +293,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
       home_id: m.teams?.home?.id, home: m.teams?.home?.name, home_logo: m.teams?.home?.logo,
       away_id: m.teams?.away?.id, away: m.teams?.away?.name, away_logo: m.teams?.away?.logo,
     });
-    const data = { ...applyFixture(base, m), ignore_minute_limit: true, updated_at_utc: new Date(now()).toISOString() };
+    const data = { ...applyFixture(base, m), updated_at_utc: new Date(now()).toISOString() };
     if (data.cards.home_red + data.cards.away_red > 0) throw new Error('are cartonas rosu, botul nu cumpara');
     await query('DELETE FROM transmit_blocked WHERE fixture_id=$1', [fid]);
     await query(
@@ -349,7 +347,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
     return r.rows.map(x => ({
       fixture_id: Number(x.fixture_id), home: x.data.home_team.name, away: x.data.away_team.name,
       home_id: x.data.home_team.id ?? null, away_id: x.data.away_team.id ?? null,
-      kickoff: x.data.kickoff_utc, status: x.data.status, score: x.data.score, forced: x.data.ignore_minute_limit === true, lambda: x.data.lambda_total ?? null,
+      kickoff: x.data.kickoff_utc, status: x.data.status, score: x.data.score, lambda: x.data.lambda_total ?? null,
       over: TERMINAL.has(x.data.status_short), hidden: x.hidden === true,
       sync: x.state === 'removing' ? 'removing' : (x.sent_hash && x.sent_hash === x.data_hash ? 'sent' : (x.last_error ? 'error' : 'pending')),
       sent_at: x.sent_at, error: x.last_error,
@@ -404,13 +402,13 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
       if (hashOf(next) === hashOf(r.data)) {
         // Doar pentru meciuri confirmate in aceasta trecere: ora nu se improspateaza pe date vechi.
         if (LIVE.has(next.status) && !(at - Date.parse(r.data.updated_at_utc) < HEARTBEAT_MS)) {
-          await query(`UPDATE transmit_matches SET ${KEEP_FORCE}, sent_hash=NULL WHERE fixture_id=$1`,
+          await query('UPDATE transmit_matches SET data=$2, sent_hash=NULL WHERE fixture_id=$1',
             [r.fixture_id, JSON.stringify({ ...r.data, updated_at_utc: new Date(at).toISOString() })]);
         }
         continue;
       }
       next.updated_at_utc = new Date(at).toISOString();
-      await query(`UPDATE transmit_matches SET ${KEEP_FORCE}, data_hash=$3, kickoff=$4 WHERE fixture_id=$1`,
+      await query('UPDATE transmit_matches SET data=$2, data_hash=$3, kickoff=$4 WHERE fixture_id=$1',
         [r.fixture_id, JSON.stringify(next), hashOf(next), next.kickoff_utc]);
     }
     // Semnal de viata cand nu se trimite nimic: un singur meci, neschimbat.
