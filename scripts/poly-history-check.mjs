@@ -8,7 +8,10 @@ const APP = process.env.APP_DIR || '/root/scannerv2', TEAMS = 6, SINCE = '2025-0
 const { default: pool } = await import(pathToFileURL(APP + '/api/db.js'));
 const src = readFileSync(APP + '/api/cron/polymarket-sync.js', 'utf8');
 const body = src.slice(src.indexOf('const DROP = new Set('), src.indexOf('// events: [{slug'));   // potrivirea de nume din productie
-const sim = new Function(body + '\nreturn sim;')();
+const sim0 = new Function(body + '\nreturn sim;')();
+const L = { ł: 'l', Ł: 'L', ø: 'o', Ø: 'O', đ: 'd', Đ: 'D', ı: 'i', İ: 'I', ß: 'ss', æ: 'ae', Æ: 'Ae', ə: 'a', Ə: 'A', þ: 'th', ð: 'd' };   // litere pe care NFD nu le desface
+const flat = s => String(s || '').replace(/[łŁøØđĐıİßæÆəƏþð]/g, c => L[c]);
+const memo = new Map(), sim = (a, b) => { const k = a + '|' + b; let v = memo.get(k); if (v === undefined) memo.set(k, v = sim0(flat(a), flat(b))); return v; };
 const NEW = [19,20,76,131,132,134,180,186,187,201,202,243,251,269,276,282,287,289,290,291,300,304,320,322,386,399,494,542,570,887,906,929,
   107,110,120,183,184,205,208,211,219,234,278,279,284,297,303,306,308,309,318,319,324,336,338,340,342,346,358,380,407,417,475,496,499,561,711,730,731,909];
 const CONTROL = [141, 172, 296, 408, 40, 119];   // sigur pe Polymarket: daca ies cu 0, verificarea nu e buna
