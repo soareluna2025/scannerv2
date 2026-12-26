@@ -75,6 +75,9 @@ function allowExpensive(req) {
 // reale (fără extensie) — doar fișiere .js/.py/... sub dir-uri de sursă + fișiere-cheie din root.
 const _SRC_BLOCK = /(^\/(api|ml|scripts|docs|node_modules)\/.*\.[a-z0-9]+$)|(\.(cjs|mjs|py|sql|sh|lock|ya?ml|log|map|env)$)|(^\/(server\.js|package(-lock)?\.json|ecosystem\.config\.cjs|audit_lineups\.js|verify_score4\.js)$)/i;
 
+// Google, Bing etc. nu afișează aplicația în rezultate (cerut de Vlad, 26.12.2026). Fără robots.txt cu „Disallow”: ar opri
+// citirea paginii, deci și a acestei note. Nu e o protecție, doar o cerere către motoarele de căutare.
+app.use((req, res, next) => { res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive'); next(); });
 app.use(compressResponses());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
