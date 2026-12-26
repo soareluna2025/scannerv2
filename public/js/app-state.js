@@ -713,6 +713,28 @@ function liveHistoryAt(live, sh, elapsed, hg, ag){
   return any ? r : null;
 }
 
+// „Meciuri asemănătoare”, potrivite pe λ v2 al meciului (cerut de Vlad, 26.12.2026). Baza rămâne procentul din istoric:
+// îl trecem în goluri așteptate (Poisson), le înmulțim cu (λ meci / λ mediu)^putere și ne întoarcem la procent.
+// Măsurat pe 2.035 de meciuri din decembrie (scripts/measure-similar-lambda.mjs, doar citește): eroarea
+// Brier scade cu 0,003 (marja 95% nu atinge zero), la fel și pe a doua jumătate, pe care reperul nu o văzuse.
+var LAM_REF=[1.53,1.27];                                             // λ v2 mediu, gazde și oaspeți, în acea perioadă
+function _poisTail(mu,k){var t=Math.exp(-mu),s=t;for(var i=1;i<k;i++){t*=mu/i;s+=t;}return 1-s;}
+function lamScale(pct,k,f){                                          // pct = șansa a cel puțin k goluri · f = factorul meciului
+  var p=Math.min(0.995,Math.max(0.005,pct/100)),lo=1e-6,hi=15;
+  for(var i=0;i<50;i++){var m=(lo+hi)/2;if(_poisTail(m,k)<p)lo=m;else hi=m;}
+  return _poisTail((lo+hi)/2*f,k)*100;
+}
+function liveHistoryLam(r,hg,ag,v){                                  // fără λ v2 → procentele din istoric, neschimbate
+  if(!r||!v||!(v[0]>0)||!(v[1]>0))return r;
+  var f=(v[0]+v[1])/(LAM_REF[0]+LAM_REF[1]),o={lam:v[0]+v[1]};
+  Object.keys(r).forEach(function(k){
+    if(k==='gg')o.gg=lamScale(r.gg,1,Math.pow(!hg&&!ag?f:!hg?v[0]/LAM_REF[0]:v[1]/LAM_REF[1],0.5));
+    else if(k.indexOf('over')===0)o[k]=lamScale(r[k],Number(k[4])-hg-ag+1,Math.pow(f,0.75));
+    else o[k]=r[k];
+  });
+  return o;
+}
+
 // „Încă un gol”, „În 15 min” și „Cine mai marchează”, din aceeași formulă, deci se potrivesc mereu între ele:
 //   λ v2 × partea din goluri care se dă de obicei după minutul acesta (live.toate.rest, din istoric) × cartonașe roșii.
 // Măsurat 25.12.2026 pe meciurile din decembrie: mai bun decât vechiul NGP în 7 din 8 situații (scor × fază), egal în a opta.

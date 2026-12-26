@@ -1,5 +1,5 @@
 // Interiorul meciului (25.12.2026): Sumar, Formații, Jucători, Formă, Clasament, Statistici + piesele comune cu pagina echipei.
-// DOAR afișare: probabilitățile vin din calcScoringProb / _mdV2Stats / calcScore / liveHistoryAt (app-ui.js, app-state.js), neschimbate.
+// DOAR afișare: probabilitățile vin din calcScoringProb / _mdV2Stats / calcScore / liveHistoryAt + liveHistoryLam (app-ui.js, app-state.js), neschimbate.
 // Stilul: public/css/meci.css, sub clasa .mdx. Fila ML rămâne în app-ui.js (mdRenderML).
 var MDX_CH='<svg class="mdx-ch" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
 var _mdxOpen={};               // ce secțiuni sunt deschise; actualizarea automată le păstrează, „tras în jos" le strânge
@@ -256,14 +256,14 @@ function mdxFactors(en){
 function mdxPattern(live,sh,mn,hg,ag,fk){
   if(!live)return '';
   if(!calibLiveFresh()){loadCalibLive(function(){if(_md.tabIdx===0&&String(_md.fixtureId)===fk)mdRender();});if(!_calibCache)return '';}
-  var r=liveHistoryAt(_calibCache,sh,mn,hg,ag);
+  var r=liveHistoryLam(liveHistoryAt(_calibCache,sh,mn,hg,ag),hg,ag,_lamBase(fk));
   if(!r)return '';
   var g=hg+ag,v=function(p){return p<1?'sub 1%':p>99?'peste 99%':Math.round(p)+'%';},h='',n2=r.n%100;
   [[0,'încă un gol'],[1,'încă două goluri'],[2,'încă trei goluri']].forEach(function(x){var p=r['over'+(g+x[0])+'5'];if(p!=null)h+=mdxRow('Over '+(g+x[0])+'.5 · '+x[1],'<span style="color:'+mdxCol(p)+'">'+v(p)+'</span>');});
   if(r.gg!=null)h+=mdxRow('Au marcat ambele echipe','<span style="color:'+mdxCol(r.gg)+'">'+v(r.gg)+'</span>');
   return mdxFold('pt','Meciuri asemănătoare',r['over'+g+'5']!=null?'gol '+v(r['over'+g+'5']):'',
-    '<div class="mdx-n">'+r.n.toLocaleString('ro-RO')+(r.n>=20&&(n2===0||n2>=20)?' de':'')+' meciuri din istoric erau '+hg+' – '+ag+(sh==='HT'?' la pauză':' în minutul '+r.min)+'. Până la final:</div>'+h
-    +'<div class="mdx-n">Intră toate meciurile, indiferent de echipe și de λ.</div>');
+    '<div class="mdx-n">'+r.n.toLocaleString('ro-RO')+(r.n>=20&&(n2===0||n2>=20)?' de':'')+' meciuri din istoric erau '+hg+' – '+ag+(sh==='HT'?' la pauză':' în minutul '+r.min)+'.'+(r.lam?' Potrivit la λ '+r.lam.toFixed(2)+', până la final:':' Până la final:')+'</div>'+h
+    +'<div class="mdx-n">'+(r.lam?'Pornim de la toate meciurile din istoric, apoi urcăm sau coborâm șansa după λ-ul acestui meci.':'Intră toate meciurile, indiferent de echipe. Meciul nu are λ.')+'</div>');
 }
 function mdxReferee(name,rs){
   var ok=rs&&Number(rs.total_matches)>=5,h='',f=function(v){return mdxDec(v||0,1)+' / meci';};
