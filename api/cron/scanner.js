@@ -878,7 +878,7 @@ async function scanLive10s() {
 
       const liveData = { matches: visibleMatches, removed, ts: now };
       global.lastLiveData = liveData;
-      if (typeof global.onLiveData === 'function') global.onLiveData(visibleMatches);   // gol/cartonaș → trimis imediat la Aloha-Bot
+      if (typeof global.onLiveData === 'function') global.onLiveData(visibleMatches, _nowSeen);   // schimbare → trimisă imediat la Aloha-Bot; neschimbat → confirmat la fiecare citire
 
       if (isFullUpdate) {
         global._lastFullBroadcast = now;

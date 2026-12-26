@@ -33,7 +33,7 @@ const transmitter = createTransmitter({
 });
 
 export function startTransmitter() {
-  global.onLiveData = matches => transmitter.onLive(matches);
+  global.onLiveData = (matches, readAt) => transmitter.onLive(matches, readAt);
   transmitter.sync();
   setInterval(() => transmitter.sync(), 10_000);
 }

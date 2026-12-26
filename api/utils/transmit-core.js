@@ -46,7 +46,8 @@ const PATH = '/api/v1/integration/aloha/matches';
 // Stari in care meciul nu se mai poate schimba.
 // Botul respinge datele mai vechi de 30s: un meci live verificat si neschimbat se reconfirma (retrimite).
 const LIVE = new Set(['live', 'half_time', 'interrupted']);
-const HEARTBEAT_MS = 10_000;     // meci live: ora de verificare se improspateaza la fiecare trecere
+const HEARTBEAT_MS = 8_000;      // meci live: ora salvata in baza se improspateaza la fiecare trecere de 10 s (sub 10 s, ca sa nu sara una)
+const PULSE_TIMEOUT_MS = 4_000;  // confirmarea de la fiecare citire live: daca intarzie, vine oricum urmatoarea
 const LIVE_CHECK_MS = 15_000;    // meci live care nu e in fluxul live: verificare /fixtures
 const KEEPALIVE_MS = 60_000;     // fara meciuri live: botul declara API-ul deconectat dupa 90s
 const ASK_RETRY_MS = 15_000;     // dupa o verificare /fixtures esuata
@@ -149,6 +150,7 @@ export const hashOf = data => {
 export function createTransmitter({ query, fetchFixtures, getLive, readPicks, readRiskLeagues, readCups = async () => [], readLambda = async () => null, onPolymarket = async () => false, fetchFn = fetch, env = process.env, now = () => Date.now() }) {
   let ready = null, running = null, again = false;
   let asking = null, askFailedAt = -Infinity, answers = new Map();   // verificarea /fixtures ruleaza separat de trimitere
+  let confirmed = new Map(), pulsing = null, pulseAt = 0;   // ce a primit botul la meciurile live (doar in memorie)
   let tracked = new Map();   // id meci activ -> ultima semnatura vazuta in fluxul live
 
   const ensureTable = () => (ready ||= (async () => {
@@ -306,6 +308,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
   }
 
   async function remove(fid) {
+    confirmed.delete(Number(fid));   // un meci retras nu se mai confirma
     await ensureTable();
     // Intai blocarea, ca automatul sa nu il readauge intre timp.
     await query('INSERT INTO transmit_blocked (fixture_id) VALUES ($1) ON CONFLICT DO NOTHING', [fid]);
@@ -379,6 +382,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
     const rows = (await query("SELECT fixture_id, data, checked_at, sent_hash, sent_at FROM transmit_matches WHERE state='active' AND kickoff > now() - interval '7 days'")).rows;
     tracked = new Map(rows.filter(r => !TERMINAL.has(r.data.status_short))
       .map(r => [Number(r.fixture_id), tracked.get(Number(r.fixture_id))]));
+    for (const id of confirmed.keys()) if (!tracked.has(id)) confirmed.delete(id);
     const live = new Map();
     for (const m of (getLive() || [])) if (m.fixture?.id) live.set(Number(m.fixture.id), m);
     const t = now(), found = new Map(), seen = new Map(), ask = [];   // seen: cand a fost vazuta starea
@@ -420,9 +424,9 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
     }
   }
 
-  async function call(cfg, method, path, body) {
+  async function call(cfg, method, path, body, timeout = 10_000) {
     const r = await fetchFn(cfg.base + path, {
-      method, signal: AbortSignal.timeout(10_000), redirect: 'error',
+      method, signal: AbortSignal.timeout(timeout), redirect: 'error',
       headers: { Authorization: 'Bearer ' + cfg.token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
@@ -443,6 +447,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
     if (!cfg) return;
     const at = new Date(now()).toISOString();
     const del = (await query("SELECT fixture_id FROM transmit_matches WHERE state='removing' AND (next_try_at IS NULL OR next_try_at <= $1)", [at])).rows;
+    if (del.length && pulsing) await pulsing;   // o confirmare ajunsa dupa retragere ar readuce meciul la bot
     for (const r of del) {
       try {
         await call(cfg, 'DELETE', PATH + '/' + encodeURIComponent(r.fixture_id));
@@ -459,8 +464,11 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
       try {
         await call(cfg, 'POST', PATH, { schema_version: '1.0', generated_at_utc: new Date(now()).toISOString(), matches: batch.map(r => r.data) });
         for (const r of batch) {
-          await query('UPDATE transmit_matches SET sent_hash=$2, sent_at=$3, attempts=0, next_try_at=NULL, last_error=NULL WHERE fixture_id=$1',
+          const u = await query('UPDATE transmit_matches SET sent_hash=$2, sent_at=$3, attempts=0, next_try_at=NULL, last_error=NULL WHERE fixture_id=$1 RETURNING state',
             [r.fixture_id, r.data_hash, at]);
+          const id = Number(r.fixture_id);
+          if (LIVE.has(r.data.status) && u.rows[0]?.state === 'active') confirmed.set(id, { data: r.data, hash: hashOf(r.data) });
+          else confirmed.delete(id);
         }
       } catch (e) { await fail(ids, e); }
     }
@@ -485,9 +493,32 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
     return running;
   }
 
+  // La fiecare citire live (2 s), meciurile neschimbate se confirma direct la bot, fara scrieri in baza.
+  // Cele schimbate nu intra aici: pleaca prin sync(). O singura confirmare in lucru; una pierduta e urmata de alta.
+  function pulse(matches, readAt) {
+    const cfg = config();
+    if (!cfg || pulsing || !(readAt > pulseAt)) return;
+    const at = new Date(readAt).toISOString(), out = [];
+    for (const m of matches || []) {
+      const c = confirmed.get(Number(m.fixture?.id));
+      if (c && hashOf(applyFixture(c.data, m)) === c.hash) out.push({ ...c.data, updated_at_utc: at });
+    }
+    if (!out.length) return;
+    pulseAt = readAt;
+    pulsing = (async () => {
+      try {
+        for (let i = 0; i < out.length; i += 50) {
+          await call(cfg, 'POST', PATH, { schema_version: '1.0', generated_at_utc: new Date(now()).toISOString(), matches: out.slice(i, i + 50) }, PULSE_TIMEOUT_MS);
+        }
+      } catch { /* trimiterea obisnuita raporteaza legatura cazuta */ }
+      finally { pulsing = null; }
+    })();
+  }
+
   // Apelata la fiecare scanare live (2s): un gol, un cartonas sau o schimbare de status la un meci
   // transmis porneste imediat trimiterea, fara sa astepte trecerea de la 10s.
-  function onLive(matches) {
+  function onLive(matches, readAt = now()) {
+    pulse(matches, readAt);
     let changed = false;
     for (const m of matches || []) {
       const id = Number(m.fixture?.id);
