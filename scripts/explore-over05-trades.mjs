@@ -14,6 +14,10 @@ const M = (await q(`SELECT l.fixture_id AS id, l.slug, h.league_id AS lg, h.matc
     FROM polymarket_links l JOIN fixtures_history h ON h.fixture_id = l.fixture_id JOIN lambda_v2 v ON v.fixture_id = l.fixture_id
     WHERE h.status_short = 'FT' AND h.home_goals IS NOT NULL AND h.away_goals IS NOT NULL ORDER BY h.match_date, l.fixture_id`)).rows
   .map(r => ({ id: Number(r.id), lg: Number(r.lg), slug: r.slug, t: Date.parse(r.d) / 1000, y: Number(r.hg) + Number(r.ag) > 0 ? 1 : 0, l: Number(r.lh) + Number(r.la), red: 999 }));
+// CUPELE ies din test: la 0-0 după 90 de minute se merge la prelungiri (AET/PEN), deci tocmai pariurile pierdute lipsesc dintre meciurile „FT”
+const CUPS = new Set(); try { for (const x of JSON.parse(fs.readFileSync(new URL('../public/over05_exclusions.json', import.meta.url), 'utf8')).cups) CUPS.add(Number(x)); } catch { /* fără lista de cupe rămâne regula de mai jos */ }
+(await q(`SELECT league_id AS l FROM fixtures_history WHERE match_date >= '2024-01-01' AND status_short IN ('FT','AET','PEN') GROUP BY 1 HAVING count(*) FILTER (WHERE status_short <> 'FT') >= 0.02 * count(*)`)).rows.forEach(r => CUPS.add(Number(r.l)));
+{ const n = M.length; for (let i = M.length - 1; i >= 0; i--) if (CUPS.has(M[i].lg)) M.splice(i, 1); console.log(`Scoase meciurile din cupe: ${n - M.length} din ${n}`); }
 const byId = new Map(M.map(m => [m.id, m]));
 (await q(`SELECT e.fixture_id AS id, min(e.elapsed) AS m FROM match_events e JOIN lambda_v2 v ON v.fixture_id = e.fixture_id
     WHERE e.type = 'Card' AND (e.detail ILIKE '%red%' OR e.detail ILIKE 'second yellow%') GROUP BY 1`)).rows.forEach(r => { const m = byId.get(Number(r.id)); if (m) m.red = Number(r.m); });

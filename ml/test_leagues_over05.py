@@ -52,12 +52,16 @@ def main():
         poly = pd.read_sql("SELECT f.league_id, count(*) n FROM polymarket_links p JOIN fixtures_history f ON f.fixture_id = p.fixture_id GROUP BY 1", conn).set_index("league_id").n.to_dict()
     except Exception:
         conn.rollback(); poly = {}
+    cups = set(json.load(open(dp.OVER05_EXCLUSIONS_JSON))["cups"])   # la 0-0 dupa 90 de minute cupele merg in prelungiri (AET/PEN), deci 0-0-urile lor lipsesc din „FT”
+    try: cups |= set(int(i) for i in pd.read_sql("SELECT league_id FROM fixtures_history WHERE match_date >= '2024-01-01' AND status_short IN ('FT','AET','PEN') AND league_id IS NOT NULL GROUP BY 1 HAVING count(*) FILTER (WHERE status_short <> 'FT') >= 0.02 * count(*)", conn).league_id)
+    except Exception as e: conn.rollback(); print("regula AET/PEN sarita:", e)
     conn.close()
     h = h.dropna(subset=["lambda_home", "lambda_away", "home_goals", "away_goals", "league_id"]).copy()
     h["l"] = (h.lambda_home + h.lambda_away).astype(float); h["g"] = h.home_goals + h.away_goals; h["z"] = (h.g == 0).astype(float)
     h["d"] = pd.to_datetime(h.match_date, utc=True); h["league_id"] = h.league_id.astype(int)
     h = h[["league_id", "d", "l", "g", "z"]].sort_values("d")
     h = h[h.d >= pd.Timestamp("2024-01-01", tz="UTC")]     # cerinta: doar 2024-2026 (λ e cel din aplicatie; ligile si verificarea nu vad nimic mai vechi)
+    n0 = len(h); h = h[~h.league_id.isin(cups)]; print(f"Scoase cupele: {n0 - len(h)} meciuri din {n0}")
     end = h.d.max(); Y = pd.Timedelta(days=365)
     print(f"Meciuri cu λ: {len(h)}, {h.d.min():%d.%m.%Y} - {end:%d.%m.%Y}, ligi {h.league_id.nunique()}")
     nam = lambda i: (names.get(int(i)) or BIG.get(int(i)) or f"liga {i}")[:38]
