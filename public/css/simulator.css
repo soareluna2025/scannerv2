@@ -29,7 +29,10 @@
 .sm-i i{font-style:normal;font-size:12px;font-weight:600;color:var(--mu2)}
 .sm-b{flex-shrink:0;width:44px;height:44px;padding:0;border-radius:12px;border:1px solid rgba(var(--pk-a),.45);background:none;color:var(--pk);font-size:22px;font-weight:600;line-height:1;touch-action:manipulation}
 .sm-b:active{background:rgba(var(--pk-a),.18)}
-.sm-b+.sm-i{width:96px;padding:0 9px}
+.sm-b+.sm-i{width:122px;padding:0 9px}
+/* Câmpurile fără − și +: numărul în stânga, ca degetul mare drept să nu-l acopere (cerut de Vlad, 26.12.2026). */
+.sm-r>label+.sm-i input,.sm-r>label+.sm-i select{text-align:left;text-align-last:left}
+.sm-r label button{display:inline-block;margin:-6px 0 -6px 2px;padding:6px 4px;border:0;background:none;color:var(--pk);font-size:12px;font-weight:700;white-space:nowrap}
 .sm-g{display:flex;gap:6px;width:200px}
 .sm-g button{flex:1;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:none;color:var(--mu2);font-size:14px;font-weight:800}
 #tab-sim .sm-g .on.g{border-color:rgba(34,197,94,.55);background:rgba(34,197,94,.12)}
@@ -49,4 +52,4 @@
 .sm-l b{font-weight:700;color:var(--tx);text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .sm-n{margin:8px 0 0;font-size:12px;line-height:17px;color:var(--mu2)}
 .sm-cp{width:100%;height:46px;margin-top:8px;border-radius:13px;border:1px solid rgba(var(--pk-a),.6);background:rgba(var(--pk-a),.12);color:var(--pk);font-size:14px;font-weight:800}
-@media (max-width:374px){.sm-3 b{font-size:13px}.sm-3 small{font-size:11px}.sm-h{padding:6px 14px 14px}.sm-h strong{font-size:34px}.sm-r{gap:6px}.sm-b+.sm-i{width:84px}.sm-i{width:124px}.sm-g{width:164px}.sm-f em{font-size:12px}}
+@media (max-width:374px){.sm-3 b{font-size:13px}.sm-3 small{font-size:11px}.sm-h{padding:6px 14px 14px}.sm-h strong{font-size:34px}.sm-r{gap:6px}.sm-b+.sm-i{width:106px;padding:0 7px}.sm-b+.sm-i input{font-size:15px}.sm-i{width:124px}.sm-g{width:164px}.sm-f em{font-size:12px}}

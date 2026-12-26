@@ -1,6 +1,7 @@
 // AlohaScan — tab „Simulator" (25.12.2026): Polymarket, Compus, Perpetuals. Rezultatul sus, datele dedesubt.
 // Calcul 100% în browser; nu atinge scoring-ul / ML. Formulele sunt cele din vechile perp-sim.js și compus-sim.js, neschimbate.
-// Valorile rămân în localStorage sub aceleași chei. Singura citire de pe server: /api/over05-history (șansa din Istoric, la Compus).
+// Valorile rămân în localStorage sub aceleași chei. De pe server vin doar șansa din Istoric (/api/over05-history, la Compus)
+// și cursul real USDC/EUR (/api/fx, luat la 6 ore). Cursul scris de tine (fxm='1') rămâne până apeși „Pune cursul real”.
 (function(){
   var DEF={
     po:{inv:'2500',buy:'85',sell:'99.99999',fx:'0.892'},
@@ -9,7 +10,7 @@
   };
   var KEYS={po:'pm_state_v1',cp:'cp_state_v1',pr:'ps_state_v1'};
   var MODE={poly:'po',cp:'cp',perp:'pr'},TABS=[['poly','Polymarket'],['cp','Compus'],['perp','Perpetuals']];
-  var S={},mode='poly',open={},inited=false,rate=null;
+  var S={},mode='poly',open={},inited=false,rate=null,fx=null,fxAt=0;
   var PM_FEE=0.05;
   function $(id){return document.getElementById(id);}
   function num(s){var v=parseFloat(String(s).replace(/\s/g,'').replace(',','.'));return isFinite(v)?v:0;}
@@ -77,6 +78,7 @@ return r;}
   function lab(l,s,f){return '<label for="sm-'+f+'">'+l+(s?'<small>'+s+'</small>':'')+'</label>';}
   function inp(f,u,txt){return '<span class="sm-i"><input id="sm-'+f+'" data-f="'+f+'" type="text" '+(txt?'autocapitalize="characters"':'inputmode="decimal"')+' autocomplete="off">'+(u?'<i>'+u+'</i>':'')+'</span>';}
   function row(f,l,u,s,txt){return '<div class="sm-r">'+lab(l,s,f)+inp(f,u,txt)+'</div>';}
+  function fxRow(k){return '<div class="sm-r"><label for="sm-'+k+'-fx">Curs<small id="'+k+'-fxn"></small></label>'+inp(k+'-fx','€')+'</div>';}
   function step(f,l){return '<div class="sm-r">'+lab(l,'',f)+'<button type="button" class="sm-b" data-st="'+f+'" data-d="-1" aria-label="'+l+': minus 1 cent">−</button>'+inp(f,'¢')+'<button type="button" class="sm-b" data-st="'+f+'" data-d="1" aria-label="'+l+': plus 1 cent">+</button></div>';}
   function sel(f,l){var o='';for(var k=0;k<=10;k++)o+='<option>'+k+'</option>';return '<div class="sm-r">'+lab(l,'',f)+'<span class="sm-i"><select id="sm-'+f+'" data-f="'+f+'">'+o+'</select></span></div>';}
   function fold(id,l,body){return '<button type="button" class="sm-f" data-fold="'+id+'" aria-expanded="false"><b>'+l+'</b><em id="'+id+'-e"></em><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="sm-fb" id="'+id+'" hidden>'+body+'</div>';}
@@ -88,12 +90,12 @@ return r;}
   function build(){
     $('tab-sim').innerHTML='<div class="sm-tabs" role="group" aria-label="Tip simulator">'+TABS.map(function(t){return '<button type="button" data-mode="'+t[0]+'">'+t[1]+'</button>';}).join('')+'</div>'
       +'<div id="sm-poly">'+hero('po')
-        +row('po-inv','Investiție','USDC')+step('po-buy','Cumperi la')+step('po-sell','Vinzi la')+row('po-fx','Curs','€','1 USDC în euro')
+        +row('po-inv','Investiție','USDC')+step('po-buy','Cumperi la')+step('po-sell','Vinzi la')+fxRow('po')
         +fold('po-d','Detalii calcul','<div id="po-dl"></div><p class="sm-n">Comision = acțiuni × 5% × preț × (1 − preț); cel de cumpărare e reținut în acțiuni. „Ieși pe zero la” = cât de des trebuie să câștigi, dacă la pierdere rămâi fără toată suma. Nu include spread sau slippage, iar comisionul real Polymarket poate fi diferit.</p>')+'</div>'
       +'<div id="sm-cp">'+hero('cp')+'<div class="sm-w" id="cp-w" hidden></div>'
         +row('cp-cap','Pornești cu','USDC')+row('cp-tgt','Vrei să ajungi la','USDC')+step('cp-buy','Cumperi la')+step('cp-sell','Vinzi la')
         +'<div class="sm-r">'+lab('Reinvestești profitul','','cp-re')+'<input class="sm-sw" id="sm-cp-re" data-f="cp-re" type="checkbox"></div>'
-        +fold('cp-s','Pariuri pe zi, comision, curs',sel('cp-wk','Luni–Joi')+sel('cp-we','Vineri–Duminică')+row('cp-fee','Comision','%')+row('cp-fx','Curs','€','1 USDC în euro'))
+        +fold('cp-s','Pariuri pe zi, comision, curs',sel('cp-wk','Luni–Joi')+sel('cp-we','Vineri–Duminică')+row('cp-fee','Comision','%')+fxRow('cp'))
         +fold('cp-d','Detalii calcul','<div id="cp-dl"></div><p class="sm-n">Simulare teoretică: fiecare pariu e socotit câștigat, la prețurile introduse, fără spread, slippage sau execuții parțiale. Zilele se numără de azi, după câte pariuri faci pe zi.</p>')+'</div>'
       +'<div id="sm-perp">'+hero('pr')
         +'<div class="sm-r"><label>Direcție</label><span class="sm-g"><button type="button" data-side="long">Long</button><button type="button" data-side="short">Short</button></span></div>'
@@ -164,6 +166,21 @@ return r;}
       if(m&&m.n>=100){rate=m.goal/m.n;drawCp();}
     }).catch(function(){});
   }
+  // Cursul: cel real, dacă nu l-ai scris tu. Fără internet rămâne ultimul salvat.
+  function useFx(){
+    ['po','cp'].forEach(function(k){
+      var e=$('sm-'+k+'-fx'),own=S[k].fxm==='1',t='1 USDC în euro';
+      if(!own&&fx&&document.activeElement!==e&&S[k].fx!==String(fx.rate)){S[k].fx=String(fx.rate);e.value=S[k].fx;draw(k);}
+      if(own)t='scris de tine'+(fx?' <button type="button" data-fx="'+k+'">Pune cursul real</button>':'');
+      else if(fx){var d=new Date(fx.at),old=Date.now()-d>864e5;t='1 USDC în euro · '+(old?'din '+d.toLocaleDateString('ro-RO',{day:'numeric',month:'short'}):'real, '+d.toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'}));}
+      if($(k+'-fxn').innerHTML!==t)$(k+'-fxn').innerHTML=t;
+    });
+  }
+  function loadFx(){
+    if(Date.now()-fxAt<6e5)return;
+    fxAt=Date.now();
+    fetch('/api/fx',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){if(d&&d.ok&&d.rate>0){fx=d;useFx();}else fxAt=0;}).catch(function(){fxAt=0;});
+  }
   function folds(){document.querySelectorAll('#tab-sim [data-fold]').forEach(function(b){var o=!!open[b.getAttribute('data-fold')];b.setAttribute('aria-expanded',o);$(b.getAttribute('data-fold')).hidden=!o;});}
   // Tras în jos = refresh: detaliile deschise se strâng (regula din toată aplicația). Valorile rămân.
   window.simCollapse=function(){if(!inited)return;open={};folds();};
@@ -197,13 +214,17 @@ return r;}
     var el=e.target,f=el.getAttribute('data-f');
     if(el.id==='sm-range'){S.pr.lev=el.value;$('sm-pr-lev').value=el.value;draw('pr');return;}
     if(!f)return;
-    var k=f.slice(0,2);S[k][f.slice(3)]=el.type==='checkbox'?(el.checked?'1':'0'):el.value;draw(k);
+    var k=f.slice(0,2),n=f.slice(3);
+    if(n==='fx'&&(e.type==='input'||!el.value.trim()))S[k].fxm=el.value.trim()?'1':'0';   // golit = înapoi la cursul real
+    if(n==='fx'&&!el.value.trim()){if(e.type==='change')setTimeout(function(){S[k].fx='';if(!fx){S[k].fx=DEF[k].fx;el.value=S[k].fx;draw(k);}useFx();},0);return;}
+    S[k][n]=el.type==='checkbox'?(el.checked?'1':'0'):el.value;draw(k);if(n==='fx')useFx();
   }
   function onClick(e){
     var b=e.target.closest('button');if(!b)return;
     var f;
     if(b.hasAttribute('data-mode'))setMode(b.getAttribute('data-mode'));
     else if(b.hasAttribute('data-fold')){f=b.getAttribute('data-fold');open[f]=!open[f];folds();}
+    else if(b.hasAttribute('data-fx')){e.preventDefault();S[b.getAttribute('data-fx')].fxm='0';useFx();}
     else if(b.hasAttribute('data-side')){S.pr.side=b.getAttribute('data-side');draw('pr');}
     else if(b.hasAttribute('data-st')){
       f=b.getAttribute('data-st');var k=f.slice(0,2),n=f.slice(3);
@@ -212,7 +233,7 @@ return r;}
     }
     else if(b.hasAttribute('data-rs')){   // două apăsări, ca să nu ștergi valorile din greșeală
       if(!b.classList.contains('ask')){b.classList.add('ask');setTimeout(function(){b.classList.remove('ask');},3000);return;}
-      b.classList.remove('ask');var m=MODE[mode];S[m]=Object.assign({},DEF[m]);fill(m);draw(m);
+      b.classList.remove('ask');var m=MODE[mode];S[m]=Object.assign({},DEF[m]);fill(m);draw(m);useFx();
     }
     else if(b.id==='pr-copy')copy();
   }
@@ -227,7 +248,7 @@ return r;}
 
   // Apelat din setTab('sim'); construiește pagina o singură dată.
   window.psInit=function(){
-    if(inited)return;inited=true;
+    if(inited){loadFx();return;}inited=true;
     build();
     Object.keys(DEF).forEach(function(k){
       S[k]=Object.assign({},DEF[k]);
@@ -235,7 +256,7 @@ return r;}
       fill(k);draw(k);
     });
     var t=$('tab-sim');t.addEventListener('input',onInput);t.addEventListener('change',onInput);t.addEventListener('click',onClick);
-    folds();
+    folds();useFx();loadFx();
     var m='poly';try{m=localStorage.getItem('ps_mode')||'poly';}catch(e){}
     setMode(m);
   };

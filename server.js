@@ -18,6 +18,7 @@ import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { timingSafeEqual } from 'crypto';
 import { query } from './api/db.js';
+import fxHandler, { startFx } from './api/fx.js';
 import { initBackfillProgress, startBackfill, stopBackfill, getBackfillStatus, resumeOnStartup } from './api/backfill.js';
 import { startScanner } from './api/cron/scanner.js';
 import adminRouter from './api/admin.js';
@@ -86,6 +87,7 @@ app.use((req, res, next) => {
 // Intrarea în AlohaScan: aceeași cheie ca AlohaAdmin. Doar ecranul aplicației; datele (/api, scorurile live) rămân deschise
 // ca înainte pentru cine le citea deja (cerut de Vlad, 26.12.2026).
 app.all('/api/login', scanLogin);
+app.get('/api/fx', fxHandler);
 // HTML/JS/CSS/JSON: comprimate + 304 când nu s-au schimbat. Restul (imagini etc.) → express.static.
 app.use(staticFiles([__dirname, join(__dirname, 'public')], { '/': '/index.html', '/admin': '/admin.html' }));
 // Static files (index.html, icons, manifest, service-worker) — sursa deja blocată mai sus.
@@ -313,6 +315,7 @@ async function ensureColumns() {
 const httpServer = app.listen(PORT, '0.0.0.0', async () => {
   console.log(`AlohaScan pornit pe http://0.0.0.0:${PORT}`);
   await initBackfillProgress();
+  startFx();
   await resumeOnStartup();
   startScanner();
   startApiUsage();      // consumul API și data expirării, la 10 minute (pentru AlohaAdmin)
