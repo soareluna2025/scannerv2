@@ -1,4 +1,5 @@
 import pool from '../db.js';
+import { dropClosedLinks } from '../utils/polymarket-stale.js';
 const GAMMA = 'https://gamma-api.polymarket.com';
 const STRONG_MS = 3 * 3600 * 1000;   // fereastra pentru potrivire sigura
 const WEAK_MS = 1 * 3600 * 1000;     // ora aproape exacta pentru potrivire "slaba"
@@ -143,6 +144,22 @@ for (const c of links) {
 for (const a of ambiguous) console.log('AMBIGUU', a.e.slug, '|', a.e.title, '| cand:', a.best.f.home_team_name, 'vs', a.best.f.away_team_name, '/', a.second.f.home_team_name, 'vs', a.second.f.away_team_name);
 for (const u of unmatched) console.log('NELEGAT', u.e.slug, '|', u.e.title, u.best ? '| best: ' + u.best.f.home_team_name + ' vs ' + u.best.f.away_team_name + ' sc ' + u.best.total.toFixed(2) : '| niciun meci AlohaScan la aceasta ora');
 console.log('legaturi:', links.length, '(slabe:', slabe + ')', 'ambigue:', ambiguous.length, 'nelegate:', unmatched.length);
+// Meciuri neincepute legate de un eveniment pe care Polymarket l-a inchis: legatura se sterge (cea noua, daca exista, e deja scrisa mai sus).
+try {
+  const old = (await pool.query(
+    'SELECT l.fixture_id, l.slug, f.home_team_name, f.away_team_name FROM polymarket_links l JOIN fixtures f ON f.fixture_id = l.fixture_id WHERE f.match_date > now() ORDER BY f.match_date'
+  )).rows;
+  const st = await dropClosedLinks({
+    links: old, openSlugs: seen, log: console.log,
+    getEvent: async slug => {
+      const r = await fetch(GAMMA + '/events/slug/' + encodeURIComponent(slug), { signal: AbortSignal.timeout(8000) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    },
+    remove: l => pool.query('DELETE FROM polymarket_links WHERE fixture_id=$1 AND slug=$2', [l.fixture_id, l.slug]),
+  });
+  console.log('legaturi vechi verificate:', st.checked, '| sterse:', st.removed, '| fara raspuns:', st.failed);
+} catch (err) { console.log('verificare legaturi vechi, eroare:', err.message); }
 const linkedIds = new Set((await pool.query('SELECT fixture_id FROM polymarket_links')).rows.map(r => r.fixture_id));
 let miss = 0;
 for (const f of fx) {
