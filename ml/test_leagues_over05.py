@@ -27,8 +27,10 @@ def fit(l, y):
 def curve(ab, l): return 1 / (1 + np.exp(-(ab[0] + ab[1] * l)))
 
 
-def league_stats(tr, ab):
-    g = tr.assign(e=curve(ab, tr.l.to_numpy())).groupby("league_id").agg(n=("z", "size"), z=("z", "sum"), e=("e", "sum"), goals=("g", "mean"), l=("l", "mean"))
+def league_stats(tr, ab, half=None):
+    """half = la cate zile injumatateste greutatea unui meci (None = toate la fel)"""
+    w = np.ones(len(tr)) if half is None else 0.5 ** ((tr.d.max() - tr.d).dt.total_seconds().to_numpy() / 86400 / half)
+    g = tr.assign(e=curve(ab, tr.l.to_numpy()) * w, z=tr.z * w).groupby("league_id").agg(n=("z", "size"), z=("z", "sum"), e=("e", "sum"), goals=("g", "mean"), l=("l", "mean"))
     g["k"] = (g.z + C) / (g.e + C)
     return g
 
@@ -55,6 +57,7 @@ def main():
     h["l"] = (h.lambda_home + h.lambda_away).astype(float); h["g"] = h.home_goals + h.away_goals; h["z"] = (h.g == 0).astype(float)
     h["d"] = pd.to_datetime(h.match_date, utc=True); h["league_id"] = h.league_id.astype(int)
     h = h[["league_id", "d", "l", "g", "z"]].sort_values("d")
+    h = h[h.d >= pd.Timestamp("2024-01-01", tz="UTC")]     # cerinta: doar 2024-2026 (λ e cel din aplicatie; ligile si verificarea nu vad nimic mai vechi)
     end = h.d.max(); Y = pd.Timedelta(days=365)
     print(f"Meciuri cu λ: {len(h)}, {h.d.min():%d.%m.%Y} - {end:%d.%m.%Y}, ligi {h.league_id.nunique()}")
     nam = lambda i: (names.get(int(i)) or BIG.get(int(i)) or f"liga {i}")[:38]
@@ -69,6 +72,9 @@ def main():
         ll = lambda p: -(q.z * np.log(p) + (1 - q.z) * np.log(1 - p)); dl = ll(q.p) - ll(q.pa)
         print(f"{a:%d.%m.%y}-{b:%d.%m.%y}: {len(q)} meciuri cu λ>=2.5; castig din liga (log) {1000 * dl.mean():+.2f} ±{1960 * dl.std() / math.sqrt(len(q)):.2f} la mie; Brier {1000 * d.mean():+.3f} ±{1960 * d.std() / math.sqrt(len(q)):.3f} la mie")
         packs.append((te, S))
+    print("Cat de mult ne uitam in urma, pentru ultimul an (castig din liga, log, la mie; mai mare = mai bun):")
+    for nm_, tr2, hf in (("tot din 2024, la fel", tr, None), ("doar ultimele 12 luni", tr[tr.d > a - Y], None), ("doar ultimele 6 luni", tr[tr.d > a - Y / 2], None), ("din 2024, recentele conteaza mai mult (1 an)", tr, 365), ("din 2024, recentele conteaza mai mult (6 luni)", tr, 182)):
+        k2 = q.league_id.map(league_stats(tr2, ab, hf).k).fillna(1.0); d2 = ll(q.p) - ll(np.clip(q.p * k2, .001, .6)); print(f"   {nm_:<46} {1000 * d2.mean():+.2f} ±{1960 * d2.std() / math.sqrt(len(q)):.2f}")
 
     print("\n=== 2. ACELASI NUMAR DE MECIURI, ALESE DIFERIT: cate se termina 0-0 (anul dinainte | ultimul an) ===")
     for t in (2.7, 2.9, 3.1, 3.3):
@@ -84,7 +90,7 @@ def main():
         for nm_, f in (("ligi cu putine 0-0", lambda x: x.k < .93), ("ligi obisnuite", lambda x: (x.k >= .93) & (x.k <= 1.07)), ("ligi cu multe 0-0", lambda x: x.k > 1.07)):
             print(f"λ {lo}-{hi if hi < 9 else '...'}  {nm_:<20}" + " | ".join(rate(te[(te.l >= lo) & (te.l < hi) & f(te)]) for te, _ in packs))
 
-    print("\n=== 4. CAMPIONATELE MARI FATA DE RESTUL, LA ACELASI λ (ultimii 3 ani; „asteptat” = dupa λ) ===")
+    print("\n=== 4. CAMPIONATELE MARI FATA DE RESTUL, LA ACELASI λ (2024-2026; „asteptat” = dupa λ) ===")
     r = h[h.d > end - Y * 3].copy(); ab = fit(r.l.to_numpy(), r.z.to_numpy()); r["p"] = curve(ab, r.l.to_numpy()); big = r.league_id.isin(BIG)
     for lo, hi in ((2.7, 2.9), (2.9, 3.3), (3.3, 9)):
         s = (r.l >= lo) & (r.l < hi)
@@ -94,9 +100,14 @@ def main():
         if len(x) >= 20: print(f"   {nm_:<24} λ>=2.9: {rate(x)}, asteptat {pct(x.p.mean())}   λ>=3.5: {rate(y)}")
 
     ab = fit(h.l.to_numpy(), h.z.to_numpy()); S = league_stats(h, ab); S["pm"] = [poly.get(int(i), 0) for i in S.index]
-    print("\n=== 5. CLASAMENTUL LIGILOR (din 2021; doar ligi cu minim 300 meciuri si 5 meciuri pe Polymarket). factor sub 1 = mai putine 0-0 decat spune λ ===")
-    T = S[(S.n >= 300) & (S.pm >= 5)].sort_values("k"); line = lambda i, x: print(f"{nam(i):<39} id {int(i):<5} meciuri {int(x.n):5d}  goluri {x.goals:4.2f}  0-0 {pct(x.z / x.n)}  asteptat {pct(x.e / x.n)}  factor {x.k:.2f}")
+    print("\n=== 5. CLASAMENTUL LIGILOR (2024-2026; doar ligi cu minim 150 meciuri si 5 pe Polymarket). factor sub 1 = mai putine 0-0 decat spune λ ===")
+    T = S[(S.n >= 150) & (S.pm >= 5)].sort_values("k"); line = lambda i, x: print(f"{nam(i):<39} id {int(i):<5} meciuri {int(x.n):5d}  goluri {x.goals:4.2f}  0-0 {pct(x.z / x.n)}  asteptat {pct(x.e / x.n)}  factor {x.k:.2f}")
     print("Cele mai bune 25:"); [line(i, x) for i, x in T.head(25).iterrows()]; print("Cele mai slabe 20:"); [line(i, x) for i, x in T.tail(20).iterrows()]
+
+    wl = dp._allowed_leagues(); has = S.n.to_dict(); few = [i for i in wl if has.get(i, 0) < 100]
+    print(f"\nWhitelist: {len(wl)} ligi; sub 100 de meciuri cu λ in 2024-2026: {len(few)}, din care fara niciun meci: {sum(1 for i in few if not has.get(i))}")
+    risk = json.load(open(dp.OVER05_EXCLUSIONS_JSON)); old_risk = set(risk["risk_leagues"]); x = h[h.d > pd.Timestamp("2026-12-04", tz="UTC")]
+    for t in (0, 2.9): print(f"Lista veche de risc, pe meciurile de dupa 4 decembrie, λ>={t}: in lista {rate(x[(x.l >= t) & x.league_id.isin(old_risk)])}; in afara ei {rate(x[(x.l >= t) & ~x.league_id.isin(old_risk)])}")
 
     old = h[h.d < pd.Timestamp("2026-12-01", tz="UTC")]; ab = fit(old.l.to_numpy(), old.z.to_numpy()); S = league_stats(old, ab)
     json.dump({"a": ab[0], "b": ab[1], "k": {str(int(i)): round(float(x), 4) for i, x in S.k.items()}, "goals": {str(int(i)): round(float(x), 3) for i, x in S.goals.items()}}, open("/tmp/liga-factor.json", "w"))
