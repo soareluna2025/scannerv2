@@ -120,9 +120,9 @@
 
 /* SPLASH SCREEN (PNG logo + fade-in) */
 #splash{position:fixed;inset:0;z-index:9999;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;overflow:hidden}
-#spl-logo{width:min(320px,70vw);height:auto;display:block;animation:splFadeIn 1.2s cubic-bezier(.25,.46,.45,.94) both}
+#spl-logo{width:min(560px,100vw);height:auto;display:block;animation:splFadeIn 1.2s cubic-bezier(.25,.46,.45,.94) both}
 @keyframes splFadeIn{0%{opacity:0;transform:scale(.85)}100%{opacity:1;transform:scale(1)}}
-#spl-hint{opacity:0;color:rgba(255,255,255,.5);font-size:13px;margin-top:24px;letter-spacing:.6px;font-family:-apple-system,sans-serif;pointer-events:none;animation:splHintIn 0s ease-out 1.4s forwards}
+#spl-hint{opacity:0;color:rgba(255,255,255,.5);font-size:13px;margin-top:0;letter-spacing:.6px;font-family:-apple-system,sans-serif;pointer-events:none;animation:splHintIn 0s ease-out 1.4s forwards}
 @keyframes splHintIn{to{opacity:1}}
 #spl-hint.spl-pulse{animation:splHintPulse 2.2s ease-in-out infinite 1.4s}
 @keyframes splHintPulse{0%,100%{opacity:.3}50%{opacity:.85}}
@@ -132,3 +132,6 @@
 @keyframes splZoomAbsorb{0%{transform:scale(1);opacity:1}60%{transform:scale(6);opacity:1}100%{transform:scale(12);opacity:0}}
 #splash.spl-exit{animation:splBgFade .35s ease-in .4s forwards}
 @keyframes splBgFade{to{opacity:0}}
+
+/* Ecranul de pornire: imaginea lui Vlad pe toată lățimea; pe ecran lat, marginile se topesc în negru. */
+@media (min-width:560px){#spl-logo{-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}}
