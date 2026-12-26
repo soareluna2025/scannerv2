@@ -229,7 +229,7 @@ $('back').onclick = function () { location.hash = (PAGES[page] && PAGES[page].up
 function login(msg) {
   turn++; clearTimeout(timer); $('n').hidden = true; $('back').hidden = true; $('ask').hidden = true;
   document.body.className = 'start';   // pagina de pornire: imaginea lui Vlad în loc de antet
-  P.innerHTML = '<img class="st" src="/img/start-admin.jpg" alt="AlohaAdmin Project" width="1077" height="680"><form class="lo" id="lf"><div class="in"><input id="k" type="password" autocomplete="current-password" placeholder="Cheia de administrator" aria-label="Cheia de administrator"></div><div class="bs"><button class="b f">Conectare</button></div>' + (msg ? note(msg, 1) : '') + '</form><div class="lk"><a href="#ecran">Iconița pe ecran</a><a href="/">Scanner</a></div>';
+  P.innerHTML = '<img class="st" src="/img/start-admin.jpg" alt="AlohaAdmin Project" width="1077" height="680"><form class="lo" id="lf"><div class="in"><input id="k" type="password" autocomplete="current-password" placeholder="Cheia de administrator" aria-label="Cheia de administrator"></div><div class="bs"><button class="b f">Conectare</button></div>' + (msg ? note(msg, 1) : '') + '</form>';
   $('lf').onsubmit = function (e) {
     e.preventDefault(); var v = $('k').value.trim(); if (!v) return;
     key = v;
