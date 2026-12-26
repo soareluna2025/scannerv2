@@ -138,7 +138,7 @@ var PAGES = {
           (st.running ? row({ t: 'Stabilizare în curs', s: 'pasul ' + st.currentStep + ' din ' + st.total, d: 'running', go: 'stabilizare' }) : row({ t: 'Stabilizare rapidă', s: '8 pași, 30 de minute', b: ['Rulează', 'stab', '', 'rapid'] }) + row({ t: 'Stabilizare completă', s: '17 pași, 40–50 de minute', b: ['Rulează', 'stab', 'y', 'complet'] }) + (st.startedAt ? row({ t: 'Ultima stabilizare', s: when(st.startedAt) + (st.interrupted ? ' · întreruptă la pasul ' + st.currentStep : ''), go: 'stabilizare' }) : '')) +
           row({ t: 'Curățare jurnale', s: 'vezi întâi ce se șterge', go: 'curatare' })) +
         sec('Control', (s.paused ? row({ t: 'Scanner live', s: 'în pauză, se reia singur ' + when(s.until), b: ['Reia', 'resume'] }) : row({ t: 'Scanner live', s: 'pornit', b: ['Pauză', 'pause', 'y'] })) +
-          row({ t: 'Test complet', s: 'verifică tot sistemul', go: 'test' }) + row({ t: 'Cheile serverului', s: 'care sunt puse', go: 'chei' }) + row({ t: 'Deconectare', b: ['Ieși', 'out', 'y'] }));
+          row({ t: 'Test complet', s: 'verifică tot sistemul', go: 'test' }) + row({ t: 'Iconița pe ecran', s: 'pune AlohaAdmin pe telefon, copiază cheia', go: 'ecran' }) + row({ t: 'Cheile serverului', s: 'care sunt puse', go: 'chei' }) + row({ t: 'Deconectare', b: ['Ieși', 'out', 'y'] }));
     } },
   joburi: { nav: 'unelte', up: 'unelte', load: function () { return api('/api/admin/cron-health'); }, every: function (d) { return d.jobs.some(function (j) { return j.state === 'running'; }) ? 4 : 0; },
     view: function (d) {
@@ -158,6 +158,17 @@ var PAGES = {
     view: function (d) { return title('Curățare jurnale', 'mai vechi de 90 de zile') + card(d.tables.map(function (t) { return row({ t: t.label, s: t.error ? '' : num(t.old90) + ' de șters din ' + num(t.total), e: t.error, b: t.old90 ? ['Șterge', 'clean', 'd', t.table] : null }); }).join('')) + note('Predicțiile și datele live nu se pot șterge de aici: din ele învață modelul.'); } },
   test: { nav: 'unelte', up: 'unelte', slow: 'Verific tot sistemul, durează până la un minut…', load: function () { return api('/api/health-check'); },
     view: function (d) { var s = d.summary; return title('Test complet', s.error ? s.error + ' cu probleme' : s.warn ? s.warn + ' de urmărit' : 'totul merge') + card(d.tests.map(function (t) { return row({ t: t.name, d: t.status, s: t.message, v: { ok: 'OK', warn: 'Atenție', error: 'Problemă' }[t.status], vc: { warn: 'w', error: 'e' }[t.status] }); }).join('')) + card('<div class="bs"><button class="b" data-a="again">Verifică din nou</button></div>'); } },
+  // iPhone-ul nu lasă o pagină să pună singură iconița: se face din Safari, Distribuie. Aplicația de pe ecran are memoria ei,
+  // separată de Safari, deci cere cheia o dată; de aceea cheia se copiază de aici, înainte de a șterge iconița veche.
+  ecran: { nav: 'unelte', up: 'unelte', open: true, load: function () { return Promise.resolve(); },
+    view: function () {
+      var app = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches, n = 0, st = function (t, s, b) { return row({ t: ++n + '. ' + t, s: s, b: b }); };
+      return title('Iconița pe ecran') + card((app ? st('Copiază adresa', 'apoi lipește-o în Safari', ['Copiază', 'copy', '', 'url']) : '') +
+        st('În Safari, apasă Distribuie', 'pătratul cu săgeată în sus') + st('Alege „Adaugă la ecranul principal”', 'în engleză: Add to Home Screen') +
+        (key ? st('Întoarce-te aici și copiază cheia', 'n-o trimite nimănui', ['Copiază cheia', 'copy', 'y', 'key']) : '') +
+        st('Deschide iconița nouă și lipește cheia', 'o ține minte, nu o mai cere') + st('Abia acum șterge iconița veche', 'când cea nouă merge')) +
+        note(key ? 'Aplicația de pe ecran nu vede cheia salvată în altă parte, de aceea o cere o dată.' : 'Nu mai ai cheia? E pe server, în fișierul .env, la ADMIN_API_KEY.');
+    } },
   chei: { nav: 'unelte', up: 'unelte', load: function () { return api('/api/admin/status'); },
     view: function (d) { return title('Cheile serverului', 'valorile nu se afișează') + card(d.env_keys.map(function (k) { return row({ t: k.key, v: k.set ? 'Pusă' : 'Lipsă', vc: k.set ? '' : 'e', d: k.set ? 'ok' : 'error' }); }).join('')) + sec('Server', row({ t: 'Node', v: d.node, vc: 'n' }) + row({ t: 'Memorie folosită', v: d.memory_mb + ' MB', vc: 'n' })); } },
   analize: { nav: 'analize', load: function () { return Promise.resolve(); },
@@ -190,10 +201,11 @@ function alarm(t, s, er) { return '<div class="c al' + (er ? ' er' : '') + '"><s
 var NAV = [['acasa', 'Acasă', '<path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>'], ['date', 'Date', '<ellipse cx="12" cy="6" rx="7.5" ry="2.8"/><path d="M4.5 6v12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V6M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8"/>'],
   ['unelte', 'Unelte', '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'], ['analize', 'Analize', '<path d="M4 20h16M4 15l5-5 4 3 7-8M15 5h5v5"/>']];
 function show(id, soft) {
-  if (!key) return login();
-  var pg = PAGES[id] || PAGES.acasa, my = ++turn, n = days[id] || pg.def || (pg.days && pg.days[0]);
+  var pg = PAGES[id] || PAGES.acasa;
+  if (!key && !pg.open) return login();
+  var my = ++turn, n = days[id] || pg.def || (pg.days && pg.days[0]);
   if (!PAGES[id]) id = 'acasa';
-  clearTimeout(timer); page = id; $('n').hidden = false; $('back').hidden = !pg.up;
+  clearTimeout(timer); page = id; $('n').hidden = !key; $('back').hidden = !pg.up;
   $('n').innerHTML = NAV.map(function (x) { return '<a href="#' + x[0] + '" aria-label="' + x[1] + '"' + (x[0] === pg.nav ? ' class="on" aria-current="page"' : '') + '><svg viewBox="0 0 24 24">' + x[2] + '</svg><span>' + x[1] + '</span></a>'; }).join('');
   if (!soft) { P.innerHTML = note(pg.slow || 'Se încarcă…'); scrollTo(0, 0); }
   return pg.load(n).then(function (d) {
@@ -215,7 +227,7 @@ $('back').onclick = function () { location.hash = (PAGES[page] && PAGES[page].up
 
 function login(msg) {
   turn++; clearTimeout(timer); $('n').hidden = true; $('back').hidden = true; $('ask').hidden = true;
-  P.innerHTML = '<form class="lo" id="lf"><img src="/admin-icons/icon-512.png" alt=""><div class="in"><input id="k" type="password" autocomplete="current-password" placeholder="Cheia de administrator" aria-label="Cheia de administrator"></div><div class="bs"><button class="b f">Conectare</button></div>' + (msg ? note(msg, 1) : '') + '</form>';
+  P.innerHTML = '<form class="lo" id="lf"><img src="/admin-icons/icon-512.png" alt=""><div class="in"><input id="k" type="password" autocomplete="current-password" placeholder="Cheia de administrator" aria-label="Cheia de administrator"></div><div class="bs"><button class="b f">Conectare</button></div>' + (msg ? note(msg, 1) : '') + '</form>' + card(row({ t: 'Iconița pe ecran', s: 'cum pui AlohaAdmin pe telefon', go: 'ecran' }));
   $('lf').onsubmit = function (e) {
     e.preventDefault(); var v = $('k').value.trim(); if (!v) return;
     key = v;
@@ -228,7 +240,14 @@ function cmd(q, call, okMsg) {
   return ask(q[0], q[1], [[q[2], true, q[3]]]).then(function (y) { return y ? call().then(function (d) { toast(typeof okMsg === 'function' ? okMsg(d) : okMsg); again(); }).catch(oops) : null; });
 }
 var post = function (u, b) { return function () { return api(u, 'POST', b); }; };
+// Pe http, Safari nu dă voie la navigator.clipboard: rămâne copierea clasică, dintr-un câmp ascuns.
+function copy(text) {
+  var t = document.createElement('textarea'), ok = false; t.value = text; t.readOnly = true; t.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+  document.body.appendChild(t); t.select(); t.setSelectionRange(0, text.length);
+  try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); return ok;
+}
 var ACT = {
+  copy: function (x) { toast(copy(x === 'key' ? key : location.origin + '/admin') ? (x === 'key' ? 'Cheia e copiată. Lipește-o în iconița nouă.' : 'Adresa e copiată. Lipește-o în Safari.') : 'Nu am putut copia', ''); },
   again: function () { show(page); }, days: function (x) { days[page] = Number(x); show(page); },
   clr: function (x) { cmd(['Ștergi problemele?', x === 'all' ? 'Toate dispar din listă. Ultima rulare a fiecărui job rămâne.' : 'Doar cele mai vechi de 7 zile.', 'Șterge', 'd'], function () { return api('/api/admin/clear-errors?' + (x === 'all' ? 'all=1' : 'days=' + x), 'DELETE'); }, function (d) { return d.deleted + ' rânduri șterse'; }); },
   run: function (x, b) {
