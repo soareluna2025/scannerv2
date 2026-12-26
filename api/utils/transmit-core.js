@@ -494,16 +494,18 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
   }
 
   // La fiecare citire live (2 s), meciurile neschimbate se confirma direct la bot, fara scrieri in baza.
-  // Cele schimbate nu intra aici: pleaca prin sync(). O singura confirmare in lucru; una pierduta e urmata de alta.
+  // Cele schimbate (si doar minutul) nu intra aici: intoarce true, iar onLive porneste imediat sync(). O singura confirmare in lucru; una pierduta e urmata de alta.
   function pulse(matches, readAt) {
     const cfg = config();
-    if (!cfg || pulsing || !(readAt > pulseAt)) return;
+    if (!cfg || !(readAt > pulseAt)) return false;
     const at = new Date(readAt).toISOString(), out = [];
+    let changed = false;
     for (const m of matches || []) {
       const c = confirmed.get(Number(m.fixture?.id));
-      if (c && hashOf(applyFixture(c.data, m)) === c.hash) out.push({ ...c.data, updated_at_utc: at });
+      if (!c) continue;
+      if (hashOf(applyFixture(c.data, m)) === c.hash) out.push({ ...c.data, updated_at_utc: at }); else changed = true;
     }
-    if (!out.length) return;
+    if (!out.length || pulsing) return changed;
     pulseAt = readAt;
     pulsing = (async () => {
       try {
@@ -513,13 +515,13 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
       } catch { /* trimiterea obisnuita raporteaza legatura cazuta */ }
       finally { pulsing = null; }
     })();
+    return changed;
   }
 
   // Apelata la fiecare scanare live (2s): un gol, un cartonas sau o schimbare de status la un meci
   // transmis porneste imediat trimiterea, fara sa astepte trecerea de la 10s.
   function onLive(matches, readAt = now()) {
-    pulse(matches, readAt);
-    let changed = false;
+    let changed = pulse(matches, readAt);
     for (const m of matches || []) {
       const id = Number(m.fixture?.id);
       if (!tracked.has(id)) continue;
