@@ -230,13 +230,13 @@ export async function reEnrichTeam(teamId) {
   return done;
 }
 
-async function runExtract(teamId, season) {
+async function runExtract(teamId, season, tries = 1) {
   running = true;
   const seasons = [season, season - 1];   // ancoră S + S-1 (extragere adâncă pe 2 sezoane)
   const st = {
     running: true, step: 'start', team_name: null, season, seasons, team_id: teamId,
     players_S: 0, players_S1: 0, fixtures_S: 0, fixtures_S1: 0,
-    standings: 0, stats_leagues: 0, reenriched: 0, done: false, error: null,
+    standings: 0, stats_leagues: 0, reenriched: 0, done: false, error: null, at: Date.now(), tries,
   };
   await setStatus(st);
   const addErr = (m) => { st.error = (st.error ? st.error + ' | ' : '') + m; };
@@ -298,10 +298,10 @@ async function runExtract(teamId, season) {
 }
 
 // Rulează DOAR re-enrich (fără re-extragere date din API) — trigger de sine stătător.
-async function runReEnrichOnly(teamId) {
+async function runReEnrichOnly(teamId, tries = 1) {
   running = true;
   const st = { running: true, step: 'reenrich', team_id: teamId, reenrich_only: true,
-               players: 0, fixtures: 0, stats_leagues: 0, reenriched: 0, done: false, error: null };
+               players: 0, fixtures: 0, stats_leagues: 0, reenriched: 0, done: false, error: null, at: Date.now(), tries };
   await setStatus(st);
   try { st.reenriched = await reEnrichTeam(teamId); }
   catch (e) { st.error = `reenrich: ${e.message}`; }
@@ -309,6 +309,16 @@ async function runReEnrichOnly(teamId) {
   await setStatus(st);
   await logCron(st.error ? 'error' : 'success', `reenrich-only team:${teamId} reenrich:${st.reenriched}${st.error ? ' | ' + st.error : ''}`);
   running = false;
+}
+
+// O extragere tăiată de repornirea serverului se ia de la capăt (scrierile sunt idempotente), de cel mult 3 ori.
+export async function resumeExtractOnStartup() {
+  const st = await getStatus();
+  if (running || !st?.running || !st.team_id || !(Date.now() - st.at < 12 * 3_600_000) || !(st.tries < 3)) return;
+  if (!st.reenrich_only && !st.season) return;
+  console.log(`[extract-team] ${st.team_id} continuă după repornire`);
+  (st.reenrich_only ? runReEnrichOnly(st.team_id, st.tries + 1) : runExtract(st.team_id, st.season, st.tries + 1))
+    .catch(e => { console.error('[extract-team] fatal:', e.message); });
 }
 
 export default async function handler(req, res) {

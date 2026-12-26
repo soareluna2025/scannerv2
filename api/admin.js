@@ -14,6 +14,8 @@ import { clientIp, blocked, fail, success } from './utils/scan-auth.js';
 import { getApiUsage, refreshApiUsage } from './utils/api-usage.js';
 import { judge } from './utils/api-watch.js';
 import { JOBS } from './utils/job-catalog.js';
+import { interruptedRuns, clearRun, MAX_TRIES, MAX_AGE_MS } from './utils/run-journal.js';
+import { logCronRun } from './utils/cron-log.js';
 
 // Apel HTTP local cu timeout EFECTIV pe inactivitate (node:http), NU fetch global
 // (undici) — care are headersTimeout implicit de 300s și ar aborta pașii lungi
@@ -258,17 +260,22 @@ router.delete('/clear-errors', async (req, res) => {
 // Răspunde cu ce s-a întâmplat de fapt: terminat, eșuat sau încă în lucru (după 4 s). Starea finală rămâne în _runs și în cron_logs.
 const _runs = new Map();   // job → { startedAt, finishedAt, status, error }
 
+function startJob(job, tries = 1) {
+  const run = { startedAt: Date.now(), finishedAt: null, status: 'running', error: null };
+  _runs.set(job.id, run);
+  const done = _stabilizeHttp(`http://localhost:${process.env.PORT || 3000}${job.run}`, 'POST',
+    { 'x-cron-secret': process.env.CRON_SECRET || '', 'x-job-try': String(tries) }, 30 * 60_000)
+    .catch(e => ({ status: 'error', error: e.message }))
+    .then(r => Object.assign(run, { finishedAt: Date.now(), status: r.status, error: r.error }));
+  return { run, done };
+}
+
 router.post('/trigger-cron', async (req, res) => {
   const job = JOBS.find(j => j.id === req.body?.job);
   if (!job?.run) return res.status(400).json({ ok: false, error: 'Acest job pornește doar singur, după program' });
   if (_stabilize.running) return res.status(409).json({ ok: false, error: 'Stabilizarea e în curs — așteaptă să termine' });
   if (_runs.get(job.id) && !_runs.get(job.id).finishedAt) return res.status(409).json({ ok: false, error: 'Rulează deja' });
-  const run = { startedAt: Date.now(), finishedAt: null, status: 'running', error: null };
-  _runs.set(job.id, run);
-  const done = _stabilizeHttp(`http://localhost:${process.env.PORT || 3000}${job.run}`, 'POST',
-    { 'x-cron-secret': process.env.CRON_SECRET || '' }, 30 * 60_000)
-    .catch(e => ({ status: 'error', error: e.message }))
-    .then(r => Object.assign(run, { finishedAt: Date.now(), status: r.status, error: r.error }));
+  const { run, done } = startJob(job);
   await Promise.race([done, new Promise(r => setTimeout(r, 4000))]);
   res.json({ ok: run.status !== 'error', job: job.id, name: job.name, ...run });
 });
@@ -341,28 +348,35 @@ const RAPID_STEPS = STABILIZE_STEPS.filter(s => _RAPID_NAMES.has(s.name));
 let _stabilize = { running: false, currentStep: 0, total: STABILIZE_STEPS.length,
   currentName: null, startedAt: null, finishedAt: null, steps: [] };
 // Progresul se ține și în app_settings: după o repornire (deploy) panoul spune „întreruptă la pasul X”, nu „niciodată”.
-const saveStabilize = () => query(`INSERT INTO app_settings (key, value) VALUES ('stabilize_state', $1)
-  ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=NOW()`, [JSON.stringify(_stabilize)]).catch(e => console.error('[stabilize] stare:', e.message));
+const saveStabilize = () => (_stabilize.savedAt = Date.now(), query(`INSERT INTO app_settings (key, value) VALUES ('stabilize_state', $1)
+  ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=NOW()`, [JSON.stringify(_stabilize)]).catch(e => console.error('[stabilize] stare:', e.message)));
 
-async function runStabilize(steps, mode) {
+// from = starea salvată a unei stabilizări întrerupte: pașii terminați rămân, pasul tăiat se face din nou.
+async function runStabilize(steps, mode, from = null) {
   const STEPS = steps && steps.length ? steps : STABILIZE_STEPS;
   const port = process.env.PORT || 3000;
   globalThis._stabilizeActive = true; // flag citit de backfill → reduce concurența DB
   _stabilize = { running: true, mode, stop: false, currentStep: 0, total: STEPS.length,
-    currentName: null, startedAt: Date.now(), finishedAt: null, steps: [] };
-  for (let i = 0; i < STEPS.length; i++) {
+    currentName: null, startedAt: Date.now(), finishedAt: null, tries: 0, resumed: 0, ...from, steps: from?.steps || [] };
+  if (from) { _stabilize.currentName = STEPS[from.steps.length]?.name || null; await new Promise(r => setTimeout(r, RESUME_DELAY)); }
+  for (let i = _stabilize.steps.length; i < STEPS.length; i++) {
     if (_stabilize.stop) break;
     const step = STEPS[i];
+    _stabilize.tries = _stabilize.currentStep === i + 1 ? (_stabilize.tries || 1) + 1 : 1;   // a câta oară începe chiar pasul acesta
     _stabilize.currentStep = i + 1;
     _stabilize.currentName = step.name;
-    saveStabilize();
+    if (_stabilize.tries > MAX_TRIES) {
+      _stabilize.steps.push({ step: i + 1, name: step.name, ok: false, status: 'error', error: `sărit: serverul s-a oprit de ${MAX_TRIES} ori la acest pas`, durMs: 0 });
+      continue;
+    }
+    await saveStabilize();
     const t0 = Date.now();
     let ok = false, errMsg = null, status = 'error';
     try {
       const r = await _stabilizeHttp(
         `http://localhost:${port}${step.path}`,
         step.method || 'POST',                          // default POST; auto-predict = GET
-        { 'x-cron-secret': process.env.CRON_SECRET || '' },
+        { 'x-cron-secret': process.env.CRON_SECRET || '', 'x-stabilize': '1' },
         step.timeoutMs || 15 * 60 * 1000                // 15 min/pas; 20 min pt ML (efectiv)
       );
       status = r.status;
@@ -383,6 +397,39 @@ async function runStabilize(steps, mode) {
   await saveStabilize();
 }
 
+// ── La pornirea serverului: ce a tăiat repornirea se reia singur ─────────────
+// Întâi joburile (pe rând), apoi stabilizarea de la pasul la care era. Așteaptă puțin, ca aplicația să fie deja
+// pornită și verificată de instalare (scripts/auto-deploy.sh). Meciurile și jucătorii se reiau separat, din server.js.
+const RESUME_DELAY = Number(process.env.RESUME_DELAY_MS) || 45_000;
+export async function resumeAfterRestart() {
+  try {
+    const jobs = await interruptedRuns();
+    const { rows } = await query("SELECT value FROM app_settings WHERE key='stabilize_state'").catch(() => ({ rows: [] }));
+    let s = null; try { s = JSON.parse(rows[0].value); } catch {}
+    const goOn = s?.running && !s.stop && Array.isArray(s.steps) && Date.now() - (s.savedAt || s.startedAt) < MAX_AGE_MS;
+    if (s?.running && s.stop) { _stabilize = { ..._stabilize, ...s, running: false, finishedAt: Date.now() }; await saveStabilize(); }   // oprirea cerută rămâne oprire
+    if (goOn && !_stabilize.running) {
+      console.log(`[stabilize] continuă după repornire, pasul ${s.steps.length + 1} din ${s.total}`);
+      runStabilize(s.mode === 'rapid' ? RAPID_STEPS : STABILIZE_STEPS, s.mode, { ...s, running: true, resumed: (s.resumed || 0) + 1 })
+        .catch(e => { console.error('[stabilize] fatal:', e.message); _stabilize.running = false; globalThis._stabilizeActive = false; });
+    }
+    if (!jobs.length) return;
+    await new Promise(r => setTimeout(r, RESUME_DELAY));
+    for (const j of jobs) {
+      const job = JOBS.find(x => x.id === j.id);
+      if (_runs.get(j.id)) continue;   // a pornit deja, de la buton
+      if (!job || Date.now() - j.at > MAX_AGE_MS) { await clearRun(j.id); continue; }
+      if (j.tries >= MAX_TRIES) {
+        await clearRun(j.id);
+        logCronRun(j.id, j.at, { status: 'error', error: `serverul s-a oprit de ${MAX_TRIES} ori în timpul acestui job` });
+        continue;
+      }
+      console.log(`[joburi] ${j.id} continuă după repornire (încercarea ${j.tries + 1})`);
+      await startJob(job, j.tries + 1).done;
+    }
+  } catch (e) { console.error('[reluare după repornire]', e.message); }
+}
+
 router.post('/stabilize', async (req, res) => {
   if (_stabilize.running) {
     return res.status(409).json({ ok: false, error: 'Stabilizare deja în curs', progress: _stabilize });
@@ -399,6 +446,7 @@ router.post('/stabilize', async (req, res) => {
 router.post('/stabilize-stop', (req, res) => {
   if (!_stabilize.running) return res.status(409).json({ ok: false, error: 'Nu rulează nicio stabilizare' });
   _stabilize.stop = true;
+  saveStabilize();   // o repornire între timp nu o mai pornește
   res.json({ ok: true });
 });
 

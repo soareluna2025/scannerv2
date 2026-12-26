@@ -22,7 +22,9 @@ import fxHandler, { startFx } from './api/fx.js';
 import { resumePlayersOnStartup } from './api/cron/backfill-players.js';
 import { initBackfillProgress, startBackfill, stopBackfill, getBackfillStatus, resumeOnStartup } from './api/backfill.js';
 import { startScanner } from './api/cron/scanner.js';
-import adminRouter from './api/admin.js';
+import adminRouter, { resumeAfterRestart } from './api/admin.js';
+import { resumeExtractOnStartup } from './api/cron/extract-team.js';
+import { journalStart } from './api/utils/run-journal.js';
 import { startTransmitter } from './api/transmit.js';
 import { compressResponses, staticFiles } from './api/utils/http-speed.js';
 import { scanLogin } from './api/utils/scan-auth.js';
@@ -132,6 +134,7 @@ for (const name of apiFiles) {
     if (RATE_LIMITED_API.has(name) && !allowExpensive(req)) {
       return res.status(429).json({ ok: false, error: 'Rate limit (20/min)' });
     }
+    const done = name === 'update-results' ? await journalStart(name, req) : null;   // jobul „Rezultate”
     try {
       const mod = await import(`./api/${name}.js`);
       await mod.default(req, res);
@@ -139,7 +142,7 @@ for (const name of apiFiles) {
       console.error(`[${name}]`, e.message);
       logError(name, e.message);  // vizibil in admin -> Erori Recente
       if (!res.headersSent) res.status(500).json({ error: e.message });
-    }
+    } finally { if (done) await done(); }
   });
 }
 
@@ -159,6 +162,7 @@ for (const name of cronFiles) {
       return res.status(401).json({ ok: false, error: 'Unauthorized' });
     }
     const _t0 = Date.now();
+    const done = await journalStart(name, req);   // o repornire la mijloc lasă urmă, ca jobul să fie reluat
     try {  // catch-block jos logheaza in cron_logs
       const mod = await import(`./api/cron/${name}.js`);
       // Răspunsul și cererile API ale jobului sunt urmărite: „ok” se scrie doar dacă chiar a mers (api-watch.js).
@@ -174,7 +178,7 @@ for (const name of cronFiles) {
       console.error(`[cron/${name}]`, e.message);
       logCronRun(name, _t0, { status: 'error', error: e.message });
       if (!res.headersSent) res.status(500).json({ error: e.message });
-    }
+    } finally { await done(); }
   });
 }
 
@@ -319,6 +323,8 @@ const httpServer = app.listen(PORT, '0.0.0.0', async () => {
   startFx();
   await resumeOnStartup();
   await resumePlayersOnStartup();
+  resumeExtractOnStartup();   // apoi joburile și stabilizarea tăiate de repornire
+  resumeAfterRestart();
   startScanner();
   startApiUsage();      // consumul API și data expirării, la 10 minute (pentru AlohaAdmin)
   startTransmitter();   // meciurile selectate din Ponturi -> serviciul extern
