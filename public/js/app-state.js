@@ -724,12 +724,16 @@ function lamScale(pct,k,f){                                          // pct = ș
   for(var i=0;i<50;i++){var m=(lo+hi)/2;if(_poisTail(m,k)<p)lo=m;else hi=m;}
   return _poisTail((lo+hi)/2*f,k)*100;
 }
-function liveHistoryLam(r,hg,ag,v){                                  // fără λ v2 → procentele din istoric, neschimbate
-  if(!r||!v||!(v[0]>0)||!(v[1]>0))return r;
-  var f=(v[0]+v[1])/(LAM_REF[0]+LAM_REF[1]),o={lam:v[0]+v[1]};
+// Cartonașe roșii: aceiași factori ca la „Încă un gol” (redK); la „Au marcat ambele” contează echipa care încă n-a marcat.
+function liveHistoryLam(r,hg,ag,v,reds){                             // fără λ v2 și fără roșu → procentele din istoric, neschimbate
+  var ok=v&&v[0]>0&&v[1]>0,red=reds&&(reds[0]||reds[1]);
+  if(!r||(!ok&&!red))return r;
+  var o=ok?{lam:v[0]+v[1]}:{},l=ok?v:LAM_REF,f=(l[0]+l[1])/(LAM_REF[0]+LAM_REF[1]);
+  var kh=red?redK(reds[0],reds[1]):1,ka=red?redK(reds[1],reds[0]):1,kt=(l[0]*kh+l[1]*ka)/(l[0]+l[1]);
+  if(red)o.reds=reds;
   Object.keys(r).forEach(function(k){
-    if(k==='gg')o.gg=lamScale(r.gg,1,Math.pow(!hg&&!ag?f:!hg?v[0]/LAM_REF[0]:v[1]/LAM_REF[1],0.5));
-    else if(k.indexOf('over')===0)o[k]=lamScale(r[k],Number(k[4])-hg-ag+1,Math.pow(f,0.75));
+    if(k==='gg')o.gg=lamScale(r.gg,1,Math.pow(!hg&&!ag?f:!hg?l[0]/LAM_REF[0]:l[1]/LAM_REF[1],0.5)*(!hg&&!ag?kh*ka:!hg?kh:ka));
+    else if(k.indexOf('over')===0)o[k]=lamScale(r[k],Number(k[4])-hg-ag+1,Math.pow(f,0.75)*kt);
     else o[k]=r[k];
   });
   return o;
@@ -746,6 +750,8 @@ function liveReds(events, hid, aid){
   (events||[]).forEach(function(e){if(e.type==='Card'&&/red|second yellow/i.test(e.detail||'')&&e.team){if(e.team.id===hid)n[0]++;else if(e.team.id===aid)n[1]++;}});
   return n;
 }
+// Cât înmulțește golurile unei echipe un cartonaș roșu: al ei (own) sau al adversarului (opp)
+function redK(own,opp){return (own>1?.45:own?.7:1)*(opp>1?1.4:opp?1.2:1);}
 function liveGoalP(fid, sh, elapsed, reds){
   var v=typeof _lamBase==='function'?_lamBase(fid):null, t=_calibCache&&_calibCache.toate, m=Number(elapsed)||0;
   if(!v||!t||!t.rest||!isFinite(v[0])||!isFinite(v[1])||['1H','HT','2H','LIVE','INT'].indexOf(sh)<0)return null;
@@ -754,7 +760,7 @@ function liveGoalP(fid, sh, elapsed, reds){
   var r=m<1?100:t.rest[m-1];
   if(r==null)return null;
   r/=100;reds=reds||[0,0];
-  var k=function(own,opp){return (own>1?.45:own?.7:1)*(opp>1?1.4:opp?1.2:1);},p=function(l){return 1-Math.exp(-l*r);};
+  var k=redK,p=function(l){return 1-Math.exp(-l*r);};
   var lh=v[0]*k(reds[0],reds[1]),la=v[1]*k(reds[1],reds[0]);
   // Următoarele 15 minute: doar golurile care se dau de obicei în ele. După 75 intră treptat și prelungirile
   // (golurile din „90” și 90+), complet de la minutul 81, când 15 minute acoperă tot ce a mai rămas.

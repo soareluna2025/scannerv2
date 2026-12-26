@@ -198,7 +198,7 @@ function mdRenderSumar(d){
     var p1=en.teamStrengthHome>0?en.teamStrengthHome:null,p2=en.teamStrengthAway>0?en.teamStrengthAway:null;
     det+=mdxFold('pw','Puterea echipelor',(p1||'—')+' – '+(p2||'—'),mdxBar(hn,p1,{raw:1})+mdxBar(an,p2,{raw:1})+(p1<40||p2<40?'<div class="mdx-n">Sub 40 înseamnă de obicei că avem puține date despre jucători.</div>':''));
   }
-  det+=mdxPattern(live,sh,mn,hg,ag,fk);
+  det+=mdxPattern(live,sh,mn,hg,ag,fk,rc);
   if(!ft)det+=mdxFold('mc','Simulare','scoruri și minute','<div id="mdx-mc">'+mdxSimHtml()+'</div>');
   var sp=[['Cartonașe peste 3.5',pp.cardsOver35],['Cartonașe peste 4.5',pp.cardsOver45],['Cornere peste 8.5',pp.cornersOver85],['Cornere peste 9.5',pp.cornersOver95]].filter(function(x){return x[1]>0;});
   if(sp.length)det+=mdxFold('sp','Cartonașe și cornere',sp.length===1?'o piață':sp.length+' piețe',sp.map(function(x){return mdxBar(x[0],x[1]);}).join(''));
@@ -254,17 +254,18 @@ function mdxFactors(en){
   if(b.squads&&b.squads.penalty<0)r.push(['Lot incomplet','gazde '+b.squads.home+' · oaspeți '+b.squads.away+' ('+b.squads.penalty+' pp)']);
   return r.map(function(x){return mdxRow(x[0],x[1]);}).join('');
 }
-function mdxPattern(live,sh,mn,hg,ag,fk){
+function redTxt(r){var t=function(n,w){return n?w+' în '+(11-n):'';};return [t(r[0],'gazdele'),t(r[1],'oaspeții')].filter(Boolean).join(', ');}
+function mdxPattern(live,sh,mn,hg,ag,fk,reds){
   if(!live)return '';
   if(!calibLiveFresh()){loadCalibLive(function(){if(_md.tabIdx===0&&String(_md.fixtureId)===fk)mdRender();});if(!_calibCache)return '';}
-  var r=liveHistoryLam(liveHistoryAt(_calibCache,sh,mn,hg,ag),hg,ag,_lamBase(fk));
+  var r=liveHistoryLam(liveHistoryAt(_calibCache,sh,mn,hg,ag),hg,ag,_lamBase(fk),reds);
   if(!r)return '';
   var g=hg+ag,v=function(p){return p<1?'sub 1%':p>99?'peste 99%':Math.round(p)+'%';},h='',n2=r.n%100;
   [[0,'încă un gol'],[1,'încă două goluri'],[2,'încă trei goluri']].forEach(function(x){var p=r['over'+(g+x[0])+'5'];if(p!=null)h+=mdxRow('Over '+(g+x[0])+'.5 · '+x[1],'<span style="color:'+mdxCol(p)+'">'+v(p)+'</span>');});
   if(r.gg!=null)h+=mdxRow('Au marcat ambele echipe','<span style="color:'+mdxCol(r.gg)+'">'+v(r.gg)+'</span>');
   return mdxFold('pt','Meciuri asemănătoare',r['over'+g+'5']!=null?'gol '+v(r['over'+g+'5']):'',
-    '<div class="mdx-n">'+r.n.toLocaleString('ro-RO')+(r.n>=20&&(n2===0||n2>=20)?' de':'')+' meciuri din istoric erau '+hg+' – '+ag+(sh==='HT'?' la pauză':' în minutul '+r.min)+'.'+(r.lam?' Potrivit la λ '+r.lam.toFixed(2)+', până la final:':' Până la final:')+'</div>'+h
-    +'<div class="mdx-n">'+(r.lam?'Pornim de la toate meciurile din istoric, apoi urcăm sau coborâm șansa după λ-ul acestui meci.':'Intră toate meciurile, indiferent de echipe. Meciul nu are λ.')+'</div>');
+    '<div class="mdx-n">'+r.n.toLocaleString('ro-RO')+(r.n>=20&&(n2===0||n2>=20)?' de':'')+' meciuri din istoric erau '+hg+' – '+ag+(sh==='HT'?' la pauză':' în minutul '+r.min)+'.'+(r.lam||r.reds?' Potrivit '+[r.lam?'la λ '+r.lam.toFixed(2):'',r.reds?'cu '+redTxt(r.reds):''].filter(Boolean).join(', ')+', până la final:':' Până la final:')+'</div>'+h
+    +'<div class="mdx-n">'+(r.lam||r.reds?'Pornim de la toate meciurile din istoric, apoi urcăm sau coborâm șansa după '+[r.lam?'λ-ul acestui meci':'',r.reds?'cartonașul roșu':''].filter(Boolean).join(' și ')+'.':'Intră toate meciurile, indiferent de echipe. Meciul nu are λ.')+'</div>');
 }
 function mdxReferee(name,rs){
   var ok=rs&&Number(rs.total_matches)>=5,h='',f=function(v){return mdxDec(v||0,1)+' / meci';};
