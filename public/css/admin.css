@@ -1,0 +1,50 @@
+/* AlohaAdmin (26.12.2026) — stilul AlohaScan: valuri, turcoaz, rânduri simple, bară plutitoare. */
+:root{--pk:#2ee6c0;--ok:#22c55e;--am:#f5b83d;--er:#ff5d73;--tx:#f0f4ff;--mu:#8fa0c4;--top:calc(58px + env(safe-area-inset-top,0px))}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html{background:#000;-webkit-text-size-adjust:100%}
+body{color:var(--tx);font:15px/1.35 -apple-system,BlinkMacSystemFont,'Inter','Segoe UI',Roboto,Arial,sans-serif;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0}a{color:inherit;text-decoration:none}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--pk);outline-offset:2px}
+svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+/* antet: fix și opac, conținutul nu mai trece pe sub ceasul telefonului */
+.h{position:fixed;z-index:20;top:0;left:0;right:0;height:var(--top);padding-top:env(safe-area-inset-top,0px);border-bottom:1px solid rgba(0,212,168,.35);background:#000 url(/img/antet-alohascan.jpg) right 46%/820px auto no-repeat}
+.hi{height:57px;display:flex;align-items:center;gap:6px;padding:0 14px 0 18px}
+.hb{width:44px;height:44px;margin-left:-14px;display:grid;place-items:center;filter:drop-shadow(0 0 4px #000)}.hb svg{width:25px;stroke-width:2.4}
+.lg{font-size:25px;line-height:27px;font-weight:900;font-style:italic;letter-spacing:-.6px;filter:drop-shadow(0 0 3px #000) drop-shadow(0 0 6px #000)}.lg s{text-decoration:none;color:#12dcb4}
+.lg small{display:block;margin-left:2px;font-size:8.5px;line-height:10px;font-style:normal;font-weight:700;letter-spacing:3.4px}
+.sc{margin-left:auto;height:36px;padding:0 14px;border-radius:12px;border:1px solid rgba(0,212,168,.45);background:rgba(0,20,18,.85);color:var(--pk);font-size:13px;font-weight:700;line-height:34px;white-space:nowrap}
+main{max-width:680px;margin:0 auto;padding:calc(var(--top) + 14px) 12px calc(100px + env(safe-area-inset-bottom,0px))}
+.t{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 4px 12px}.t h1{font-size:21px;font-weight:800}.t small{font-size:12.5px;color:var(--mu);text-align:right}
+h2{margin:18px 4px 8px;font-size:13px;font-weight:700;color:#9fb0d0}
+.c{border:1px solid rgba(0,212,168,.42);border-radius:16px;background:linear-gradient(135deg,rgba(0,212,168,.13),rgba(0,120,200,.05));padding:0 14px;margin-bottom:12px}
+.al{display:flex;gap:12px;align-items:center;padding:12px 14px;border-color:rgba(245,184,61,.55);background:rgba(245,184,61,.1);color:var(--am)}.al svg{width:26px;flex-shrink:0}.al b{font-size:15px}.al small{display:block;margin-top:2px;font-size:12.5px;color:#d8c69a}
+.al.er{border-color:rgba(255,93,115,.55);background:rgba(255,93,115,.1);color:var(--er)}.al.er small{color:#e3b3bb}
+.r{display:flex;align-items:center;gap:11px;width:100%;min-height:56px;padding:8px 0;text-align:left}.r+.r{border-top:1px solid rgba(255,255,255,.075)}
+.r>i{width:9px;height:9px;border-radius:9px;flex-shrink:0;background:#5f7092}i.ok{background:var(--ok)}i.warn,i.late,i.never{background:var(--am)}i.error{background:var(--er)}i.running{background:var(--pk);animation:pu 1.2s infinite}@keyframes pu{50%{opacity:.25}}
+.r>div{flex:1;min-width:0;font-weight:700;overflow-wrap:anywhere}.r small{display:block;margin-top:2px;font-size:12.5px;font-weight:500;color:var(--mu)}.r small.e{color:#ff9aa8}.r small.w{color:#e8c679}
+.r>em{flex-shrink:0;font-style:normal;font-weight:800;color:var(--pk);text-align:right}.r>em.w{color:var(--am)}.r>em.e{color:var(--er)}.r>em.n{color:var(--tx)}
+.r>u{text-decoration:none;color:#66779a;font-size:23px;line-height:1;margin-left:-3px}
+.b{flex-shrink:0;min-height:44px;padding:0 15px;border-radius:13px;border:1.5px solid rgba(0,212,168,.6);color:var(--pk);font-size:13.5px;font-weight:800;white-space:nowrap}
+.b.y{border-color:rgba(245,184,61,.6);color:var(--am)}.b.d{border-color:rgba(255,93,115,.6);color:var(--er)}.b.f{background:linear-gradient(135deg,rgba(0,212,168,.3),rgba(0,120,200,.14))}.b:disabled{opacity:.4;cursor:default}
+.bs{display:flex;gap:8px;padding:12px 0}.bs .b{flex:1}
+.bar{height:7px;border-radius:7px;background:rgba(255,255,255,.1);margin:2px 0 14px;overflow:hidden}.bar s{display:block;height:100%;min-width:3px;background:var(--pk);border-radius:7px;transition:width .4s}
+.q{display:grid;grid-template-columns:repeat(3,1fr);padding:13px 0;text-align:center}.q b{display:block;font-size:24px;font-weight:800;line-height:1.2}.q small{font-size:12px;color:var(--mu)}.q>*+*{border-left:1px solid rgba(255,255,255,.08)}
+.seg{display:flex;gap:7px;margin-bottom:12px;overflow-x:auto;scrollbar-width:none}.seg::-webkit-scrollbar{display:none}.seg button{flex:1 0 auto;min-height:44px;padding:0 13px;border-radius:13px;border:1px solid rgba(255,255,255,.12);color:#c3cde0;font-size:14px;font-weight:700}
+.seg .on{border-color:rgba(0,212,168,.65);background:linear-gradient(135deg,rgba(0,212,168,.26),rgba(0,120,200,.12));color:var(--pk)}
+.in{display:flex;gap:8px;padding:12px 0 0}.in input{flex:1;min-width:0;height:46px;padding:0 13px;border-radius:13px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);font-size:16px}.in input::placeholder{color:#7383a5}
+.no{padding:12px 4px;font-size:13px;color:var(--mu)}.c>.no{padding:14px 0}.no.e{color:#ff9aa8}
+.v{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;padding:10px 0;font-weight:700;font-size:14px}.v+.v{border-top:1px solid rgba(255,255,255,.075)}.v span:nth-child(2),.v small+small{text-align:right}.v small{font-weight:500;color:var(--mu);font-size:12.5px}.v .bar{grid-column:1/-1;margin:1px 0 0;height:5px}
+/* bara de jos */
+nav{position:fixed;z-index:20;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px)*.6);height:62px;max-width:656px;margin:0 auto;padding:6px;display:flex;border:1px solid rgba(0,212,168,.45);border-radius:21px;background:linear-gradient(rgba(0,0,0,.4),rgba(0,0,0,.5)),#000 url(/img/antet-alohascan.jpg) right 46%/780px auto no-repeat;box-shadow:0 -10px 26px 8px #000}
+nav a{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:15px;color:#dfe8f8;font-size:14px;font-weight:700}nav svg{width:24px}nav span{display:none}
+nav .on{flex:0 0 auto;padding:0 19px;color:var(--pk);background:rgba(0,26,20,.88);box-shadow:inset 0 0 0 1px rgba(0,212,168,.6)}nav .on span{display:block}
+/* confirmare + mesaj */
+#ask{position:fixed;z-index:40;top:0;right:0;bottom:0;left:0;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.72);padding:12px 12px calc(14px + env(safe-area-inset-bottom,0px))}
+#ask>div{width:100%;max-width:460px;padding:18px 16px 4px;border:1px solid rgba(0,212,168,.45);border-radius:20px;background:#04110f}#ask b{font-size:17px}#ask p{margin-top:7px;font-size:14px;color:#b9c6de}#ask .bs{flex-wrap:wrap}
+#toast{position:fixed;z-index:50;left:16px;right:16px;bottom:calc(88px + env(safe-area-inset-bottom,0px));max-width:460px;margin:0 auto;padding:13px 16px;border-radius:14px;border:1px solid rgba(0,212,168,.6);background:#04110f;font-size:14px;font-weight:600;text-align:center}#toast.e{border-color:var(--er);color:#ffb3be}#toast.w{border-color:var(--am);color:#f3d692}
+.lo{max-width:380px;margin:0 auto;text-align:center}.lo img{width:150px;border-radius:28px;margin:26px 0 20px}.lo .in,.lo .bs{padding:0 0 12px}
+@media (max-width:359px){.lg{font-size:21px}.sc{padding:0 10px}.b{padding:0 11px}nav .on{padding:0 13px}}
+@media (min-width:560px){.h{background:linear-gradient(90deg,#000 calc(100% - 430px),transparent calc(100% - 250px)),#000 url(/img/antet-alohascan.jpg) right 46%/820px auto no-repeat}}
+@media (min-width:1024px){nav{top:calc(var(--top) + 14px);bottom:auto;left:16px;right:auto;width:208px;height:auto;margin:0;flex-direction:column;gap:4px;box-shadow:none}nav a,nav .on{flex:0 0 48px;justify-content:flex-start;padding:0 15px}nav span{display:block}main{padding-bottom:40px}#ask{align-items:center}#toast{bottom:28px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

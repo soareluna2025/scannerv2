@@ -52,7 +52,7 @@ function isInternalAuthed(req) {
       || eqSecret(xk, process.env.ADMIN_API_KEY);
 }
 // /api/* care SCRIU DB / nu-s necesare frontendului public → auth intern obligatoriu.
-const PROTECTED_API = new Set(['update-results']);
+const PROTECTED_API = new Set(['update-results', 'health-check']);
 // GET public (read-only); orice altă metodă (POST/DELETE) cere auth intern (x-api-key).
 const WRITE_PROTECTED_API = new Set(['calendar-events', 'transmit']);
 // Publice DAR scumpe (Claude API / API-Football) → limitare per-IP (NU cheie — frontendul le folosește).
@@ -100,6 +100,8 @@ app.use(express.static(join(__dirname, 'public'), {
 // API routes — mapate direct la handler-ele Vercel
 import { logError } from './api/db.js';
 import { logCronRun, ensureCronLogColumns } from './api/utils/cron-log.js';
+import { newWatch, runWatched, judge } from './api/utils/api-watch.js';
+import { startApiUsage } from './api/utils/api-usage.js';
 
 // [P19] Rute moarte eliminate: players, db-stats, backfill-stats, debug-live (0 referințe
 // UI — fișierele șterse) + elo, monte-carlo, match-momentum (fără apel HTTP; fișierele
@@ -149,16 +151,21 @@ for (const name of cronFiles) {
     if (!eqSecret(req.headers['x-cron-secret'], cronSecret)) {
       return res.status(401).json({ ok: false, error: 'Unauthorized' });
     }
+    const _t0 = Date.now();
     try {  // catch-block jos logheaza in cron_logs
-      const _t0 = Date.now();
       const mod = await import(`./api/cron/${name}.js`);
-      await mod.default(req, res);
-      // Logging UNIFORM: fiecare execuție lasă urmă în cron_logs (status din HTTP).
-      logCronRun(name, _t0, { status: (res.statusCode && res.statusCode < 400) ? 'ok' : 'error' });
+      // Răspunsul și cererile API ale jobului sunt urmărite: „ok” se scrie doar dacă chiar a mers (api-watch.js).
+      const watch = newWatch();
+      let body = null;
+      const json = res.json.bind(res);
+      // starea reală merge și la apelant (butonul ▶ și stabilizarea din AlohaAdmin)
+      res.json = b => { body = b; if (!res.headersSent) res.setHeader('x-job', encodeURIComponent(JSON.stringify(judge(res.statusCode || 200, b, watch)))); return json(b); };
+      await runWatched(watch, () => mod.default(req, res));
+      // Logging UNIFORM: fiecare execuție lasă urmă în cron_logs, cu starea reală.
+      logCronRun(name, _t0, judge(res.statusCode || 200, body, watch));
     } catch (e) {
       console.error(`[cron/${name}]`, e.message);
-      logError(`cron-${name}`, e.message);  // vizibil in admin -> Erori Recente
-      logCronRun(name, Date.now(), { status: 'error', error: e.message });
+      logCronRun(name, _t0, { status: 'error', error: e.message });
       if (!res.headersSent) res.status(500).json({ error: e.message });
     }
   });
@@ -304,6 +311,7 @@ const httpServer = app.listen(PORT, '0.0.0.0', async () => {
   await initBackfillProgress();
   await resumeOnStartup();
   startScanner();
+  startApiUsage();      // consumul API și data expirării, la 10 minute (pentru AlohaAdmin)
   startTransmitter();   // meciurile selectate din Ponturi -> serviciul extern
   ensureIndexes();
   ensureColumns();

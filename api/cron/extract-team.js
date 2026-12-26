@@ -315,7 +315,9 @@ export default async function handler(req, res) {
   await ensureSettings();
 
   if (req.query?.status === '1') {
-    return res.status(200).json({ ok: true, status: await getStatus() });
+    const st = await getStatus();
+    if (st?.running && !running) Object.assign(st, { running: false, done: true, error: 'întreruptă de repornirea serverului' });
+    return res.status(200).json({ ok: true, status: st });
   }
 
   const teamId = Number(req.query?.team_id);

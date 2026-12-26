@@ -1021,12 +1021,25 @@ async function ensureTables() {
 }
 
 // Flag pauza scanner (accesibil din admin endpoint)
-let scannerPaused = false;
-export function getScannerPaused() { return scannerPaused; }
-export function setScannerPaused(v) {
-  scannerPaused = !!v;
-  console.log(`[scanner] ${scannerPaused ? '⏸ PAUSED' : '▶ RESUMED'} via admin`);
-  return scannerPaused;
+// Pauza are mereu o oră de sfârșit și se ține în app_settings: supraviețuiește repornirii (deploy, watchdog),
+// dar scannerul nu poate rămâne oprit din greșeală.
+let pausedUntil = 0;
+export function getScannerPaused() { return Date.now() < pausedUntil; }
+export function getScannerPausedUntil() { return getScannerPaused() ? pausedUntil : null; }
+export async function setScannerPaused(hours) {
+  const until = hours > 0 ? Date.now() + hours * 3_600_000 : 0;
+  await query(`INSERT INTO app_settings (key, value) VALUES ('scanner_paused_until', $1)
+               ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=NOW()`, [String(Math.round(until))]);
+  pausedUntil = until;
+  console.log(`[scanner] ${until ? `⏸ PAUSED ${hours}h` : '▶ RESUMED'} via admin`);
+  return until || null;
+}
+async function loadPause() {
+  try {
+    const { rows } = await query("SELECT value FROM app_settings WHERE key='scanner_paused_until'");
+    pausedUntil = Number(rows[0]?.value) || 0;
+    if (getScannerPaused()) console.log(`[scanner] ⏸ pauză încă activă până la ${new Date(pausedUntil).toISOString()}`);
+  } catch (e) { console.error('[scanner] loadPause:', e.message); }
 }
 
 export function startScanner() {
@@ -1041,14 +1054,16 @@ export function startScanner() {
   // Wrappers care respecta scannerPaused
   function runIfActive(fn, name) {
     return async function() {
-      if (scannerPaused) return;
+      if (getScannerPaused()) return;
       try { await fn(); } catch (e) { console.error(`[scanner/${name}]`, e.message); }
     };
   }
 
   // Rulare imediată la startup
-  runIfActive(scanLive10s, 'live10s')();
-  runIfActive(scanPreMatch, 'preMatch')();
+  loadPause().finally(() => {
+    runIfActive(scanLive10s, 'live10s')();
+    runIfActive(scanPreMatch, 'preMatch')();
+  });
 
   // FIX 1: scanLive10s la 2s (paritate sub-FlashScore, ~5s la ei).
   //        Cost: 1 call/2s = 1800/h = 43.2k/zi pentru /live=all.

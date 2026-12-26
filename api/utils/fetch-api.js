@@ -1,5 +1,7 @@
 // api/utils/fetch-api.js — helper global pentru API-Football cu 429 handling
 
+import { noteCall, noteFail, noteApiErrors } from './api-watch.js';
+
 const BASE = 'https://v3.football.api-sports.io';
 
 function apiKey() {
@@ -23,6 +25,7 @@ export async function fetchApiFootball(url, options = {}) {
     ...(options.headers || {}),
   };
 
+  noteCall();
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const res = await fetch(fullUrl, { ...options, headers });
@@ -35,12 +38,16 @@ export async function fetchApiFootball(url, options = {}) {
       }
 
       if (!res.ok) throw new Error(`HTTP ${res.status} — ${fullUrl}`);
+      // Refuzurile vin cu HTTP 200 + `errors`: le notăm când jobul citește răspunsul.
+      const json = res.json.bind(res);
+      res.json = async () => { const d = await json(); noteApiErrors(d?.errors); return d; };
       return res;
     } catch (e) {
-      if (attempt === 2) throw e;
+      if (attempt === 2) { noteFail(e.message); throw e; }
       await sleep(5_000);
     }
   }
 
+  noteFail('HTTP 429 — prea multe cereri');
   throw new Error(`fetchApiFootball: all retries exhausted — ${fullUrl}`);
 }

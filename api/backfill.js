@@ -82,6 +82,7 @@ let currentLeagueId   = null;
 let currentSeason     = null;
 let totalFixtures     = 0;
 let totalProcessed    = 0;   // FIX1: contor cumulativ fixture-uri procesate (sesiune)
+let target            = null; // rulare țintită: {leagueId, season} — doar acea ligă și/sau acel sezon
 let _startTs          = 0;   // FIX6: pentru viteză (fixture/min)
 
 // ── App Settings ─────────────────────────────────────────────────────────────────────────────
@@ -118,6 +119,7 @@ async function setSetting(key, value) {
 }
 
 async function savePosition(si, li, fi) {
+  if (target) return;   // rulare țintită: locul backfill-ului general rămâne neatins
   await setSetting('backfill_season_idx',  String(si));
   await setSetting('backfill_league_idx',  String(li));
   await setSetting('backfill_fixture_idx', String(fi));
@@ -539,9 +541,11 @@ async function runBackfillLoop(startSi, startLi, startFi) {
 
     for (let si = startSi; si < SEASONS.length; si++) {
       const season  = SEASONS[si];
+      if (target?.season && season !== target.season) continue;
       const firstLi = (si === startSi) ? startLi : 0;
 
       for (let li = firstLi; li < LEAGUE_IDS.length; li++) {
+        if (target?.leagueId && LEAGUE_IDS[li] !== target.leagueId) continue;
         if (stopFlag) {
           await savePosition(si, li, 0);
           log(`Stopped at season ${season}, league ${LEAGUE_IDS[li]}`);
@@ -575,7 +579,9 @@ async function runBackfillLoop(startSi, startLi, startFi) {
   } finally {
     running  = false;
     stopFlag = false;
+    target   = null;
     await setSetting('backfill_running', 'false');
+    await setSetting('backfill_target', '');
     await setSetting('backfill_api_used', String(apiUsedToday));
   }
 }
@@ -610,7 +616,16 @@ export async function initBackfillProgress() {
 }
 
 export async function startBackfill(opts = {}) {
-  if (running) return { error: 'already running' };
+  if (running) return { error: 'Backfill-ul rulează deja' };
+
+  // START țintit (opts: { leagueId, season }): DOAR liga și/sau sezonul cerut, fără să piardă locul backfill-ului
+  // general. O ligă sau un sezon necunoscut dă eroare, nu pornește altceva.
+  const optLeague = opts.leagueId ? Number(opts.leagueId) : null;
+  const optSeason = opts.season ? Number(opts.season) : null;
+  if (opts.leagueId && !LEAGUE_IDS.includes(optLeague)) return { error: `Liga ${opts.leagueId} nu e în lista aprobată` };
+  if (opts.season && !SEASONS.includes(optSeason)) return { error: `Sezonul ${opts.season} nu există (${SEASONS[SEASONS.length - 1]}–${SEASONS[0]})` };
+  running = true;   // înainte de primul await: două apăsări rapide nu pornesc două rulări
+  target  = optLeague || optSeason ? { leagueId: optLeague, season: optSeason } : null;
 
   // Load / reset daily API counter
   const today = new Date().toISOString().slice(0, 10);
@@ -626,17 +641,12 @@ export async function startBackfill(opts = {}) {
   totalProcessed = 0;
   _startTs = Date.now();
 
-  // FIX6 — START țintit pe ligă/sezon specific (resetează poziția la acel punct).
-  // opts: { leagueId, season }. Dacă lipsesc → RESUME din poziția salvată.
   let si, li, fi;
-  const optLeague = opts.leagueId ? Number(opts.leagueId) : null;
-  const optSeason = opts.season ? Number(opts.season) : null;
-  if (optLeague || optSeason) {
-    si = optSeason != null ? Math.max(0, SEASONS.indexOf(optSeason)) : 0;
-    li = optLeague != null ? Math.max(0, LEAGUE_IDS.indexOf(optLeague)) : 0;
+  if (target) {
+    si = optSeason ? SEASONS.indexOf(optSeason) : 0;
+    li = optLeague ? LEAGUE_IDS.indexOf(optLeague) : 0;
     fi = 0;
-    await savePosition(si, li, fi);
-    log(`Targeted start: season=${SEASONS[si]} league=${LEAGUE_IDS[li]}`);
+    log(`Targeted start: season=${optSeason || 'toate'} league=${optLeague || 'toate'}`);
   } else {
     // Load resume position
     si = Math.min(parseInt(await getSetting('backfill_season_idx')  || '0'), SEASONS.length - 1);
@@ -652,12 +662,13 @@ export async function startBackfill(opts = {}) {
   currentSeason     = SEASONS[si]    || SEASONS[0];
   currentLeagueId   = LEAGUE_IDS[li] || LEAGUE_IDS[0];
 
+  await setSetting('backfill_target', target ? JSON.stringify(target) : '');   // reluat la repornire, ca și cel general
   await setSetting('backfill_running', 'true');
   log(`Started — resuming from season[${si}]=${currentSeason}, league[${li}]=${currentLeagueId}, fixture[${fi}]`);
 
   runBackfillLoop(si, li, fi).catch(e => {
     log(`Fatal: ${e.message}`);
-    running = false;
+    running = false; target = null;
     setSetting('backfill_running', 'false').catch(() => {});
   });
 
@@ -706,7 +717,7 @@ export async function getBackfillStatus() {
   }
 
   const totalPairs     = SEASONS.length * LEAGUE_IDS.length;
-  const completedPairs = si * LEAGUE_IDS.length + li;
+  const completedPairs = si * LEAGUE_IDS.length + li;   // la rulare țintită nu e progresul general
   const progressPct    = totalPairs > 0
     ? Math.round(completedPairs / totalPairs * 1000) / 10
     : 0;
@@ -732,6 +743,8 @@ export async function getBackfillStatus() {
 
   return {
     running,
+    stopping:            running && stopFlag,
+    target,
     currentLeague:       lid ? { id: lid, name: leagueName } : null,
     currentSeason:       season,
     currentFixtureIndex: fi,
@@ -762,7 +775,9 @@ export async function resumeOnStartup() {
     const wasRunning = await getSetting('backfill_running');
     if (wasRunning === 'true') {
       log('Auto-resuming backfill after restart');
-      await startBackfill();
+      let t = {};
+      try { t = JSON.parse(await getSetting('backfill_target') || '{}'); } catch {}
+      await startBackfill(t);
     }
   } catch (e) {
     log(`resumeOnStartup error: ${e.message}`);

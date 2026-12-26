@@ -4,21 +4,33 @@
 import express      from 'express';
 import http         from 'node:http';
 import { query }    from './db.js';
-import { getScannerPaused, setScannerPaused } from './cron/scanner.js';
+import { execFile } from 'node:child_process';
+import { open, readFile, stat } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { getScannerPaused, getScannerPausedUntil, setScannerPaused } from './cron/scanner.js';
 import { fetchApiFootball } from './utils/fetch-api.js';
 import { checkTableFreshness } from './utils/table-freshness.js';
+import { getApiUsage, refreshApiUsage } from './utils/api-usage.js';
+import { judge } from './utils/api-watch.js';
+import { JOBS } from './utils/job-catalog.js';
 
 // Apel HTTP local cu timeout EFECTIV pe inactivitate (node:http), NU fetch global
 // (undici) — care are headersTimeout implicit de 300s și ar aborta pașii lungi
-// (train-model/train-live) la ~5 min, ignorând timeoutMs. Întoarce {ok,status}.
+// (train-model/train-live) la ~5 min, ignorând timeoutMs. Întoarce {status, error} (vezi judge()).
 function _stabilizeHttp(urlStr, method, headers, timeoutMs) {
   return new Promise((resolve, reject) => {
     const u = new URL(urlStr);
     const req = http.request(
       { hostname: u.hostname, port: u.port, path: u.pathname + u.search, method, headers },
       (res) => {
-        res.resume();   // drenează corpul → eliberează socketul
-        res.on('end', () => resolve({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode }));
+        let raw = '';
+        res.setEncoding('utf8');
+        res.on('data', c => { if (raw.length < 300_000) raw += c; });
+        res.on('end', () => {   // verdictul dispecerului (server.js) sau, unde lipsește, cel din răspuns
+          let r;
+          try { r = JSON.parse(decodeURIComponent(res.headers['x-job'])); } catch { let b = null; try { b = JSON.parse(raw); } catch {} r = judge(res.statusCode, b); }
+          resolve(r);
+        });
         res.on('error', reject);
       }
     );
@@ -29,11 +41,6 @@ function _stabilizeHttp(urlStr, method, headers, timeoutMs) {
 }
 
 const router = express.Router();
-
-// Cache /status 10 min — evită consum de call API la fiecare refresh admin.
-let _apiStatusCache = null;
-let _apiStatusCacheTs = 0;
-const API_STATUS_TTL = 10 * 60 * 1000;
 
 // ── In-memory rate limiter + IP blocker ─────────────────────────────────────
 const rateMap    = new Map(); // IP → { count, resetAt }
@@ -70,7 +77,7 @@ function checkRateLimit(ip) {
     rateMap.set(ip, { count: 1, resetAt: now + 60_000 });
     return true;
   }
-  if (e.count >= 60) return false;
+  if (e.count >= 120) return false;
   e.count++;
   return true;
 }
@@ -91,7 +98,7 @@ router.use((req, res, next) => {
 
   if (!checkRateLimit(ip)) {
     logAccess(ip, req.method, req.path, 429);
-    return res.status(429).json({ error: 'Rate limit depășit (60 req/min)' });
+    return res.status(429).json({ error: 'Prea multe cereri într-un minut — așteaptă puțin' });
   }
 
   const key    = (req.headers['x-api-key'] || '').trim();
@@ -132,186 +139,55 @@ router.get('/status', async (req, res) => {
   }
 });
 
-// ── GET /api/admin/db-stats ──────────────────────────────────────────────────
+// ── GET /api/admin/db-stats — mărimea bazei și a tabelelor ────────────────────
+// Rândurile sunt estimarea PostgreSQL (actualizată zilnic de „Optimizare”), nu COUNT(*): instant, fără încărcarea serverului.
 router.get('/db-stats', async (req, res) => {
-  const safe = q => query(q).catch(() => ({ rows: [{ cnt: 0 }] }));
   try {
-    const [fh, ls, rs, ms, h2h, st, pred, ps, snaps, psSeason, topSc, sq] = await Promise.all([
-      safe('SELECT COUNT(*) AS cnt FROM fixtures_history'),
-      safe('SELECT COUNT(*) AS cnt FROM league_stats'),
-      safe('SELECT COUNT(*) AS cnt FROM referee_stats'),
-      safe('SELECT COUNT(*) AS cnt FROM match_stats'),
-      safe('SELECT COUNT(*) AS cnt FROM h2h'),
-      safe('SELECT COUNT(*) AS cnt FROM standings'),
-      safe('SELECT COUNT(*) AS cnt FROM predictions'),
-      safe('SELECT COUNT(*) AS cnt FROM player_stats'),
-      safe("SELECT COUNT(*) AS cnt FROM match_snapshots WHERE outcome='LIVE'"),
-      safe('SELECT COUNT(*) AS cnt FROM players_season'),
-      safe('SELECT COUNT(*) AS cnt FROM top_scorers'),
-      safe('SELECT COUNT(*) AS cnt FROM squads'),
+    const [size, tables] = await Promise.all([
+      query('SELECT pg_database_size(current_database())::bigint AS b'),
+      query(`SELECT relname AS name, GREATEST(n_live_tup, 0)::bigint AS rows, pg_total_relation_size(relid)::bigint AS bytes
+               FROM pg_stat_user_tables ORDER BY 3 DESC`),
     ]);
-    // pre_match_snapshots accuracy
-    const pmsTotal = await safe('SELECT COUNT(*) AS cnt FROM pre_match_snapshots');
-    const pmsWins  = await safe("SELECT COUNT(*) AS cnt FROM pre_match_snapshots WHERE outcome='WIN'");
-    const pmsResolved = await safe("SELECT COUNT(*) AS cnt FROM pre_match_snapshots WHERE outcome IS NOT NULL");
-
-    res.json({
-      ok: true,
-      tables: {
-        fixtures_history:     Number(fh.rows[0].cnt),
-        league_stats:         Number(ls.rows[0].cnt),
-        referee_stats:        Number(rs.rows[0].cnt),
-        match_stats:          Number(ms.rows[0].cnt),
-        h2h:                  Number(h2h.rows[0].cnt),
-        standings:            Number(st.rows[0].cnt),
-        predictions:          Number(pred.rows[0].cnt),
-        player_stats:         Number(ps.rows[0].cnt),
-        live_snapshots:       Number(snaps.rows[0].cnt),
-        pre_match_snapshots:  Number(pmsTotal.rows[0].cnt),
-        players_season:       Number(psSeason.rows[0].cnt),
-        top_scorers:          Number(topSc.rows[0].cnt),
-        squads:               Number(sq.rows[0].cnt),
-      },
-      prediction_accuracy: {
-        resolved: Number(pmsResolved.rows[0].cnt),
-        wins:     Number(pmsWins.rows[0].cnt),
-        accuracy_pct: Number(pmsResolved.rows[0].cnt) > 0
-          ? Math.round(Number(pmsWins.rows[0].cnt) / Number(pmsResolved.rows[0].cnt) * 100)
-          : null,
-      },
-    });
+    res.json({ ok: true, size_bytes: Number(size.rows[0].b), tables: tables.rows.map(r => ({ name: r.name, rows: Number(r.rows), bytes: Number(r.bytes) })) });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
   }
 });
 
-// ── GET /api/admin/api-usage ─────────────────────────────────────────────────
+// ── GET /api/admin/api-usage — citit o dată la 10 minute de api/utils/api-usage.js ──
 router.get('/api-usage', async (req, res) => {
-  // Cheia corectă din .env pe VPS = API_FOOTBALL_KEY (prima în lanț, aliniat cu restul app).
-  const key = process.env.API_FOOTBALL_KEY || process.env.FOOTBALL_API_KEY || process.env.APIFOOTBALL_KEY || '';
-  const DEFAULT_LIMIT = 300_000; // plan Custom300 — fallback când API nu raportează limita
-
-  // recent_errors din cron_logs (independent de starea /status)
-  const { rows: errRows } = await query(
-    `SELECT job_name, ran_at, error_msg
-     FROM cron_logs
-     WHERE error_msg IS NOT NULL
-     ORDER BY ran_at DESC
-     LIMIT 10`
-  ).catch(() => ({ rows: [] }));
-
-  // Cache 10 min pe rezultatul /status
-  if (_apiStatusCache && Date.now() - _apiStatusCacheTs < API_STATUS_TTL) {
-    return res.json({ ..._apiStatusCache, recent_errors: errRows, cached: true });
-  }
-
-  try {
-    const r    = await fetch('https://v3.football.api-sports.io/status', {
-      headers: { 'x-apisports-key': key },
-    });
-    const data = await r.json();
-    const sub  = data.response?.subscription || {};
-    const reqs = data.response?.requests     || {};
-
-    // Detectează răspuns gol/eroare: response lipsește SAU API a întors errors.
-    const apiErrors = data.errors && (Array.isArray(data.errors) ? data.errors.length : Object.keys(data.errors).length);
-    const statusUnavailable = !data.response || apiErrors;
-    if (statusUnavailable) {
-      const msg = apiErrors ? JSON.stringify(data.errors) : 'response gol';
-      console.error('[admin/api-usage] /status indisponibil:', msg);
-      // NU cache-uim un răspuns degradat → reîncearcă la următorul refresh.
-      return res.json({
-        ok:            false,
-        status_msg:    'API status indisponibil',
-        plan:          'API status indisponibil',
-        plan_end:      'API status indisponibil',
-        requests_today: 0,
-        limit_day:     DEFAULT_LIMIT,
-        remaining:     DEFAULT_LIMIT,
-        pct_used:      0,
-        recent_errors: errRows,
-      });
-    }
-
-    const limitDay = Number(reqs.limit_day) || DEFAULT_LIMIT;
-    const current  = Number(reqs.current) || 0;
-    const payload = {
-      ok:           true,
-      plan:         sub.plan || '?',
-      plan_end:     sub.end  || '?',
-      requests_today: current,
-      limit_day:    limitDay,
-      remaining:    Math.max(0, limitDay - current),
-      pct_used:     limitDay ? Math.round(current / limitDay * 100) : 0,
-    };
-    _apiStatusCache   = payload;
-    _apiStatusCacheTs = Date.now();
-    res.json({ ...payload, recent_errors: errRows, cached: false });
-  } catch (e) {
-    console.error('[admin/api-usage] fetch /status error:', e.message);
-    res.json({
-      ok:            false,
-      status_msg:    'API status indisponibil',
-      plan:          'API status indisponibil',
-      plan_end:      'API status indisponibil',
-      requests_today: 0,
-      limit_day:     DEFAULT_LIMIT,
-      remaining:     DEFAULT_LIMIT,
-      pct_used:      0,
-      recent_errors: errRows,
-      error:         e.message,
-    });
-  }
+  res.json({ ...(await refreshApiUsage(10 * 60_000)) });
 });
 
-// ── GET /api/admin/live-matches ──────────────────────────────────────────────
-router.get('/live-matches', async (req, res) => {
-  try {
-    const { rows } = await query(`
-      SELECT fixture_id, league_id, home_team, away_team,
-             status_short, minute, home_goals, away_goals,
-             ng, over15, outcome
-      FROM match_snapshots
-      WHERE (outcome = 'LIVE' OR status_short IN ('1H','2H','HT','ET','BT','P','INT'))
-        AND created_at > NOW() - INTERVAL '6 hours'
-      ORDER BY minute DESC NULLS LAST
-      LIMIT 50
-    `).catch(() => ({ rows: [] }));
-    res.json({ ok: true, count: rows.length, matches: rows });
-  } catch (e) {
-    res.status(500).json({ ok: false, error: e.message });
-  }
-});
+// ── GET /api/admin/home — tot ce arată „Acasă”, dintr-o singură cerere ușoară ──
+const COMMIT = new Promise(ok => execFile('git', ['rev-parse', '--short', 'HEAD'], { cwd: fileURLToPath(new URL('..', import.meta.url)) }, (e, out) => ok(e ? null : out.trim())));
 
-// ── GET /api/admin/cron-status ───────────────────────────────────────────────
-router.get('/cron-status', async (req, res) => {
-  const jobs = [
-    'auto-predict', 'update-results', 'learning-analysis',
-    'league-stats', 'referee-stats', 'collect-daily',
-    'collect-finished', 'prematch-enrichment', 'collect-teams-stats', 'collect-injuries',
-  ];
-  try {
-    const { rows } = await query(`
-      SELECT DISTINCT ON (job_name)
-             job_name, ran_at, status,
-             fixtures_processed, players_upserted, error_msg
-      FROM cron_logs
-      ORDER BY job_name, ran_at DESC
-    `).catch(() => ({ rows: [] }));
-
-    const statusMap = Object.fromEntries(rows.map(r => [r.job_name, r]));
-    const result = jobs.map(job => ({
-      job,
-      last_run:           statusMap[job]?.ran_at  || null,
-      status:             statusMap[job]?.status  || 'never',
-      fixtures_processed: statusMap[job]?.fixtures_processed || 0,
-      error_msg:          statusMap[job]?.error_msg || null,
-    }));
-
-    res.json({ ok: true, jobs: result });
-  } catch (e) {
-    res.status(500).json({ ok: false, error: e.message });
-  }
+router.get('/home', async (req, res) => {
+  const errors = [];
+  const q = (sql, p) => query(sql, p).then(r => r.rows).catch(e => { errors.push(e.message); return null; });
+  const [db, set, tr, err, api, picks, commit] = await Promise.all([
+    q('SELECT 1 AS ok'),
+    q('SELECT auto, min_lambda, no_cups FROM transmit_settings WHERE id=1'),
+    q(`SELECT COUNT(*) FILTER (WHERE (kickoff AT TIME ZONE 'Europe/Berlin')::date = (NOW() AT TIME ZONE 'Europe/Berlin')::date)::int AS today,
+              COUNT(*) FILTER (WHERE last_error IS NOT NULL)::int AS failing, MAX(last_error) AS last_error, MAX(sent_at) AS last_sent
+         FROM transmit_matches WHERE state='active' AND kickoff > NOW() - INTERVAL '2 days'`),
+    q(`SELECT COUNT(DISTINCT job_name) FILTER (WHERE status='error')::int AS errors, COUNT(DISTINCT job_name) FILTER (WHERE status='warn')::int AS warns
+         FROM cron_logs WHERE ran_at > NOW() - INTERVAL '24 hours'`),
+    refreshApiUsage(10 * 60_000),
+    readFile(new URL('../public/daily_picks.json', import.meta.url), 'utf8').then(JSON.parse).catch(() => null),
+    COMMIT,
+  ]);
+  const live = global.lastLiveData, day = d => new Date(d).toLocaleDateString('sv', { timeZone: 'Europe/Berlin' });
+  res.json({
+    ok: true, ts: Date.now(), errors,
+    server: { uptime_s: Math.round(process.uptime()), commit, db: !!db },
+    scanner: { paused: getScannerPaused(), until: getScannerPausedUntil(), live: live?.matches?.length ?? null, age_s: live?.ts ? Math.round((Date.now() - live.ts) / 1000) : null },
+    bot: { configured: !!(process.env.TRANSMIT_BASE_URL && process.env.TRANSMIT_TOKEN), known: !!(set && tr), auto: set?.[0]?.auto === true,
+      min: Number(set?.[0]?.min_lambda ?? 2.9), no_cups: set?.[0]?.no_cups === true, ...(tr?.[0] || {}) },
+    problems: err?.[0] || null, api,
+    today: { picks: picks ? picks.picks.filter(p => p.kickoff && day(p.kickoff) === day(Date.now())).length : null, bot: tr?.[0]?.today ?? null },
+    stabilize: _stabilize.running ? { step: _stabilize.currentStep, total: _stabilize.total } : null,
+  });
 });
 
 // ── GET /api/admin/table-freshness — proaspătimea tabelelor (READ-ONLY) ───────
@@ -369,113 +245,56 @@ router.get('/team-season', async (req, res) => {
   }
 });
 
-// ── GET /api/admin/errors ────────────────────────────────────────────────────
-// Default: ultimele 14 zile. Opt: ?days=N (1-90) | ?all=1 (toate)
+// ── GET /api/admin/errors — doar probleme reale, grupate pe job și mesaj ───────
+// 'error' = jobul nu și-a făcut treaba; 'warn' = a mers, dar o parte din cereri au eșuat. Mesajele rulărilor reușite nu intră.
 router.get('/errors', async (req, res) => {
   try {
-    const showAll = req.query?.all === '1';
-    const days = Math.min(Math.max(parseInt(req.query?.days || '14', 10), 1), 90);
-    let whereDate = showAll ? '' : `AND ran_at > NOW() - INTERVAL '${days} days'`;
+    const days = Math.min(Math.max(parseInt(req.query?.days || '7', 10) || 7, 1), 365);
     const { rows } = await query(`
-      SELECT id, job_name, ran_at, status, error_msg, fixtures_processed
-      FROM cron_logs
-      WHERE (error_msg IS NOT NULL OR status = 'error') ${whereDate}
-      ORDER BY ran_at DESC
-      LIMIT 100
-    `).catch(() => ({ rows: [] }));
-    // Numar total fara filtru
-    const { rows: totalRows } = await query(`
-      SELECT COUNT(*)::int AS n
-      FROM cron_logs
-      WHERE error_msg IS NOT NULL OR status = 'error'
-    `).catch(() => ({ rows: [{ n: 0 }] }));
-    res.json({
-      ok: true,
-      count: rows.length,
-      total_all_time: totalRows[0]?.n || 0,
-      filter: showAll ? 'all' : `last_${days}_days`,
-      errors: rows,
-    });
+      SELECT regexp_replace(job_name, '^cron-', '') AS job, status, COALESCE(error_msg, 'fără mesaj') AS msg,
+             COUNT(*)::int AS n, MAX(ran_at) AS last
+        FROM cron_logs
+       WHERE status IN ('error', 'warn') AND ran_at > NOW() - make_interval(days => $1)
+       GROUP BY 1, 2, 3 ORDER BY last DESC LIMIT 60`, [days]);
+    const name = Object.fromEntries(JOBS.map(j => [j.id, j.name]));
+    res.json({ ok: true, days, errors: rows.map(r => ({ ...r, name: name[r.job] || r.job })) });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
   }
 });
 
-// ── DELETE /api/admin/clear-errors ───────────────────────────────────────────
-// Sterge erori din cron_logs. Optiuni:
-//   ?days=N      - sterge erori MAI VECHI decat N zile (recomandare: 7)
-//   ?job=NAME    - sterge erori doar pentru un anumit job
-//   ?all=1       - sterge TOATE (atentie: ireversibil)
+// ── DELETE /api/admin/clear-errors?days=N | ?all=1 ───────────────────────────
+// Șterge doar rândurile cu probleme. Ultima rulare a fiecărui job rămâne mereu: altfel jobul ar apărea „niciodată”.
 router.delete('/clear-errors', async (req, res) => {
   try {
-    const all = req.query?.all === '1';
-    const days = parseInt(req.query?.days || '0', 10);
-    const job = req.query?.job;
-    let sql, params = [];
-    if (all) {
-      sql = `DELETE FROM cron_logs WHERE error_msg IS NOT NULL OR status = 'error'`;
-    } else if (job) {
-      sql = `DELETE FROM cron_logs WHERE job_name = $1 AND (error_msg IS NOT NULL OR status = 'error')`;
-      params = [job];
-    } else if (days > 0) {
-      sql = `DELETE FROM cron_logs WHERE (error_msg IS NOT NULL OR status = 'error') AND ran_at < NOW() - INTERVAL '${days} days'`;
-    } else {
-      return res.status(400).json({ ok: false, error: 'Specifica ?days=N sau ?job=NAME sau ?all=1' });
-    }
-    const result = await query(sql, params);
-    res.json({
-      ok: true,
-      deleted: result.rowCount || 0,
-      filter: all ? 'all' : job ? `job=${job}` : `older_than_${days}_days`,
-    });
+    const all = req.query?.all === '1', days = parseInt(req.query?.days || '0', 10);
+    if (!all && !(days > 0)) return res.status(400).json({ ok: false, error: 'days sau all lipsește' });
+    const r = await query(`
+      DELETE FROM cron_logs WHERE status IN ('error', 'warn') AND ran_at <= NOW() - make_interval(days => $1)
+         AND id NOT IN (SELECT DISTINCT ON (job_name) id FROM cron_logs ORDER BY job_name, ran_at DESC, id DESC)`, [all ? 0 : days]);
+    res.json({ ok: true, deleted: r.rowCount || 0 });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
   }
 });
 
-// ── POST /api/admin/trigger-cron ─────────────────────────────────────────────
-const ALLOWED_JOBS = {
-  'auto-predict':       '/api/cron/auto-predict',
-  'update-results':     '/api/update-results',
-  'learning-analysis':  '/api/cron/learning-analysis',
-  'league-stats':       '/api/cron/league-stats',
-  'referee-stats':      '/api/cron/referee-stats',
-  'collect-daily':      '/api/cron/collect-daily',
-  'collect-finished':   '/api/cron/collect-finished',
-  'prematch-enrichment':'/api/cron/prematch-enrichment',
-  'backfill':           '/api/backfill/start',
-  'recalibrate-tables': '/api/cron/recalibrate-tables',
-  'calibrate-live':     '/api/cron/calibrate-live',
-  'collect-venues':     '/api/cron/collect-venues',
-  'collect-coaches':    '/api/cron/collect-coaches',
-  'coach-stats':        '/api/cron/coach-stats',
-  'referee-extended':   '/api/cron/referee-extended',
-  'collect-teams-stats':'/api/cron/collect-teams-stats',
-  'collect-injuries':   '/api/cron/collect-injuries',
-};
+// ── POST /api/admin/trigger-cron {job} — butonul ▶ ───────────────────────────
+// Răspunde cu ce s-a întâmplat de fapt: terminat, eșuat sau încă în lucru (după 4 s). Starea finală rămâne în _runs și în cron_logs.
+const _runs = new Map();   // job → { startedAt, finishedAt, status, error }
 
 router.post('/trigger-cron', async (req, res) => {
-  const { job } = req.body || {};
-  if (!job || !ALLOWED_JOBS[job]) {
-    return res.status(400).json({
-      error: 'Job invalid',
-      available: Object.keys(ALLOWED_JOBS),
-    });
-  }
-  const port = process.env.PORT || 3000;
-  const url  = `http://localhost:${port}${ALLOWED_JOBS[job]}`;
-  try {
-    // Fire-and-forget — răspuns imediat (POST pentru compatibilitate cu toate cron-urile)
-    fetch(url, {
-      method: 'POST',
-      headers: {
-        'x-cron-secret': process.env.CRON_SECRET || '',
-      },
-    }).catch(() => {});
-    res.json({ ok: true, job, url, triggered_at: new Date().toISOString() });
-  } catch (e) {
-    res.status(500).json({ ok: false, error: e.message });
-  }
+  const job = JOBS.find(j => j.id === req.body?.job);
+  if (!job?.run) return res.status(400).json({ ok: false, error: 'Acest job pornește doar singur, după program' });
+  if (_stabilize.running) return res.status(409).json({ ok: false, error: 'Stabilizarea e în curs — așteaptă să termine' });
+  if (_runs.get(job.id) && !_runs.get(job.id).finishedAt) return res.status(409).json({ ok: false, error: 'Rulează deja' });
+  const run = { startedAt: Date.now(), finishedAt: null, status: 'running', error: null };
+  _runs.set(job.id, run);
+  const done = _stabilizeHttp(`http://localhost:${process.env.PORT || 3000}${job.run}`, 'POST',
+    { 'x-cron-secret': process.env.CRON_SECRET || '' }, 30 * 60_000)
+    .catch(e => ({ status: 'error', error: e.message }))
+    .then(r => Object.assign(run, { finishedAt: Date.now(), status: r.status, error: r.error }));
+  await Promise.race([done, new Promise(r => setTimeout(r, 4000))]);
+  res.json({ ok: run.status !== 'error', job: job.id, name: job.name, ...run });
 });
 
 // ── Proxy admin → cron pentru butoanele protejate cu X-Api-Key ───────────────
@@ -485,7 +304,7 @@ router.post('/trigger-cron', async (req, res) => {
 // real pe localhost adăugând x-cron-secret din process.env (NU expus în frontend),
 // PĂSTREAZĂ metoda + query-string-ul (action=start/stop/reset/status, team_id, season)
 // și întorc statusul + răspunsul real al rutei cron către UI. Același pattern ca
-// trigger-cron/optimize-db (fetch local + x-cron-secret), dar AȘTEAPTĂ răspunsul
+// trigger-cron (apel local + x-cron-secret), dar AȘTEAPTĂ răspunsul
 // (cron-urile răspund imediat — munca grea rulează în fundal).
 async function _proxyCron(req, res, cronJob) {
   const port = process.env.PORT || 3000;
@@ -506,23 +325,6 @@ async function _proxyCron(req, res, cronJob) {
 // GET (status) + POST (start/stop/reset) — router.all acoperă ambele metode.
 router.all('/backfill-players', (req, res) => _proxyCron(req, res, 'backfill-players'));
 router.all('/extract-team',     (req, res) => _proxyCron(req, res, 'extract-team'));
-
-// ── POST /api/admin/optimize-db ──────────────────────────────────────────────
-// Rulează AȘTEPTAT /api/cron/optimize-db (VACUUM ANALYZE rapid) și întoarce
-// durata per tabel. Așteaptă finalizarea (~2 min < headersTimeout 5 min undici).
-router.post('/optimize-db', async (req, res) => {
-  const port = process.env.PORT || 3000;
-  try {
-    const r = await fetch(`http://localhost:${port}/api/cron/optimize-db?mode=rapid`, {
-      method: 'POST',
-      headers: { 'x-cron-secret': process.env.CRON_SECRET || '' },
-    });
-    const data = await r.json().catch(() => ({ ok: false, error: 'răspuns invalid' }));
-    res.status(r.ok ? 200 : 500).json(data);
-  } catch (e) {
-    res.status(500).json({ ok: false, error: e.message });
-  }
-});
 
 // ── POST /api/admin/stabilize — rulează cele STABILIZE_STEPS.length cron-uri SECVENȚIAL ──
 // Ordine: brut → agregat → predicții → calibrare. Fiecare AȘTEAPTĂ finalizarea
@@ -562,19 +364,24 @@ const RAPID_STEPS = STABILIZE_STEPS.filter(s => _RAPID_NAMES.has(s.name));
 // Stare partajată (un singur run global) — citită de /stabilize-status.
 let _stabilize = { running: false, currentStep: 0, total: STABILIZE_STEPS.length,
   currentName: null, startedAt: null, finishedAt: null, steps: [] };
+// Progresul se ține și în app_settings: după o repornire (deploy) panoul spune „întreruptă la pasul X”, nu „niciodată”.
+const saveStabilize = () => query(`INSERT INTO app_settings (key, value) VALUES ('stabilize_state', $1)
+  ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=NOW()`, [JSON.stringify(_stabilize)]).catch(e => console.error('[stabilize] stare:', e.message));
 
-async function runStabilize(steps) {
+async function runStabilize(steps, mode) {
   const STEPS = steps && steps.length ? steps : STABILIZE_STEPS;
   const port = process.env.PORT || 3000;
   globalThis._stabilizeActive = true; // flag citit de backfill → reduce concurența DB
-  _stabilize = { running: true, currentStep: 0, total: STEPS.length,
+  _stabilize = { running: true, mode, stop: false, currentStep: 0, total: STEPS.length,
     currentName: null, startedAt: Date.now(), finishedAt: null, steps: [] };
   for (let i = 0; i < STEPS.length; i++) {
+    if (_stabilize.stop) break;
     const step = STEPS[i];
     _stabilize.currentStep = i + 1;
     _stabilize.currentName = step.name;
+    saveStabilize();
     const t0 = Date.now();
-    let ok = false, errMsg = null;
+    let ok = false, errMsg = null, status = 'error';
     try {
       const r = await _stabilizeHttp(
         `http://localhost:${port}${step.path}`,
@@ -582,13 +389,14 @@ async function runStabilize(steps) {
         { 'x-cron-secret': process.env.CRON_SECRET || '' },
         step.timeoutMs || 15 * 60 * 1000                // 15 min/pas; 20 min pt ML (efectiv)
       );
-      ok = r.ok;
-      if (!r.ok) errMsg = `HTTP ${r.status}`;
+      status = r.status;
+      ok = status !== 'error';
+      errMsg = r.error;
     } catch (e) {
       errMsg = e.message;
     }
     const durMs = Date.now() - t0;
-    _stabilize.steps.push({ step: i + 1, name: step.name, ok, error: errMsg, durMs });
+    _stabilize.steps.push({ step: i + 1, name: step.name, ok, status, error: errMsg, durMs });
     console.log(`[stabilize] Pas ${i + 1}/${STEPS.length}: ${step.name} → ${ok ? 'OK' : 'EROARE ' + errMsg} (${Math.round(durMs / 1000)}s)`);
     // continuă chiar dacă pasul a eșuat
   }
@@ -596,72 +404,77 @@ async function runStabilize(steps) {
   _stabilize.finishedAt = Date.now();
   _stabilize.currentName = null;
   globalThis._stabilizeActive = false;
+  await saveStabilize();
 }
 
 router.post('/stabilize', async (req, res) => {
   if (_stabilize.running) {
     return res.status(409).json({ ok: false, error: 'Stabilizare deja în curs', progress: _stabilize });
   }
+  const busy = [..._runs].find(([, r]) => !r.finishedAt);
+  if (busy) return res.status(409).json({ ok: false, error: `„${JOBS.find(j => j.id === busy[0])?.name}” e încă în lucru` });
   const mode = (req.query?.mode || req.body?.mode) === 'rapid' ? 'rapid' : 'complet';
   const steps = mode === 'rapid' ? RAPID_STEPS : STABILIZE_STEPS;
-  runStabilize(steps).catch(e => { console.error('[stabilize] fatal:', e.message); _stabilize.running = false; });
+  runStabilize(steps, mode).catch(e => { console.error('[stabilize] fatal:', e.message); _stabilize.running = false; globalThis._stabilizeActive = false; });
   res.json({ ok: true, started: true, mode, total: steps.length });
 });
 
-// Joburi ACTIVE = endpoint-urile reale /api/cron/* (server.js cronFiles) + joburile
-// care se loghează în cron_logs în afara acestei rute (update-results + scripturile
-// Python din setup-crontab.sh). Sursa canonică = scripts/setup-crontab.sh.
-// Panoul STATUS CRON-URI listează DOAR aceste joburi; intrările istorice ale unor
-// joburi care NU mai există (ex. backfill:fixtures_2022/2023/2024, collect-team-stats,
-// scan) sunt IGNORATE la afișare — NU se șterge istoricul valid din cron_logs.
-const ACTIVE_CRON_JOBS = new Set([
-  'collect-daily', 'collect-finished', 'prematch-enrichment', 'league-stats', 'referee-stats',
-  'learning-analysis', 'recalibrate-tables', 'calibrate-live', 'collect-venues', 'collect-coaches',
-  'coach-stats', 'referee-extended', 'collect-top-scorers', 'collect-players-season', 'collect-squads',
-  'cazarma-router', 'auto-predict', 'backfill-pass-shots', 'backfill-players', 'extract-team', 'collect-teams-stats', 'collect-injuries',
-  'collect-national-history', 'collect-wc-qualifiers', 'build-elo', 'cleanup-settings',
-  'build-ml-features', 'train-model', 'train-live', 'optimize-db',
-  'update-results',                                  // /api/update-results (02:00)
-  'train_model', 'train_live_v2', 'calibrate',       // scripturi Python (setup-crontab.sh)
-]);
-
-// ── GET /api/admin/cron-health — status joburilor ACTIVE (panou monitorizare) ──
-// Folosește logging-ul uniform: ultima rulare + status + durată + „stale" (roșu
-// dacă jobul programat n-a mai scris nimic de mult).
-router.get('/cron-health', async (req, res) => {
-  try {
-    const { rows } = await query(`
-      SELECT DISTINCT ON (job_name) job_name, ran_at, status, duration_ms, items_processed
-        FROM cron_logs
-       WHERE ran_at >= NOW() - INTERVAL '45 days'
-       ORDER BY job_name, ran_at DESC`);
-    const now = Date.now();
-    const jobs = rows
-      .map(r => ({ ...r, job: (r.job_name || '').replace(/^cron-/, '') }))
-      .filter(r => ACTIVE_CRON_JOBS.has(r.job))   // [P19] ignoră joburile fantomă (șterse din crontab)
-      .map(r => {
-        const ageMin = r.ran_at ? Math.round((now - new Date(r.ran_at).getTime()) / 60000) : null;
-        return {
-          job: r.job,
-          last_run: r.ran_at,
-          age_min: ageMin,
-          status: r.status || 'ok',
-          duration_ms: r.duration_ms,
-          items: r.items_processed,
-          stale: ageMin != null && ageMin > 48 * 60,   // >48h fără semnal = suspect
-        };
-      });
-    res.json({ ok: true, jobs });
-  } catch (e) {
-    res.status(500).json({ ok: false, error: e.message });
-  }
+// ── POST /api/admin/stabilize-stop — se oprește după pasul curent ─────────────
+router.post('/stabilize-stop', (req, res) => {
+  if (!_stabilize.running) return res.status(409).json({ ok: false, error: 'Nu rulează nicio stabilizare' });
+  _stabilize.stop = true;
+  res.json({ ok: true });
 });
 
+const labelOf = n => JOBS.find(j => j.id === String(n || '').split(' ')[0])?.name || n;
 router.get('/stabilize-status', async (req, res) => {
-  const totalMs = _stabilize.startedAt
-    ? (_stabilize.finishedAt || Date.now()) - _stabilize.startedAt
-    : 0;
-  res.json({ ...(_stabilize), totalMs });
+  let s = _stabilize;
+  if (!s.startedAt) {   // proces proaspăt pornit: ce rulase înainte?
+    const { rows } = await query("SELECT value FROM app_settings WHERE key='stabilize_state'").catch(() => ({ rows: [] }));
+    try { s = { ..._stabilize, ...JSON.parse(rows[0].value) }; if (s.running) s = { ...s, running: false, interrupted: true }; } catch {}
+  }
+  s = { ...s, currentLabel: labelOf(s.currentName), steps: s.steps.map(x => ({ ...x, label: labelOf(x.name) })) };
+  res.json({ ...s, totalMs: s.startedAt ? (s.finishedAt || Date.now()) - s.startedAt : 0 });
+});
+
+// ── GET /api/admin/cron-health — fiecare job din crontab, cu pragul lui ───────
+// Stări: ok | warn | error | late (n-a mai rulat la timp) | never | running.
+async function tail(path, n = 1500) {
+  const st = await stat(path), f = await open(path);
+  try {
+    const len = Math.min(n, st.size), b = Buffer.alloc(len);
+    await f.read(b, 0, len, st.size - len);
+    return { at: st.mtimeMs, text: b.toString('utf8') };
+  } finally { await f.close(); }
+}
+async function lastRun(j, logs) {
+  if (j.log) {
+    const r = logs[j.log];
+    return r ? { at: new Date(r.ran_at).getTime(), status: r.status, error: ['error', 'warn'].includes(r.status) ? r.error_msg : null, ms: r.duration_ms } : null;
+  }
+  if (j.sql) { const { rows } = await query(j.sql); return rows[0]?.t ? { at: new Date(rows[0].t).getTime(), status: 'ok' } : null; }
+  if (j.json) return { at: Date.parse(JSON.parse(await readFile(j.json, 'utf8')).generated_at), status: 'ok' };
+  const { at, text } = await tail(j.file), lines = text.trim().split('\n');
+  const bad = lines.slice(-12).filter(l => /Traceback|[\w.]+(Error|Exception)\b|ECONN|EROARE|Killed/.test(l)).pop();
+  return { at, status: bad ? 'error' : 'ok', error: bad ? bad.trim().slice(0, 200) : null };
+}
+export async function cronHealth() {
+  const { rows } = await query(`SELECT DISTINCT ON (job_name) job_name, ran_at, status, duration_ms, error_msg
+                                  FROM cron_logs WHERE ran_at >= NOW() - INTERVAL '45 days' ORDER BY job_name, ran_at DESC, id DESC`);
+  const logs = Object.fromEntries(rows.map(r => [r.job_name, r])), now = Date.now();
+  return Promise.all(JOBS.map(async j => {
+    const l = await lastRun(j, logs).catch(e => ({ at: null, status: 'never', error: e.code === 'ENOENT' ? 'nu a scris încă nimic' : e.message }));
+    const run = _runs.get(j.id), age = l?.at ? (now - l.at) / 3_600_000 : null;
+    let state = !l?.at ? 'never' : l.status === 'error' ? 'error' : age > j.max ? 'late' : l.status === 'warn' ? 'warn' : 'ok';
+    let error = l?.error || null;
+    if (run && !run.finishedAt) state = 'running';
+    else if (run?.status === 'error' && run.finishedAt > (l?.at || 0)) { state = 'error'; error = run.error; }
+    return { id: j.id, name: j.name, when: j.when, can_run: !!j.run, state, error, last: l?.at || null, ms: l?.ms ?? null };
+  }));
+}
+router.get('/cron-health', async (req, res) => {
+  try { res.json({ ok: true, jobs: await cronHealth() }); }
+  catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
 
@@ -954,96 +767,44 @@ router.get('/leagues-insights', async (req, res) => {
   }
 });
 
-// ── GET /api/admin/scanner-state ─────────────────────────────────────────────
-router.get('/scanner-state', (req, res) => {
-  res.json({ ok: true, paused: getScannerPaused() });
+// ── POST /api/admin/scanner-toggle {hours} — 0 = reia; 1–12 = pauză care se încheie singură ──
+router.post('/scanner-toggle', async (req, res) => {
+  const hours = Number(req.body?.hours);
+  if (!(hours >= 0 && hours <= 12)) return res.status(400).json({ ok: false, error: 'hours: 0–12' });
+  try { const until = await setScannerPaused(hours); res.json({ ok: true, paused: !!until, until }); }
+  catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
-// ── POST /api/admin/scanner-toggle ───────────────────────────────────────────
-router.post('/scanner-toggle', (req, res) => {
-  const newState = !getScannerPaused();
-  setScannerPaused(newState);
-  res.json({ ok: true, paused: newState });
-});
-
-// ── GET /api/admin/api-trend ─────────────────────────────────────────────────
-// Trend ultimele 7/30 zile pe consum API. Sursa: cron_logs cu job_name like '%api%'
-// sau setting backfill_api_used. Aproximam din numar fixtures procesate per zi.
+// ── GET /api/admin/api-trend — cereri REALE pe zi (api_usage_daily) + rulări și probleme ──
 router.get('/api-trend', async (req, res) => {
   try {
-    const days = Math.min(Math.max(parseInt(req.query?.days || '7', 10), 1), 60);
-
-    // Fetch din cron_logs grupat pe zi (fixtures_processed e proxy bun pentru API calls)
+    const days = Math.min(Math.max(parseInt(req.query?.days || '14', 10) || 14, 1), 60);
     const { rows } = await query(`
-      SELECT
-        DATE(ran_at) AS day,
-        SUM(COALESCE(fixtures_processed, 0))::int AS calls,
-        COUNT(*)::int AS runs,
-        COUNT(*) FILTER (WHERE status = 'error' OR error_msg IS NOT NULL)::int AS errors
-      FROM cron_logs
-      WHERE ran_at > NOW() - INTERVAL '${days} days'
-      GROUP BY DATE(ran_at)
-      ORDER BY day DESC
-    `).catch(() => ({ rows: [] }));
-
-    res.json({
-      ok: true,
-      days,
-      total_calls: rows.reduce((s, r) => s + Number(r.calls), 0),
-      total_runs: rows.reduce((s, r) => s + Number(r.runs), 0),
-      total_errors: rows.reduce((s, r) => s + Number(r.errors), 0),
-      data: rows.map(r => ({
-        day: r.day,
-        calls: Number(r.calls),
-        runs: Number(r.runs),
-        errors: Number(r.errors),
-      })),
-    });
+      SELECT to_char(d.day, 'YYYY-MM-DD') AS day, u.used, u.limit_day, COALESCE(c.runs, 0)::int AS runs, COALESCE(c.errors, 0)::int AS errors
+        FROM generate_series((NOW() AT TIME ZONE 'UTC')::date - ($1::int - 1), (NOW() AT TIME ZONE 'UTC')::date, INTERVAL '1 day') AS d(day)
+        LEFT JOIN api_usage_daily u ON u.day = d.day::date
+        LEFT JOIN (SELECT (ran_at AT TIME ZONE 'UTC')::date AS day, COUNT(*) AS runs, COUNT(*) FILTER (WHERE status='error') AS errors
+                     FROM cron_logs WHERE ran_at > NOW() - make_interval(days => $1::int + 1) GROUP BY 1) c ON c.day = d.day::date
+       ORDER BY 1 DESC`, [days]);
+    res.json({ ok: true, days, limit: getApiUsage().limit_day, data: rows });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
   }
 });
 
-// ── POST /api/admin/db-cleanup ───────────────────────────────────────────────
-// Stergere date vechi din tabele non-critice. Body: {table, days}
-// Tabele permise: predictions, cron_logs, alerts, live_stats, prematch_enrichment_log
+// ── Curățare: doar jurnale. `predictions` (din ele învață modelul) și `live_stats` (arhivă) NU se șterg din panou. ──
+const CLEANUP = {
+  cron_logs:               { col: 'ran_at',      label: 'Jurnalul cron-urilor' },
+  alerts:                  { col: 'sent_at',     label: 'Alerte trimise' },
+  prematch_enrichment_log: { col: 'executed_at', label: 'Jurnal date pre-meci' },
+};
 router.post('/db-cleanup', async (req, res) => {
+  const t = Object.hasOwn(CLEANUP, req.body?.table || '') ? CLEANUP[req.body.table] : null, days = parseInt(req.body?.days, 10);
+  if (!t) return res.status(400).json({ ok: false, error: 'Acest tabel nu se șterge din panou' });
+  if (!(days >= 30)) return res.status(400).json({ ok: false, error: 'Cel puțin 30 de zile rămân mereu' });
   try {
-    const { table, days } = req.body || {};
-    const ALLOWED = {
-      'predictions':              { col: 'created_at', label: 'Predictii' },
-      'cron_logs':                { col: 'ran_at',     label: 'Logs cron' },
-      'alerts':                   { col: 'sent_at',    label: 'Alerte' },
-      // [ARHIVARE] live_stats EXCLUS din cleanup: sursa UNICĂ de date de momentum (exp. #3a) →
-      // trebuie să acumuleze PERMANENT, fără ștergere. NU adăuga înapoi.
-      'prematch_enrichment_log':  { col: 'executed_at',label: 'Log prematch' },
-    };
-    if (!ALLOWED[table]) {
-      return res.status(400).json({ ok: false, error: `Tabel invalid. Permise: ${Object.keys(ALLOWED).join(', ')}` });
-    }
-    const d = parseInt(days, 10);
-    if (!d || d < 7) {
-      return res.status(400).json({ ok: false, error: 'days trebuie >= 7 (siguranta)' });
-    }
-    const { col } = ALLOWED[table];
-    // Verifica daca coloana exista
-    const checkCol = await query(`
-      SELECT EXISTS(
-        SELECT 1 FROM information_schema.columns
-        WHERE table_name = $1 AND column_name = $2
-      ) AS exists
-    `, [table, col]);
-    if (!checkCol.rows[0]?.exists) {
-      return res.status(400).json({ ok: false, error: `Coloana ${col} lipseste in ${table}` });
-    }
-    const result = await query(`DELETE FROM ${table} WHERE ${col} < NOW() - INTERVAL '${d} days'`);
-    res.json({
-      ok: true,
-      table,
-      label: ALLOWED[table].label,
-      deleted: result.rowCount || 0,
-      olderThanDays: d,
-    });
+    const r = await query(`DELETE FROM ${req.body.table} WHERE ${t.col} < NOW() - make_interval(days => $1)`, [days]);
+    res.json({ ok: true, label: t.label, deleted: r.rowCount || 0, days });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
   }
@@ -1062,6 +823,8 @@ router.get('/vs-api', async (req, res) => {
           COUNT(*) FILTER (WHERE result_over15 IS NOT NULL AND over15_prob IS NOT NULL)::int AS our_total,
           COUNT(*) FILTER (WHERE result_over15 IS NOT NULL AND over15_prob IS NOT NULL
             AND ((over15_prob >= 50 AND result_over15 = TRUE) OR (over15_prob < 50 AND result_over15 = FALSE)))::int AS our_wins,
+          COUNT(*) FILTER (WHERE result_over15 = TRUE AND over15_prob IS NOT NULL)::int AS base_over,
+          COUNT(*) FILTER (WHERE result_winner = 'home' AND api_home_pct IS NOT NULL)::int AS base_home,
           COUNT(*) FILTER (WHERE result_winner IS NOT NULL AND api_home_pct IS NOT NULL)::int AS api_total,
           COUNT(*) FILTER (WHERE result_winner IS NOT NULL AND api_home_pct IS NOT NULL
             AND (
@@ -1166,13 +929,15 @@ router.get('/vs-api', async (req, res) => {
         total:    ourTotal,
         wins:     ourWins,
         accuracy: ourTotal > 0 ? +(ourWins / ourTotal * 100).toFixed(1) : null,
-        note: 'Over/Under 1.5 goals',
+        // reperul: cât ai nimeri spunând mereu „Over 1.5”
+        base: ourTotal > 0 ? +(Number(s.base_over) / ourTotal * 100).toFixed(1) : null,
       },
       api: {
         total:    apiTotal,
         wins:     apiWins,
         accuracy: apiTotal > 0 ? +(apiWins / apiTotal * 100).toFixed(1) : null,
-        note: '1X2 winner prediction',
+        // reperul: cât ai nimeri alegând mereu gazdele
+        base: apiTotal > 0 ? +(Number(s.base_home) / apiTotal * 100).toFixed(1) : null,
       },
       hth: {
         total: hthTotal,
@@ -1187,7 +952,7 @@ router.get('/vs-api', async (req, res) => {
         module:     r.module,
         multiplier: Number(r.weight_value),
         direction:  Number(r.weight_value) > 1.0 ? 'UP' : 'DOWN',
-        pct_change: Math.round(Math.abs(Number(r.weight_value) - 1.0) * 100),
+        pct_change: Math.round((Number(r.weight_value) - 1.0) * 100),
         samples:    Number(r.sample_size),
         win_rate:   r.win_rate ? Number(r.win_rate) : null,
         confidence: r.confidence_level,
@@ -1200,40 +965,15 @@ router.get('/vs-api', async (req, res) => {
   }
 });
 
-// ── GET /api/admin/db-cleanup-preview ─────────────────────────────────────────
-// Preview: cate randuri ar fi sterse fara sa execute
+// ── GET /api/admin/db-cleanup-preview — câte rânduri s-ar șterge ─────────────
 router.get('/db-cleanup-preview', async (req, res) => {
-  try {
-    const ALLOWED = {
-      'predictions': 'created_at',
-      'cron_logs': 'ran_at',
-      'alerts': 'sent_at',
-      // live_stats EXCLUS din cleanup/preview (arhivare permanentă — vezi db-cleanup).
-      'prematch_enrichment_log': 'executed_at',
-    };
-    const preview = {};
-    for (const [table, col] of Object.entries(ALLOWED)) {
-      try {
-        const { rows: chk } = await query(`SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_name=$1 AND column_name=$2) AS e`, [table, col]);
-        if (!chk[0]?.e) { preview[table] = { error: 'col missing' }; continue; }
-        const { rows: total } = await query(`SELECT COUNT(*)::int AS n FROM ${table}`);
-        const { rows: old30 } = await query(`SELECT COUNT(*)::int AS n FROM ${table} WHERE ${col} < NOW() - INTERVAL '30 days'`);
-        const { rows: old90 } = await query(`SELECT COUNT(*)::int AS n FROM ${table} WHERE ${col} < NOW() - INTERVAL '90 days'`);
-        const { rows: old180 } = await query(`SELECT COUNT(*)::int AS n FROM ${table} WHERE ${col} < NOW() - INTERVAL '180 days'`);
-        preview[table] = {
-          total: Number(total[0].n),
-          older_30d: Number(old30[0].n),
-          older_90d: Number(old90[0].n),
-          older_180d: Number(old180[0].n),
-        };
-      } catch (e) {
-        preview[table] = { error: e.message };
-      }
-    }
-    res.json({ ok: true, preview });
-  } catch (e) {
-    res.status(500).json({ ok: false, error: e.message });
-  }
+  const tables = await Promise.all(Object.entries(CLEANUP).map(async ([table, { col, label }]) => {
+    try {
+      const { rows } = await query(`SELECT COUNT(*)::int AS total, COUNT(*) FILTER (WHERE ${col} < NOW() - INTERVAL '90 days')::int AS old90 FROM ${table}`);
+      return { table, label, ...rows[0] };
+    } catch (e) { return { table, label, error: e.message }; }
+  }));
+  res.json({ ok: true, tables });
 });
 
 export default router;
