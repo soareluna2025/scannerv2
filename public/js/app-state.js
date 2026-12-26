@@ -95,7 +95,7 @@ function loadRisk00(){
   }catch(e){}
 }
 function risk00Badge(lgId){
-  return RISK00_LEAGUES[lgId]?'<span class="risk00-badge" title="Ligă din cele 56 (din 206) cu cele mai multe 0–0 din 2025 încoace: risc mai mare la Over 0.5">⚠ risc 0–0</span>':'';
+  return RISK00_LEAGUES[lgId]?'<span class="risk00-badge" title="Ligă cu multe meciuri 0–0 din 2024 încoace: risc mai mare la Over 0.5">⚠ risc 0–0</span>':'';
 }
 loadRisk00();
 setInterval(loadRisk00, 30*60*1000);
