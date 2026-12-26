@@ -16,9 +16,11 @@ function load(){
     if(!d||!d.matches)return;
     CONF=d.configured;AUTO=d.auto===true;MIN=d.min_lambda||2.9;NOCUP=d.no_cups===true;LIST=d.matches;SENT={};
     LIST.forEach(function(m){if(m.sync!=='removing'){SENT[m.fixture_id]=m;delete SEL[m.fixture_id];}});
-    redraw();
+    redraw();live();
   }).catch(function(){});
 }
+// Butonul de pe cartonașele live se redesenează odată cu lista lor.
+function live(){try{if(typeof renderMatches==='function'&&typeof ST!=='undefined'&&ST.connected)renderMatches();}catch(e){}}
 function api(method,url,body){
   var k=ls('aloha_cal_key')||ls('aloha_admin_key');
   if(!k){k=(window.prompt('Cheie de acces (o singură dată pe acest dispozitiv):')||'').trim();if(!k)return Promise.resolve(null);ls('aloha_cal_key',k);}
@@ -47,6 +49,23 @@ function send(){
   run(function(){return api('POST','/api/transmit',{fixture_ids:ids}).then(function(j){
     if(!j)return;SEL={};
     if(!j.configured)say('Salvat. Serviciul extern nu e configurat încă (lipsesc URL-ul și tokenul), deci nu pleacă nimic.');
+  });});
+}
+// ── Meci deja început: buton pe cartonașul live, doar la 0–0, fără roșu și cu Polymarket ──
+function liveBtn(m,reds){
+  var f=m.fixture||{},s=f.status&&f.status.short,g=m.goals||{},x=SENT[f.id],ok=['1H','HT','2H'].indexOf(s)>=0&&!(g.home||0)&&!(g.away||0)&&!reds&&(window._pmLinks||{})[f.id];
+  if(!ok)return '';
+  var t=!x?'Trimite la bot':x.forced?(x.sync==='sent'?'La bot ✓':SY[x.sync]||x.sync)+'<small>fără limită de minut · retrage</small>':'La bot ✓<small>scoate limita de minut</small>';
+  return '<button type="button" class="tx-lv'+(x?' sent':'')+'" onclick="event.stopPropagation();txm.sendLive('+f.id+')">'+t+'</button>';
+}
+function sendLive(fid){
+  var x=SENT[fid];
+  if(x&&x.forced){remove(fid);return;}
+  var m=ST.ms.filter(function(y){return y.fixture&&y.fixture.id===fid;})[0],t=m&&m.teams||{};
+  var n=m?t.home.name+' – '+t.away.name:'meciul';
+  if(!window.confirm((x?'Scot limita de minut pentru ':'Trimit la bot ')+n+'?\n\nBotul îl poate cumpăra până în minutul 90, la prețul tău BUY. Se oprește la gol sau la cartonaș roșu.'))return;
+  run(function(){return api('POST','/api/transmit',{live_fixture_id:fid}).then(function(j){
+    if(j&&!j.configured)say('Salvat, dar legătura cu botul nu e configurată.');
   });});
 }
 function lam(v,d){return Number(v).toFixed(d).replace('.',',');}
@@ -195,9 +214,10 @@ function delDay(k){
 }
 // Tras în jos în Ponturi: zilele se strâng (ca în restul aplicației), apoi se reîncarcă ponturile și starea.
 function refresh(){days().forEach(function(d){OPEN[d.k]=false;});redraw();loadDailyPicks();load();}
-window.txm={setAuto:setAuto,pickMin:pickMin,pickCups:pickCups,pgToggle:pgToggle,pgCancel:pgCancel,pgApply:pgApply,toggle:toggle,remove:remove,send:send,btn:btn,head:head,list:sentList,load:load,tabs:tabs,tab:function(){return TAB;},setTab:setTab,show:show,day:day,open:openMatch,del:del,delDay:delDay,refresh:refresh};
+window.txm={liveBtn:liveBtn,sendLive:sendLive,setAuto:setAuto,pickMin:pickMin,pickCups:pickCups,pgToggle:pgToggle,pgCancel:pgCancel,pgApply:pgApply,toggle:toggle,remove:remove,send:send,btn:btn,head:head,list:sentList,load:load,tabs:tabs,tab:function(){return TAB;},setTab:setTab,show:show,day:day,open:openMatch,del:del,delDay:delDay,refresh:refresh};
 var od=window.dpOpen;
 if(typeof od==='function')window.dpOpen=function(){TAB='all';var r=od.apply(this,arguments);load();return r;};
 setInterval(function(){var ov=document.getElementById('dp-overlay');if(ov&&ov.classList.contains('open')&&!document.hidden&&!busy)load();},15000);
+setInterval(function(){if(!document.hidden&&!busy&&typeof ST!=='undefined'&&ST.connected)load();},60000);   // starea butoanelor de pe LIVE
 load();
 })();

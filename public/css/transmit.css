@@ -3,3 +3,7 @@
 .tx-b{margin-top:8px;padding:9px 12px;border-radius:10px;border:2px solid #3b82f6;background:transparent;color:#3b82f6;font-size:13px;font-weight:800;cursor:pointer}
 .tx-b.on{background:#3b82f6;color:#fff}
 .tx-b.sent{border-color:#22c55e;color:#22c55e}
+/* Buton pe cartonasul live: trimite la bot un meci deja inceput */
+.tx-lv{display:block;width:100%;min-height:44px;margin-top:12px;padding:6px 12px;border-radius:12px;border:1.5px solid rgba(var(--pk-a),.6);background:transparent;color:var(--pk);font:800 14px/1.25 inherit;font-family:inherit;cursor:pointer}
+.tx-lv small{display:block;margin-top:1px;font-size:12px;font-weight:600;opacity:.8}
+.tx-lv.sent{border-color:#22c55e;color:#22c55e}

@@ -14,6 +14,12 @@ const transmitter = createTransmitter({
   readPicks: async () => (await readJson(PICKS)).picks || [],
   readRiskLeagues: async () => ((await readJson(RISK)).risk_leagues || []).map(Number),
   readCups: async () => ((await readJson(RISK)).cups || []).map(Number),
+  readLambda: async id => {
+    const r = (await query('SELECT lambda_home + lambda_away AS lam FROM lambda_v2 WHERE fixture_id=$1', [id])).rows[0];
+    const v = Number(r?.lam);
+    return v > 0 ? Math.round(v * 100) / 100 : null;   // λ v2, ca pe cartonaș
+  },
+  onPolymarket: async id => (await query('SELECT 1 FROM polymarket_links WHERE fixture_id=$1', [id])).rows.length > 0,
   // fluxul live existent (cron/scanner.js); daca s-a oprit, verificam direct prin /fixtures
   getLive: () => (Date.now() - (global.lastLiveData?.ts || 0) < 30_000 ? global.lastLiveData.matches || [] : []),
   fetchFixtures: async ids => {
@@ -50,6 +56,15 @@ export default async function handler(req, res) {
       const out = await transmitter.setFilter({ min: req.body.filter.min, noCups: req.body.filter.no_cups });
       transmitter.sync();
       return res.status(200).json({ ok: true, ...out });
+    }
+    // Meci deja început, trimis de pe cartonașul live (fără limita de minut din bot).
+    if (req.method === 'POST' && req.body?.live_fixture_id) {
+      const fid = Number(req.body.live_fixture_id);
+      if (!Number.isSafeInteger(fid) || fid <= 0) return res.status(400).json({ ok: false, error: 'live_fixture_id greșit' });
+      try { await transmitter.addLive(fid); }
+      catch (e) { return res.status(409).json({ ok: false, error: e.message }); }
+      transmitter.sync();
+      return res.status(200).json({ ok: true, configured: transmitter.configured() });
     }
     if (req.method === 'POST') {
       const ids = new Set((Array.isArray(req.body?.fixture_ids) ? req.body.fixture_ids : []).slice(0, 500).map(Number));

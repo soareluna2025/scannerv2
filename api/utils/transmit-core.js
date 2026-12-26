@@ -52,6 +52,8 @@ const KEEPALIVE_MS = 60_000;     // fara meciuri live: botul declara API-ul deco
 const ASK_RETRY_MS = 15_000;     // dupa o verificare /fixtures esuata
 const ASK_FRESH_MS = 20_000;     // un raspuns /fixtures mai vechi nu se mai foloseste
 const SLOW_MS = 15_000;          // o etapa mai lunga apare in jurnal, ca o pauza sa aiba explicatie
+// Trimis de mana dupa start: botul nu ii mai aplica minutul din slider. O actualizare pornita inainte de apasare nu are voie sa stearga semnul.
+const KEEP_FORCE = "data=$2::jsonb || jsonb_strip_nulls(jsonb_build_object('ignore_minute_limit', data->'ignore_minute_limit'))";
 const TERMINAL = new Set(['FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO']);
 
 export function mapStatus(short) {
@@ -146,7 +148,7 @@ export const hashOf = data => {
   return createHash('sha1').update(stable(rest)).digest('hex');
 };
 
-export function createTransmitter({ query, fetchFixtures, getLive, readPicks, readRiskLeagues, readCups = async () => [], fetchFn = fetch, env = process.env, now = () => Date.now() }) {
+export function createTransmitter({ query, fetchFixtures, getLive, readPicks, readRiskLeagues, readCups = async () => [], readLambda = async () => null, onPolymarket = async () => false, fetchFn = fetch, env = process.env, now = () => Date.now() }) {
   let ready = null, running = null, again = false;
   let asking = null, askFailedAt = -Infinity, answers = new Map();   // verificarea /fixtures ruleaza separat de trimitere
   let tracked = new Map();   // id meci activ -> ultima semnatura vazuta in fluxul live
@@ -277,6 +279,34 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
     return added;
   }
 
+  // Meci deja inceput, trimis de mana de pe cartonasul live. Starea vine din fluxul live al serverului, nu din browser.
+  // Merge si pentru un meci aflat deja la bot (scos de minut): il retrimite cu limita de minut ridicata.
+  async function addLive(fid) {
+    const m = (getLive() || []).find(x => Number(x.fixture?.id) === fid);
+    if (!m) throw new Error('meciul nu apare acum in scorurile live');
+    if (!['1H', 'HT', '2H'].includes(m.fixture?.status?.short)) throw new Error('meciul nu este in desfasurare');
+    if ((m.goals?.home ?? 0) !== 0 || (m.goals?.away ?? 0) !== 0) throw new Error('are deja gol, botul cumpara doar la 0-0');
+    await ensureTable();
+    if (!(await onPolymarket(fid))) throw new Error('meciul nu este pe Polymarket');
+    const old = (await query('SELECT data FROM transmit_matches WHERE fixture_id=$1', [fid])).rows[0]?.data;
+    const base = old || fromPick({
+      fixture_id: fid, kickoff: m.fixture.date, lambda_total: await readLambda(fid),
+      league_id: m.league?.id, league_name: m.league?.name, country: m.league?.country,
+      home_id: m.teams?.home?.id, home: m.teams?.home?.name, home_logo: m.teams?.home?.logo,
+      away_id: m.teams?.away?.id, away: m.teams?.away?.name, away_logo: m.teams?.away?.logo,
+    });
+    const data = { ...applyFixture(base, m), ignore_minute_limit: true, updated_at_utc: new Date(now()).toISOString() };
+    if (data.cards.home_red + data.cards.away_red > 0) throw new Error('are cartonas rosu, botul nu cumpara');
+    await query('DELETE FROM transmit_blocked WHERE fixture_id=$1', [fid]);
+    await query(
+      `INSERT INTO transmit_matches (fixture_id, kickoff, data, data_hash, manual)
+       VALUES ($1::bigint, $2::timestamptz, $3::jsonb, $4::text, TRUE)
+       ON CONFLICT (fixture_id) DO UPDATE SET state='active', manual=TRUE, kickoff=EXCLUDED.kickoff, data=EXCLUDED.data,
+         data_hash=EXCLUDED.data_hash, sent_hash=NULL, attempts=0, next_try_at=NULL, last_error=NULL, hidden=FALSE`,
+      [fid, data.kickoff_utc, JSON.stringify(data), hashOf(data)]);
+    return true;
+  }
+
   async function remove(fid) {
     await ensureTable();
     // Intai blocarea, ca automatul sa nu il readauge intre timp.
@@ -319,7 +349,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
     return r.rows.map(x => ({
       fixture_id: Number(x.fixture_id), home: x.data.home_team.name, away: x.data.away_team.name,
       home_id: x.data.home_team.id ?? null, away_id: x.data.away_team.id ?? null,
-      kickoff: x.data.kickoff_utc, status: x.data.status, score: x.data.score, lambda: x.data.lambda_total ?? null,
+      kickoff: x.data.kickoff_utc, status: x.data.status, score: x.data.score, forced: x.data.ignore_minute_limit === true, lambda: x.data.lambda_total ?? null,
       over: TERMINAL.has(x.data.status_short), hidden: x.hidden === true,
       sync: x.state === 'removing' ? 'removing' : (x.sent_hash && x.sent_hash === x.data_hash ? 'sent' : (x.last_error ? 'error' : 'pending')),
       sent_at: x.sent_at, error: x.last_error,
@@ -374,13 +404,13 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
       if (hashOf(next) === hashOf(r.data)) {
         // Doar pentru meciuri confirmate in aceasta trecere: ora nu se improspateaza pe date vechi.
         if (LIVE.has(next.status) && !(at - Date.parse(r.data.updated_at_utc) < HEARTBEAT_MS)) {
-          await query('UPDATE transmit_matches SET data=$2, sent_hash=NULL WHERE fixture_id=$1',
+          await query(`UPDATE transmit_matches SET ${KEEP_FORCE}, sent_hash=NULL WHERE fixture_id=$1`,
             [r.fixture_id, JSON.stringify({ ...r.data, updated_at_utc: new Date(at).toISOString() })]);
         }
         continue;
       }
       next.updated_at_utc = new Date(at).toISOString();
-      await query('UPDATE transmit_matches SET data=$2, data_hash=$3, kickoff=$4 WHERE fixture_id=$1',
+      await query(`UPDATE transmit_matches SET ${KEEP_FORCE}, data_hash=$3, kickoff=$4 WHERE fixture_id=$1`,
         [r.fixture_id, JSON.stringify(next), hashOf(next), next.kickoff_utc]);
     }
     // Semnal de viata cand nu se trimite nimic: un singur meci, neschimbat.
@@ -473,5 +503,5 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
     return changed;
   }
 
-  return { add, remove, clear, list, sync, onLive, getAuto, setAuto, getFilter, planFilter, setFilter, configured: () => !!config() };
+  return { add, addLive, remove, clear, list, sync, onLive, getAuto, setAuto, getFilter, planFilter, setFilter, configured: () => !!config() };
 }
