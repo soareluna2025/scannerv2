@@ -10,10 +10,10 @@ dotenv.config({ path: process.argv[2] || '/root/scannerv2/.env' });
 const db = new pg.Client({ connectionString: process.env.POSTGRES_URL, options: '-c default_transaction_read_only=on -c statement_timeout=180000' });
 await db.connect();
 const q = (t, p) => db.query(t, p), CACHE = '/tmp/pm-trades.jsonl';
-const M = (await q(`SELECT l.fixture_id AS id, l.slug, h.match_date AS d, h.home_goals AS hg, h.away_goals AS ag, v.lambda_home AS lh, v.lambda_away AS la
+const M = (await q(`SELECT l.fixture_id AS id, l.slug, h.league_id AS lg, h.match_date AS d, h.home_goals AS hg, h.away_goals AS ag, v.lambda_home AS lh, v.lambda_away AS la
     FROM polymarket_links l JOIN fixtures_history h ON h.fixture_id = l.fixture_id JOIN lambda_v2 v ON v.fixture_id = l.fixture_id
     WHERE h.status_short = 'FT' AND h.home_goals IS NOT NULL AND h.away_goals IS NOT NULL ORDER BY h.match_date, l.fixture_id`)).rows
-  .map(r => ({ id: Number(r.id), slug: r.slug, t: Date.parse(r.d) / 1000, y: Number(r.hg) + Number(r.ag) > 0 ? 1 : 0, l: Number(r.lh) + Number(r.la), red: 999 }));
+  .map(r => ({ id: Number(r.id), lg: Number(r.lg), slug: r.slug, t: Date.parse(r.d) / 1000, y: Number(r.hg) + Number(r.ag) > 0 ? 1 : 0, l: Number(r.lh) + Number(r.la), red: 999 }));
 const byId = new Map(M.map(m => [m.id, m]));
 (await q(`SELECT e.fixture_id AS id, min(e.elapsed) AS m FROM match_events e JOIN lambda_v2 v ON v.fixture_id = e.fixture_id
     WHERE e.type = 'Card' AND (e.detail ILIKE '%red%' OR e.detail ILIKE 'second yellow%') GROUP BY 1`)).rows.forEach(r => { const m = byId.get(Number(r.id)); if (m) m.red = Number(r.m); });
@@ -114,3 +114,15 @@ const R = G.filter(x => x.f.n >= 40).sort((a, b) => (b.f.a - b.f.e / 1.96) - (a.
 console.log(`\n=== F. CELE MAI BUNE 15 SETARI ALESE PE PRIMA PARTE, verificate pe partea nevazuta (incercate: ${R.length}) ===\n` + H2); R.slice(0, 15).forEach(show);
 const top = R.slice(0, 15); console.log(`Din cele 15: pe plus si in partea nevazuta ${top.filter(x => x.u.a > 0).length}; media lor acolo ${avg(top, 'u')}c. Toate setarile la un loc, partea nevazuta: ${avg(R, 'u')}c`);
 console.log('\nSetari pe plus sigur in AMANDOUA partile (cel putin 1 eroare peste zero, minim 40 + 25 pariuri):'); const both = G.filter(x => x.f.n >= 40 && x.u.n >= 25 && x.f.a > x.f.e / 1.96 && x.u.a > x.u.e / 1.96).sort((a, b) => (b.all.a - b.all.e / 1.96) - (a.all.a - a.all.e / 1.96)); console.log(both.length + '\n' + H2); both.slice(0, 15).forEach(show);
+
+// G. Selecția pe campionate, pe aceleași tranzacții reale. Factorul ligii vine din ml/test_leagues_over05.py (doar meciuri dinainte de 01.12.2026)
+let LF = null; try { LF = JSON.parse(fs.readFileSync('/tmp/liga-factor.json', 'utf8')); } catch { /* fără factorii ligilor nu se afișează */ }
+if (LF) {
+  const BIG = new Set([39, 140, 135, 78, 61, 88, 94, 144, 203, 2, 3, 848]);
+  for (const s of S) { const p = 1 / (1 + Math.exp(-(LF.a + LF.b * s.m.l))); s.m.k = LF.k[s.m.lg] ?? 1; s.m.gl = LF.goals[s.m.lg] ?? 0; s.m.p0 = Math.min(.5, p * s.m.k); s.m.raw = p; }
+  const inv = l => 1 / (1 + Math.exp(-(LF.a + LF.b * l))), rw = (t, v) => { const a = v.filter(b => !late(b)), z = v.filter(late), g = w => c(st(w.map(b => out(b, 0).g))); console.log(t.padEnd(44) + g(a) + '|' + g(z) + pad((100 * v.filter(b => b.s.m.y).length / Math.max(1, v.length)).toFixed(1), 7) + '%' + pad((v.length / zile).toFixed(1), 8)); };
+  for (const [P, mn] of [[.9, 60], [.92, 30], [.88, 60]]) { const v = wait(P, () => true).filter(b => b.x.mn < mn), m = b => b.s.m;
+    console.log(`\n=== G. CAMPIONATE, ${Math.round(P * 100)}c, pana la minutul ${mn} (c/share) ===\nselectie                                    prima parte        | nevazuta          gol %  pariuri/zi`);
+    for (const t of [2.7, 2.9, 3.1]) { rw(`doar λ>=${t}`, v.filter(b => m(b).l >= t)); rw(`λ + liga (sansa ca la λ>=${t})`, v.filter(b => m(b).p0 <= inv(t))); rw(`λ>=${t}, ligi cu putine 0-0`, v.filter(b => m(b).l >= t && m(b).k < .95)); rw(`λ>=${t}, ligi cu multe 0-0`, v.filter(b => m(b).l >= t && m(b).k > 1.05)); rw(`λ>=${t}, campionate mari`, v.filter(b => m(b).l >= t && BIG.has(m(b).lg))); rw(`λ>=${t}, fara campionate mari`, v.filter(b => m(b).l >= t && !BIG.has(m(b).lg))); rw(`λ>=${t}, ligi cu media >=2.9 goluri`, v.filter(b => m(b).l >= t && m(b).gl >= 2.9)); }
+    rw('λ 2.7-2.9, ligi cu media >=2.9 goluri', v.filter(b => m(b).l >= 2.7 && m(b).l < 2.9 && m(b).gl >= 2.9)); }
+}
