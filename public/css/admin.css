@@ -56,3 +56,6 @@ i.error{background:#fff;box-shadow:0 0 0 3px #e0162d}.r small.e,.no.e{color:#ffd
 .al.er{border-color:#fff;background:#8f0014;color:#fff}.al.er small{color:#ffdfe3}
 .b{color:#fff}.b.y{color:var(--am)}.b.d{background:#c1001a;border-color:#c1001a;color:#fff}.sc{color:#fff}.seg .on,nav .on{color:#fff}i.running{background:#fff}
 @media (min-width:560px){.h{background:linear-gradient(90deg,#000 calc(100% - 500px),transparent calc(100% - 260px)),#000 url(/img/antet-admin.jpg) right 42%/500px auto no-repeat}}
+.start .h{display:none}.start main{padding:env(safe-area-inset-top,0px) 0 40px;max-width:520px}.st{display:block;width:100%;height:auto;margin:4vh 0 3vh}.lo{padding:0 18px}
+.lk{display:flex;justify-content:center;gap:10px;margin-top:10px}.lk a{padding:13px 14px;font-size:14px;font-weight:600;color:var(--mu)}
+@media (min-width:560px){.st{-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}}
