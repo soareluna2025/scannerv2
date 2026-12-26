@@ -7,6 +7,7 @@
 .sm-tabs .on{color:var(--pk);border-color:rgba(var(--pk-a),.6);background:linear-gradient(135deg,rgba(var(--pk-a),.24),rgba(var(--pk-b),.12))}
 .sm-h{margin-bottom:12px;padding:8px 18px 16px;border-radius:18px;border:1px solid rgba(var(--pk-a),.4);background:linear-gradient(135deg,rgba(var(--pk-a),.13),rgba(var(--pk-b),.05))}
 .sm-k{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;font-size:13px;font-weight:600;color:var(--mu2)}
+.sm-k i{font-style:normal;font-weight:500;opacity:.8}.sm-k i.l{display:block;margin-top:1px;font-size:12px}
 .sm-rs{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-shrink:0;min-width:44px;height:44px;margin-right:-6px;padding:0 6px;border:0;background:none;color:var(--mu2)}
 .sm-rs b{display:none;font-size:13px}
 .sm-rs.ask{color:#f59e0b}.sm-rs.ask b{display:inline}
@@ -32,7 +33,6 @@
 .sm-b+.sm-i{width:122px;padding:0 9px}
 /* Câmpurile fără − și +: numărul în stânga, ca degetul mare drept să nu-l acopere (cerut de Vlad, 26.12.2026). */
 .sm-r>label+.sm-i input,.sm-r>label+.sm-i select{text-align:left;text-align-last:left}
-.sm-r label button{display:inline-block;margin:-6px 0 -6px 2px;padding:6px 4px;border:0;background:none;color:var(--pk);font-size:12px;font-weight:700;white-space:nowrap}
 .sm-g{display:flex;gap:6px;width:200px}
 .sm-g button{flex:1;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:none;color:var(--mu2);font-size:14px;font-weight:800}
 #tab-sim .sm-g .on.g{border-color:rgba(34,197,94,.55);background:rgba(34,197,94,.12)}
