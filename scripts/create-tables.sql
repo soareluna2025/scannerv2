@@ -1301,3 +1301,20 @@ CREATE TABLE IF NOT EXISTS lambda_v2 (
     updated_at   TIMESTAMPTZ DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_lambda_v2_match_date ON lambda_v2 (match_date);
+
+-- λ cu jucatori (note), DOAR pentru comparatie; scris de ml/lambda_players_daily.py, inghetat la start
+CREATE TABLE IF NOT EXISTS lambda_players (
+    fixture_id   INTEGER PRIMARY KEY,
+    league_id    INTEGER,
+    match_date   TIMESTAMPTZ NOT NULL,
+    lambda_home  NUMERIC(6,3) NOT NULL,   -- cu jucatori
+    lambda_away  NUMERIC(6,3) NOT NULL,
+    base_home    NUMERIC(6,3) NOT NULL,   -- λ v2 reglat la fel, fara jucatori
+    base_away    NUMERIC(6,3) NOT NULL,
+    rating_home  NUMERIC(5,3),
+    rating_away  NUMERIC(5,3),
+    version      TEXT,
+    created_at   TIMESTAMPTZ DEFAULT NOW(),
+    updated_at   TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_lambda_players_match_date ON lambda_players (match_date);
