@@ -30,7 +30,7 @@ export const BLOCKED_SQL = `CREATE TABLE IF NOT EXISTS transmit_blocked (
 // Pragul automatului, ales din Ponturi (26.12.2026): λ minim si „fara cupe". Implicit 2.9, cu cupe (ca inainte).
 // manual = trimis de mana (NULL la meciurile de dinainte de aceasta coloana): pragul nu il atinge.
 export const AUTO_MIN_LAMBDA = 2.9;
-export const MIN_LAMBDAS = [2.9, 3.0, 3.1, 3.5];
+export const MIN_LAMBDAS = [2.9, 3.0, 3.1, 3.3];
 export const FILTER_SQL = `ALTER TABLE transmit_settings ADD COLUMN IF NOT EXISTS min_lambda NUMERIC NOT NULL DEFAULT ${AUTO_MIN_LAMBDA},
   ADD COLUMN IF NOT EXISTS no_cups BOOLEAN NOT NULL DEFAULT FALSE`;
 export const MANUAL_SQL = 'ALTER TABLE transmit_matches ADD COLUMN IF NOT EXISTS manual BOOLEAN';

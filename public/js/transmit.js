@@ -94,7 +94,7 @@ function pgHtml(){
   var h='<div class="pg"><button type="button" class="pg-h" aria-expanded="'+PG.open+'" onclick="txm.pgToggle()"><span>λ de la <b>'+lam(MIN,1)+'</b> · '+(NOCUP?'fără cupe':'cu cupe')+'</span>'
     +'<svg class="'+(PG.open?'o':'')+'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>';
   if(!PG.open)return h+'</div>';
-  h+='<div class="pg-b" role="group" aria-label="λ minim">'+[2.9,3,3.1,3.5].map(function(v){
+  h+='<div class="pg-b" role="group" aria-label="λ minim">'+[2.9,3,3.1,3.3].map(function(v){
     return '<button type="button" class="'+(v===m?'on':'')+'" aria-pressed="'+(v===m)+'" onclick="txm.pickMin('+v+')">'+lam(v,1)+'</button>';}).join('')+'</div>'
     +'<button type="button" class="pg-c" role="switch" aria-checked="'+nc+'" onclick="txm.pickCups()"><span>Fără cupe<small>la 0–0 merg în prelungiri</small></span><i class="'+(nc?'on':'')+'"></i></button>';
   if(p){
