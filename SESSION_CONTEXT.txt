@@ -7954,3 +7954,4 @@ NU implementa fără parcurgerea pașilor de mai sus.
 [26.12 07:55] - SIMULATOR, Compus: textul galben (sansa sa iasa toate) scos definitiv, la cererea lui Vlad, cu tot cu codul lui. Calculele neschimbate. SW v77. Branch claude/compus-fara-galben, neunit in main. | Commit: vezi git log
 [26.12 08:00] - SIMULATOR: numerele in stanga in TOATE campurile (si cele cu - si +); 0/0 pariuri pe zi nu mai da mesaj rosu, doar nu arata zilele. Aceeasi ramura. | Commit: vezi git log
 [26.12 08:20] - Polymarket sync: aliasuri nume UTS Rabat/Union Touarga Sports si CR Khemis Zemamra/RCA Zemamra (singurul meci nelegat din 97 pe 26.12) | Commit: vezi git log
+[26.12 08:30] - Polymarket sync: aliasuri Estac Troyes/ES Troyes, Rennes/Stade Rennais, El Geish/Tala'ea El Gaish; jurnalul arata acum TOATE evenimentele nelegate (inainte doar cele cu scor >= 0.6) | Commit: vezi git log

@@ -5,7 +5,7 @@ const WEAK_MS = 1 * 3600 * 1000;     // ora aproape exacta pentru potrivire "sla
 // ---- MATCHER (pur, testat separat) ----
 const DROP = new Set(['fc','sc','ac','cf','afc','sco','cd','ud','sd','fk','sk','bk','if','ik','as','ss','us','club','de','the','da','del','la','le','el','cs','ca','cr','sv','vfb','vfl','tsv','sg','fsv','rc','rcd']);
 // Nume diferite intre Polymarket si API-Football (fraze, dupa normalizare)
-const PHRASES = [[/\bwydad\b/g, 'widad'], [/\bir tanger\b/g, 'ittihad tanger'], [/\bmodern (sc|sport)\b/g, 'future'], [/\bel ittihad (sc )?el iskandary\b/g, 'al ittihad'], [/\bzed\b/g, 'masr'], [/\buts rabat\b/g, 'union touarga sports'], [/\brca zemamra\b/g, 'khemis zemamra']];
+const PHRASES = [[/\bwydad\b/g, 'widad'], [/\bir tanger\b/g, 'ittihad tanger'], [/\bmodern (sc|sport)\b/g, 'future'], [/\bel ittihad (sc )?el iskandary\b/g, 'al ittihad'], [/\bzed\b/g, 'masr'], [/\buts rabat\b/g, 'union touarga sports'], [/\brca zemamra\b/g, 'khemis zemamra'], [/\b(estac|es) troyes\b/g, 'troyes'], [/\bstade rennais\b/g, 'rennes'], [/\btala ?ea el g[ae]ish\b/g, 'geish']];
 const ALIAS = { lyonnais: 'lyon', internazionale: 'inter', munchen: 'munich', utd: 'united', man: 'manchester', st: 'saint' };
 function norm(s) {
   s = String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -141,7 +141,7 @@ for (const c of links) {
   if (c.kind === 'slab') { slabe++; console.log('SLAB', c.f.fixture_id, c.f.home_team_name, 'vs', c.f.away_team_name, '<->', c.e.title, '| sc', c.total.toFixed(2)); }
 }
 for (const a of ambiguous) console.log('AMBIGUU', a.e.slug, '|', a.e.title, '| cand:', a.best.f.home_team_name, 'vs', a.best.f.away_team_name, '/', a.second.f.home_team_name, 'vs', a.second.f.away_team_name);
-for (const u of unmatched.filter(u => u.best && u.best.total >= 0.6)) console.log('NELEGAT', u.e.slug, '|', u.e.title, u.best ? '| best: ' + u.best.f.home_team_name + ' vs ' + u.best.f.away_team_name + ' sc ' + u.best.total.toFixed(2) : '| niciun meci AlohaScan la aceasta ora');
+for (const u of unmatched) console.log('NELEGAT', u.e.slug, '|', u.e.title, u.best ? '| best: ' + u.best.f.home_team_name + ' vs ' + u.best.f.away_team_name + ' sc ' + u.best.total.toFixed(2) : '| niciun meci AlohaScan la aceasta ora');
 console.log('legaturi:', links.length, '(slabe:', slabe + ')', 'ambigue:', ambiguous.length, 'nelegate:', unmatched.length);
 const linkedIds = new Set((await pool.query('SELECT fixture_id FROM polymarket_links')).rows.map(r => r.fixture_id));
 let miss = 0;
