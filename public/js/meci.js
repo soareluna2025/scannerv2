@@ -117,9 +117,10 @@ function mdRenderSumar(d){
   // Cartonașul de sus: echipe, ora sau scorul, cele patru cifre
   var team=function(t,n,id){return '<div class="mdx-t" onclick="tpOpen('+(t.id||id||0)+','+lg+')">'+tLogo(t,58)+'<b>'+n+'</b></div>';},mid;
   if(live||ft){
+    var rc=liveReds(d.events,th.id||_md.homeId,ta.id||_md.awayId),rd=function(n){return n?'<i class="lv-red" role="img" aria-label="cartonaș roșu">'+(n>1?n:'')+'</i>':'';};   // ca pe cartonașul din listă
     var b=matchTimeBadge(sh,mn,st.extra),ht=fix.score&&fix.score.halftime;
     var lab=live?b.t:{FT:'Final',AET:'Final, după prelungiri',PEN:'Final, după penalty-uri',AWD:'La masa verde',WO:'Neprezentare'}[sh];
-    mid='<strong>'+hg+' – '+ag+'</strong><small'+(live?' style="color:'+b.c+'"':' class="m"')+'>'+(b.dot&&live?'<i class="mdx-dot" style="background:'+b.c+'"></i>':'')+lab+'</small>'
+    mid='<strong>'+rd(rc[0])+hg+' – '+ag+rd(rc[1])+'</strong><small'+(live?' style="color:'+b.c+'"':' class="m"')+'>'+(b.dot&&live?'<i class="mdx-dot" style="background:'+b.c+'"></i>':'')+lab+'</small>'
       +(ht&&ht.home!=null&&sh!=='1H'&&sh!=='HT'?'<small class="m">pauză '+ht.home+' – '+ht.away+'</small>':'');
   }else{
     var ko=fx.date?Date.parse(fx.date):NaN,off={PST:'Amânat',CANC:'Anulat',ABD:'Abandonat',SUSP:'Suspendat',TBD:'Oră nestabilită'}[sh];
