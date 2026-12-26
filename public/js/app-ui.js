@@ -229,7 +229,7 @@ function updateStats(){
 }
 
 // ── RENDER MATCHES ────────────────────────────────────────────
-function ngpColor(p){return p>=80?'#00d4a8':p>=60?'#ffd166':'#ff6b6b';}
+function ngpColor(p){return p>=80?'#00f0cc':p>=60?'#ffd166':'#ff6b6b';}
 
 
 
@@ -1743,8 +1743,8 @@ function mdRenderML(d){
   function triCells(cls){
     var mi=-1,mv=-1; cls.forEach(function(c,i){ if(c[1]!=null&&c[1]>mv){mv=c[1];mi=i;} });
     return '<div style="display:grid;grid-template-columns:repeat('+cls.length+',1fr);gap:6px">'+cls.map(function(c,i){
-      var v=c[1],lead=(i===mi&&v!=null),col=lead?'#2ee6c0':(v==null?'#6b7a99':'#cdd8e6');
-      return '<div class="mc"'+(lead?' style="border-color:rgba(0,212,168,.55)"':'')+'><div class="mc-name">'+htmlEsc(c[0])+'</div>'
+      var v=c[1],lead=(i===mi&&v!=null),col=lead?'#14f5d4':(v==null?'#6b7a99':'#cdd8e6');
+      return '<div class="mc"'+(lead?' style="border-color:rgba(0,240,204,.55)"':'')+'><div class="mc-name">'+htmlEsc(c[0])+'</div>'
         +'<div class="mc-prob" style="color:'+col+';font-weight:'+(lead?900:700)+'">'+(v!=null?v+'%':'—')+'</div></div>';
     }).join('')+'</div>';
   }

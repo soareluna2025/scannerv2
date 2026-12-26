@@ -34,8 +34,8 @@
     display:inline-flex;
     align-items:center;
     gap:5px;
-    background:linear-gradient(180deg,rgba(0,212,168,.16),rgba(0,212,168,.08));
-    border:1px solid rgba(0,212,168,.18);
+    background:linear-gradient(180deg,rgba(0,240,204,.16),rgba(0,240,204,.08));
+    border:1px solid rgba(0,240,204,.18);
     border-radius:999px;
     padding:5px 10px;
     font-size:10px;
@@ -68,7 +68,7 @@
 
 /* WIN RATE */
 .wr{display:flex;align-items:center;justify-content:space-between;
-  padding:8px 12px;background:rgba(0,212,168,.04);border-bottom:1px solid var(--bor)}
+  padding:8px 12px;background:rgba(0,240,204,.04);border-bottom:1px solid var(--bor)}
 .wr-lbl{font-size:9px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.5px}
 .wr-items{display:flex;align-items:center;gap:10px}
 .wr-w{color:var(--green);font-size:12px;font-weight:700}
@@ -125,8 +125,8 @@
 /* cheia de administrator, ca în AlohaAdmin */
 #st-f{width:100%;max-width:380px;padding:0 18px}#st-f[hidden]{display:none}
 #st-f input{display:block;width:100%;height:46px;padding:0 13px;border-radius:13px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:var(--tx);font-size:16px;font-family:inherit}#st-f input::placeholder{color:#7f8fae}
-#st-f button{display:block;width:100%;height:46px;margin-top:12px;border-radius:13px;border:1.5px solid rgba(0,212,168,.6);background:linear-gradient(135deg,rgba(0,212,168,.3),rgba(0,120,200,.14));color:#fff;font-size:14px;font-weight:800;font-family:inherit;cursor:pointer}
-#st-f input:focus-visible,#st-f button:focus-visible{outline:2px solid #2ee6c0;outline-offset:2px}#st-m{min-height:20px;margin-top:14px;font-size:14px;text-align:center;color:#ffb3be}
+#st-f button{display:block;width:100%;height:46px;margin-top:12px;border-radius:13px;border:1.5px solid rgba(0,240,204,.6);background:linear-gradient(135deg,rgba(0,240,204,.3),rgba(0,130,115,.14));color:#fff;font-size:14px;font-weight:800;font-family:inherit;cursor:pointer}
+#st-f input:focus-visible,#st-f button:focus-visible{outline:2px solid #14f5d4;outline-offset:2px}#st-m{min-height:20px;margin-top:14px;font-size:14px;text-align:center;color:#ffb3be}
 #spl-logo.spl-idle{animation:splLogoPulse 3s ease-in-out infinite}
 @keyframes splLogoPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
 #spl-logo.spl-tapped{animation:splZoomAbsorb .55s cubic-bezier(.55,0,1,.45) forwards!important}

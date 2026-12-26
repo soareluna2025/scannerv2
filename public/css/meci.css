@@ -156,7 +156,7 @@
 .mlx-set .sg{min-width:86px;font-size:13px;font-weight:800;color:#8fa0c4}
 @keyframes mlxIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .mlx-anim{animation:mlxIn .32s ease-out both}
-@keyframes mlxFlashUp{0%{color:#2ee6c0;text-shadow:0 0 8px rgba(46,230,192,.7)}100%{text-shadow:none}}
+@keyframes mlxFlashUp{0%{color:#14f5d4;text-shadow:0 0 8px rgba(92,255,228,.7)}100%{text-shadow:none}}
 @keyframes mlxFlashDn{0%{color:#ff6b78;text-shadow:0 0 8px rgba(255,107,120,.7)}100%{text-shadow:none}}
 .mlx-flash-up{animation:mlxFlashUp .85s ease-out}.mlx-flash-dn{animation:mlxFlashDn .85s ease-out}
 @keyframes mlxPulse{50%{transform:scale(1.07)}}

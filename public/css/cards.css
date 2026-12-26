@@ -22,7 +22,7 @@
         0 8px 22px rgba(0,0,0,.30);
 }
 .card-good-lg{
-    border-color:rgba(0,212,168,.30);
+    border-color:rgba(0,240,204,.30);
     box-shadow:
         0 1px 0 rgba(255,255,255,.03) inset,
         0 8px 24px rgba(0,0,0,.34);
@@ -32,7 +32,7 @@
 }
 .good-lg-badge{
     display:inline-block;
-    background:rgba(0,212,168,.12);
+    background:rgba(0,240,204,.12);
     color:var(--ac);
     font-size:9px;
     font-weight:800;
@@ -40,7 +40,7 @@
     border-radius:6px;
     margin-left:7px;
     letter-spacing:.4px;
-    border:1px solid rgba(0,212,168,.18);
+    border:1px solid rgba(0,240,204,.18);
 }
 .card-bad-lg{
     border-color:rgba(255,77,109,.22);
@@ -217,7 +217,7 @@
 .pm-meter-fill.teal{
     background:
         linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 42%),
-        linear-gradient(90deg,var(--ac),var(--green));
+        linear-gradient(90deg,#00c8aa,var(--ac));
 }
 .pm-meter-pct{
     font-size:12px;
@@ -231,7 +231,7 @@
 .pm-stat span{color:var(--mu2);font-weight:600}
 .pm-league-hdr{padding:10px 14px 4px;font-size:10px;font-weight:700;color:var(--mu);text-transform:uppercase;letter-spacing:.5px;display:flex;align-items:center}
 .pm-score-badge{display:inline-flex;align-items:center;
-  background:linear-gradient(135deg,var(--ac2),rgba(6,214,160,.08));
+  background:linear-gradient(135deg,var(--ac2),rgba(0,240,204,.08));
   border:1px solid var(--ac3);border-radius:8px;padding:4px 10px;
   font-size:12px;font-weight:800;color:var(--ac);margin-top:8px}
 .pm-summary{background:var(--sur2);border-radius:10px;padding:10px 14px;
@@ -332,7 +332,7 @@
 :root{ --gold:#ffd166; --gold2:#e0a93b; }
 /* Card featured pe feed-ul LIVE */
 .wc-card{position:relative;border-radius:14px;padding:14px 16px;margin:0 0 12px;cursor:pointer;
-  background:linear-gradient(135deg,rgba(255,209,102,.10),rgba(0,212,168,.06));
+  background:linear-gradient(135deg,rgba(255,209,102,.10),rgba(0,240,204,.06));
   border:1px solid transparent;
   background-clip:padding-box;overflow:hidden}
 .wc-card::before{content:'';position:absolute;inset:0;border-radius:14px;padding:1.5px;
@@ -352,7 +352,7 @@
 .wc-title{background:linear-gradient(90deg,var(--gold),#fff);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:900}
 /* Pontul — card auriu */
 .wc-pont{border-radius:14px;padding:16px;margin-bottom:14px;position:relative;overflow:hidden;
-  background:linear-gradient(135deg,rgba(255,209,102,.12),rgba(0,212,168,.05));border:1px solid rgba(255,209,102,.35)}
+  background:linear-gradient(135deg,rgba(255,209,102,.12),rgba(0,240,204,.05));border:1px solid rgba(255,209,102,.35)}
 .wc-pont-match{font-size:16px;font-weight:800;color:var(--tx);margin-bottom:8px}
 .wc-pont-conf{font-size:30px;font-weight:900;color:var(--gold);line-height:1}
 .wc-pont-market{font-size:13px;color:var(--mu2);margin-top:6px}
@@ -438,7 +438,7 @@
 .wc-mm-stat-mid{display:flex;flex-direction:column;gap:3px}
 .wc-mm-stat-label{text-align:center;font-size:9px;color:var(--mu);text-transform:uppercase;letter-spacing:.4px}
 .wc-mm-stat-bars{display:flex;height:5px;border-radius:3px;overflow:hidden;background:rgba(255,255,255,.06)}
-.wc-mm-bar-h{background:var(--ac,#00d67d);height:100%}
+.wc-mm-bar-h{background:var(--ac,#00f0cc);height:100%}
 .wc-mm-bar-a{background:#818cf8;height:100%}
 
 /* ═══ Pull-to-refresh — spinner global (trage în jos la topul paginii) ═══ */
@@ -478,7 +478,7 @@
 .card.lc .lc-score .mr-score{font-size:28px;font-weight:900;letter-spacing:.5px;line-height:1}
 /* C — NEXT GOAL */
 .card.lc .lc-foot{padding:0 12px 10px}
-.card.lc .lc-ng{padding:8px 10px 7px;border-radius:12px;background:rgba(0,212,168,.06);border:1px solid rgba(0,212,168,.14)}
+.card.lc .lc-ng{padding:8px 10px 7px;border-radius:12px;background:rgba(0,240,204,.06);border:1px solid rgba(0,240,204,.14)}
 .card.lc .lc-ng.na{background:rgba(255,255,255,.03);border-color:rgba(255,255,255,.06);padding-bottom:6px}
 .card.lc .lc-ng .ngp-row{margin-bottom:5px}
 .card.lc .lc-ng .ngp-label{font-size:10.5px;font-weight:800;letter-spacing:.9px;color:var(--mu2)}

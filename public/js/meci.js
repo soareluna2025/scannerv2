@@ -233,7 +233,7 @@ function mdxSimLoad(){
   }).catch(function(){_mdxSim[id]={err:true};}).then(paint);
 }
 function mdxSimHtml(){
-  var c=_mdxSim[_md.fixtureId]||{},s=c.d,T={c:'#2ee6c0'};
+  var c=_mdxSim[_md.fixtureId]||{},s=c.d,T={c:'#14f5d4'};
   if(!s)return '<div class="mdx-n">'+(c.err?'Simularea nu a mers. Închide secțiunea și deschide-o din nou.':'Se simulează 10.000 de meciuri…')+'</div>';
   var g=Object.entries(s.goalMinuteDistribution||s.goalTiming||{}),o=mdxH(s.isLive?'Scor final probabil':'Scoruri probabile')+(s.scoreDistribution||[]).slice(0,5).map(function(x){return mdxBar(htmlEsc(String(x.score).replace('-',' – ')),x.prob,T);}).join('');
   if(g.length)o+=mdxH('Când se dau golurile',s.goalMinuteCount?'din '+s.goalMinuteCount+' de goluri':'')+g.map(function(x){return mdxBar('Minutele '+htmlEsc(x[0].replace('-','–')),x[1],T);}).join('');

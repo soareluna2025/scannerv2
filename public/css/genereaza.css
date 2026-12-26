@@ -22,7 +22,7 @@
 .gn-t .gn-lg{margin-top:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gn-p{text-align:right}.gn-p b{display:block;font-size:22px;font-weight:800;line-height:25px}.gn-p small{font-size:13px;font-weight:700;color:#c3cde0}
 .gn-c{width:44px;height:44px;display:grid;place-items:center;padding:0;border-radius:12px;border:1px solid rgba(var(--pk-a),.45);background:none;color:var(--pk)}
-.s .gn-c{border:0;background:linear-gradient(135deg,var(--pk),#00b894);color:#03241d}
+.s .gn-c{border:0;background:linear-gradient(135deg,var(--pk),#00c8aa);color:#00241f}
 .gn-more{display:block;width:100%;height:46px;margin-top:14px;border-radius:13px;border:1px solid rgba(var(--pk-a),.45);background:none;color:var(--pk);font-size:14px;font-weight:700}
 .gn-n{margin:14px 4px 0;font-size:13px;line-height:18px;color:#8fa0c4}
 #tab-gen .empty{padding:48px 20px}#tab-gen .empty-t{font-size:17px;color:var(--tx)}#tab-gen .empty-s{font-size:14px;color:#8fa0c4}
@@ -30,7 +30,7 @@
 #gn-bar{position:fixed;left:12px;right:12px;bottom:82px;z-index:90;max-height:calc(100dvh - 170px);overflow-y:auto;border-radius:18px;border:1px solid rgba(var(--pk-a),.6);background:#04140f;box-shadow:0 0 40px 14px rgba(0,0,0,.9)}
 .gn-b{position:sticky;bottom:0;display:flex;align-items:center;gap:12px;min-height:66px;padding:0 10px 0 16px;background:#04140f}
 .gn-b div{flex:1}.gn-b b{display:block;font-size:16px;font-weight:800}.gn-b small{font-size:13px;color:#a9b6d0}
-.gn-b button{height:46px;padding:0 17px;border:0;border-radius:13px;background:linear-gradient(135deg,var(--pk),#00b894);color:#03241d;font-size:15px;font-weight:800}
+.gn-b button{height:46px;padding:0 17px;border:0;border-radius:13px;background:linear-gradient(135deg,var(--pk),#00c8aa);color:#00241f;font-size:15px;font-weight:800}
 .gn-l{padding:6px 4px 0 16px}
 .gn-l>div{display:flex;align-items:center;gap:12px;min-height:52px;border-bottom:1px solid rgba(255,255,255,.08)}
 .gn-l time{flex-shrink:0;font-size:13px;font-weight:800;color:#4c8df8}.gn-l span{flex:1;min-width:0;font-size:14px;font-weight:700;line-height:18px}.gn-l small{display:block;font-size:12px;font-weight:500;color:#8fa0c4}

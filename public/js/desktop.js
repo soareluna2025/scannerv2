@@ -12,7 +12,7 @@
   window.mdOpen=function(fid,hid,aid){
     if(mq.matches)tpClose();
     var r=mo.apply(this,arguments);
-    if(Number(fid)&&hid&&aid)st.textContent='@media (min-width:1024px){[onclick^="mdOpen('+Number(fid)+',"],[onclick^="dpMatch('+Number(fid)+')"]{border-radius:15px;border-color:rgba(0,212,168,.75)!important;background:linear-gradient(135deg,rgba(0,212,168,.2),rgba(0,120,200,.08))!important}}';
+    if(Number(fid)&&hid&&aid)st.textContent='@media (min-width:1024px){[onclick^="mdOpen('+Number(fid)+',"],[onclick^="dpMatch('+Number(fid)+')"]{border-radius:15px;border-color:rgba(0,240,204,.75)!important;background:linear-gradient(135deg,rgba(0,240,204,.2),rgba(0,130,115,.08))!important}}';
     return r;
   };
   // Ce pagină e deschisă peste listă → meniul o arată ca activă
