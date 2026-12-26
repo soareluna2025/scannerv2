@@ -724,16 +724,18 @@ function lamScale(pct,k,f){                                          // pct = ș
   for(var i=0;i<50;i++){var m=(lo+hi)/2;if(_poisTail(m,k)<p)lo=m;else hi=m;}
   return _poisTail((lo+hi)/2*f,k)*100;
 }
-// Cartonașe roșii: aceiași factori ca la „Încă un gol” (redK); la „Au marcat ambele” contează echipa care încă n-a marcat.
+// Cartonașul roșu intră DOAR la „Au marcat ambele”, când o singură echipă n-a marcat: factorul ei din redK. Măsurat 26.12.2026
+// pe 3.479 de meciuri cu roșu (scripts/measure-red-cards.mjs): echipa în 10 fără gol, real 24,9%, fără roșu 36,3%, cu roșu 27,1%.
+// La „încă un gol / două / trei” ieșea mai rău, iar la 0-0 la fel, de aceea acolo rămâne istoricul.
 function liveHistoryLam(r,hg,ag,v,reds){                             // fără λ v2 și fără roșu → procentele din istoric, neschimbate
-  var ok=v&&v[0]>0&&v[1]>0,red=reds&&(reds[0]||reds[1]);
+  var ok=v&&v[0]>0&&v[1]>0,red=reds&&(reds[0]||reds[1])&&r&&r.gg!=null&&(hg>0)!==(ag>0);
   if(!r||(!ok&&!red))return r;
   var o=ok?{lam:v[0]+v[1]}:{},l=ok?v:LAM_REF,f=(l[0]+l[1])/(LAM_REF[0]+LAM_REF[1]);
-  var kh=red?redK(reds[0],reds[1]):1,ka=red?redK(reds[1],reds[0]):1,kt=(l[0]*kh+l[1]*ka)/(l[0]+l[1]);
+  var kr=!red?1:!hg?redK(reds[0],reds[1]):redK(reds[1],reds[0]);
   if(red)o.reds=reds;
   Object.keys(r).forEach(function(k){
-    if(k==='gg')o.gg=lamScale(r.gg,1,Math.pow(!hg&&!ag?f:!hg?l[0]/LAM_REF[0]:l[1]/LAM_REF[1],0.5)*(!hg&&!ag?kh*ka:!hg?kh:ka));
-    else if(k.indexOf('over')===0)o[k]=lamScale(r[k],Number(k[4])-hg-ag+1,Math.pow(f,0.75)*kt);
+    if(k==='gg')o.gg=lamScale(r.gg,1,Math.pow(!hg&&!ag?f:!hg?l[0]/LAM_REF[0]:l[1]/LAM_REF[1],0.5)*kr);
+    else if(k.indexOf('over')===0)o[k]=lamScale(r[k],Number(k[4])-hg-ag+1,Math.pow(f,0.75));
     else o[k]=r[k];
   });
   return o;
