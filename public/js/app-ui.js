@@ -23,15 +23,20 @@ function _ignoreEmpty(n){
   if(!_emptySince)_emptySince=Date.now();
   return Date.now()-_emptySince<90000;
 }
+// Un singur semn în antet (cerut de Vlad, 26.12.2026): LIVE · Reconectare · Scoruri vechi · Fără legătură.
+// Fără argument = doar redesenează (la fiecare secundă, cât e pornit).
+var _linkUp=false,_linkDown=0,_liveOld=false;
+var _LINK={on:'LIVE',re:'Reconectare',old:'Scoruri vechi',off:'Fără legătură'};
 function updateWSState(state){
-  var dot=document.getElementById('ws-dot');
-  var lbl=document.getElementById('ws-label');
   var ind=document.getElementById('ws-indicator');
-  if(!dot)return;
+  if(!ind)return;
+  if(state){_linkUp=state==='connected';if(_linkUp)_linkDown=0;else if(!_linkDown)_linkDown=Date.now();}
+  var s=!_linkUp?(navigator.onLine===false||Date.now()-_linkDown>15000?'off':'re'):(_staleMark||_liveOld?'old':'on');
+  if(ind.className!=='ws-indicator '+s){ind.className='ws-indicator '+s;document.getElementById('ws-label').textContent=_LINK[s];}
   ind.style.display='flex';
-  dot.className='ws-dot '+state;
-  lbl.textContent=_staleMark?'VECHI':state==='connected'?'RT':state==='connecting'?'...':'OFF';
 }
+setInterval(function(){if(ST.connected)updateWSState();},1000);
+window.addEventListener('offline',function(){if(ST.connected)_wsForceReconnect();});
 
 // ── REZILIENȚĂ LIVE: serverul trimite TICK la 10s; tăcere >35s = conexiune moartă ──
 var _WS_DEAD_MS=35000;
@@ -46,6 +51,7 @@ function _wsForceReconnect(){
 function _wsResume(){
   mdPoll();                                                // ecranul meciului, dacă e deschis
   if(!ST.connected||document.hidden)return;
+  if(_linkDown)_linkDown=Date.now();                       // timpul cât aplicația a stat închisă nu e o cădere
   loadLive();                                              // stare completă imediat (nu așteaptă WS)
   var dead=!_ws||_ws.readyState>1||(Date.now()-_wsLastMsg>_WS_DEAD_MS);
   if(dead){_wsForceReconnect();return;}
@@ -75,6 +81,9 @@ function connectWS(){
     _wsLastMsg=Date.now();
     try{
       var msg=JSON.parse(ev.data);
+      if(msg.type==='TICK'&&msg.payload&&msg.payload.live){                     // la 10 s: când a primit serverul ultimele scoruri
+        _liveOld=msg.payload.ts-msg.payload.live>60000;if(!_liveOld)_staleMark=false;updateWSState();return;
+      }
       if(msg.type==='LIVE_UPDATE'&&msg.payload&&Array.isArray(msg.payload.matches)){
         if(_ignoreEmpty(msg.payload.matches.length))return;
         var _ed={};var _ngPrev={};var _ng15Prev={};ST.ms.forEach(function(m){
@@ -149,9 +158,7 @@ function connect(){
       sessionStorage.setItem('wasConnected','1');
       document.getElementById('connect-area').style.display='none';
       document.getElementById('live-body').style.display='block';
-      document.getElementById('live-badge').style.display='flex';
       document.getElementById('stats-bar').style.display='flex';
-      document.getElementById('wr-bar').style.display='flex';
       fetchSupabaseWinRate();
       connectWS();
       if(_wsWatchdog)clearInterval(_wsWatchdog);
@@ -183,10 +190,8 @@ function disconnect(){
   document.getElementById('btn-conn').textContent='CONECTARE';
   document.getElementById('btn-conn').classList.remove('connected');
   document.getElementById('live-body').style.display='none';
-  document.getElementById('live-badge').style.display='none';
   document.getElementById('ws-indicator').style.display='none';
   document.getElementById('stats-bar').style.display='none';
-  document.getElementById('wr-bar').style.display='none';
 }
 
 async function loadLive(cb){
@@ -194,7 +199,7 @@ async function loadLive(cb){
     var r=await fetch('/api/football');
     if(!r.ok)throw new Error('HTTP '+r.status);
     var d=await r.json();
-    if(d&&d._debug&&d._debug.error){         // API-Football a dat eroare → NU înlocui/golește ecranul, marchează „VECHI"
+    if(d&&d._debug&&d._debug.error){         // API-Football a dat eroare → NU înlocui/golește ecranul, marchează „Scoruri vechi"
       _staleMark=true;updateWSState(_ws&&_ws.readyState===1?'connected':'connecting');
       if(cb)cb(ST.ms.length>0);
       return;

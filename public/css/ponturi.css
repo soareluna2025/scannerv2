@@ -181,7 +181,7 @@
 .hdr{background:linear-gradient(90deg,transparent 45%,rgba(0,0,0,.5) 78%),#000 url("/img/antet-alohascan.jpg") left center/cover no-repeat;backdrop-filter:none;border-bottom-color:rgba(0,240,204,.28)}
 .hdr .logo{flex:1;align-self:stretch}
 .hdr .hdr-right{gap:9px;height:32px;padding:0 11px 0 9px;border-radius:11px;border:1px solid rgba(0,240,204,.32);background:rgba(0,10,8,.72)}
-.hdr .live-badge{padding:0;border:0;background:none}
+@media (max-width:374px){.ws-indicator:not(.on)~.clock{display:none}}
 .hdr .clock{color:#e6edf8}
 @media (min-width:640px){.hdr{background:linear-gradient(90deg,transparent 330px,#000 520px),#000 url("/img/antet-alohascan.jpg") left center/540px auto no-repeat}}
 

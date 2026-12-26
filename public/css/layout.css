@@ -23,17 +23,12 @@ html,body{height:100%;background:var(--bg);color:var(--tx);font-family:-apple-sy
 .logo{font-size:18px;font-weight:800;letter-spacing:-.5px}
 .logo span{color:var(--ac)}
 .hdr-right{display:flex;align-items:center;gap:12px}
-.live-badge{display:flex;align-items:center;gap:5px;
-  background:var(--ac2);border:1px solid var(--ac3);
-  border-radius:20px;padding:4px 10px;font-size:11px;font-weight:700;color:var(--ac)}
-.live-dot{width:6px;height:6px;border-radius:50%;background:var(--ac);
-  animation:pulse 1.5s ease-in-out infinite}
 .clock{font-size:12px;color:var(--mu2);font-variant-numeric:tabular-nums;font-weight:600}
-.ws-indicator{display:flex;align-items:center;gap:4px;font-size:10px;font-weight:700}
-.ws-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
-.ws-dot.connected{background:#22c55e;animation:pulse 2s infinite}
-.ws-dot.connecting{background:#f59e0b;animation:pulse 0.8s infinite}
-.ws-dot.disconnected{background:#ef4444}
+.ws-indicator{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;white-space:nowrap;color:#f59e0b}
+.ws-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;background:currentColor}
+.ws-indicator.on{color:#fff}.ws-indicator.on .ws-dot{background:#22c55e}
+.ws-indicator.off{color:#ef4444}
+.ws-indicator.re .ws-dot{animation:pulse .8s infinite}
 
 /* STATS BAR */
 .stats{display:flex;gap:0;overflow-x:auto;

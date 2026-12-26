@@ -404,4 +404,6 @@ global.wsBroadcast = function (type, payload) {
 
 // Semn de viață la 10s: clientul declară conexiunea moartă după >35s fără NICIUN mesaj
 // (control frame-urile ping/pong nu sunt vizibile în JS-ul din browser).
-setInterval(() => { global.wsBroadcast('TICK', { ts: Date.now() }); }, 10000);
+// live = ultima listă live primită de la API; veche de peste un minut → antetul spune „Scoruri vechi”.
+const STARTED = Date.now();
+setInterval(() => { global.wsBroadcast('TICK', { ts: Date.now(), live: global.lastLiveData?.ts || STARTED }); }, 10000);
