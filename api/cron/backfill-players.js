@@ -15,7 +15,8 @@
 // care fallback-ul score7 (calcStrSeason) și pagina de echipă o folosesc deja.
 
 import { query } from '../db.js';
-import { fetchApiFootball } from '../utils/fetch-api.js';
+import { fetchApiFootball, hasErrors } from '../utils/fetch-api.js';
+import { gateState } from '../utils/api-gate.js';
 import { writeToCazarma } from '../utils/cazarma.js';
 import { hasMarker, setMarker } from '../utils/markers.js';
 
@@ -76,8 +77,9 @@ export async function collectTeamSeason(teamId, season) {
   let any = false;
   let page = 1;
   while (true) {
-    const r = await fetchApiFootball(`/players?team=${teamId}&season=${season}&page=${page}`);
+    const r = await fetchApiFootball(`/players?team=${teamId}&season=${season}&page=${page}`, { prio: 2, stop: () => stopFlag });
     const d = await r.json();
+    if (hasErrors(d.errors)) throw Object.assign(new Error('API: ' + JSON.stringify(d.errors).slice(0, 200)), { halt: !!(d.errors.plan || d.errors.token || d.errors.access || d.errors.requests) });   // refuz ≠ „fără date”
     const totalPages = d.paging?.total || 1;
     await writeToCazarma('backfill-players', `/players?team=${teamId}&season=${season}&page=${page}`, teamId, d).catch(() => {});
 
@@ -127,25 +129,23 @@ export async function collectTeamSeason(teamId, season) {
 async function runLoop() {
   running = true; stopFlag = false;
   state.running = true; state.startedAt = new Date().toISOString();
-  state.inserted = 0; state.teamsDone = 0; state.noData = 0;
+  state.error = null; state.inserted = 0; state.teamsDone = 0; state.noData = 0;
 
   try {
     // Lista = GOLUL real: o intrare per echipă (team_id + sezonul ei cel mai recent jucat).
     const work = await teamsGap();
     state.teamsTotal = work.length;
 
-    // Resume: index salvat (continuă de unde a rămas).
-    let startIdx = parseInt(await getSetting('backfill_players_idx') || '0', 10);
-    if (isNaN(startIdx) || startIdx >= work.length) startIdx = 0;
-
-    for (let i = startIdx; i < work.length; i++) {
+    // Mereu de la început: lista are DOAR echipele care încă n-au jucători (cele terminate au ieșit din ea, cele fără date
+    // la API au marcaj). Un loc salvat pe o listă care se scurtează sărea peste echipe nefăcute.
+    for (let i = 0; i < work.length; i++) {
       if (stopFlag) break;
       const { season, teamId } = work[i];
       state.season = season; state.teamIdx = i; state.lastTeam = teamId;
 
       // no_data marker: sări echipele deja marcate fără date (idempotent) — api_markers.
       const ndRef = `${teamId}:${season}`;
-      if (await hasMarker('no_data:players', ndRef)) { state.teamsDone++; await setSetting('backfill_players_idx', String(i + 1)); continue; }
+      if (await hasMarker('no_data:players', ndRef)) { state.teamsDone++; continue; }
 
       try {
         const n = await collectTeamSeason(teamId, season);
@@ -153,10 +153,11 @@ async function runLoop() {
         else { state.inserted += n; }
       } catch (e) {
         // eroare tranzitorie (rate-limit etc.) — NU marca no_data, reia data viitoare.
+        if (e.stopped) break;
         console.error(`[backfill-players] team ${teamId} season ${season}: ${e.message}`);
+        if (e.halt) { state.error = e.message; break; }
       }
       state.teamsDone++;
-      await setSetting('backfill_players_idx', String(i + 1));
       await sleep(250);
 
       // Log progres periodic în cron_logs (la fiecare 50 echipe).
@@ -165,8 +166,6 @@ async function runLoop() {
       }
     }
 
-    // Terminat complet → resetează indexul pt o rulare viitoare curată.
-    if (!stopFlag) await setSetting('backfill_players_idx', '0');
     await logCron('success', `DONE ${state.teamsDone}/${state.teamsTotal} inserted:${state.inserted} noData:${state.noData}${stopFlag ? ' (stopped)' : ''}`);
   } catch (e) {
     await logCron('error', e.message);
@@ -180,15 +179,11 @@ export default async function handler(req, res) {
   const action = (req.query?.action || '').toLowerCase();
 
   if (action === 'status') {
-    return res.status(200).json({ ok: true, ...state });
+    return res.status(200).json({ ok: true, ...state, gate: gateState() });
   }
   if (action === 'stop') {
     stopFlag = true;
     return res.status(200).json({ ok: true, stopping: true });
-  }
-  if (action === 'reset') {
-    await setSetting('backfill_players_idx', '0');
-    return res.status(200).json({ ok: true, reset: true });
   }
 
   // START (default)

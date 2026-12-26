@@ -1,6 +1,6 @@
-// api/utils/fetch-api.js — helper global pentru API-Football cu 429 handling
-
+// api/utils/fetch-api.js — cererile spre API-Football, prin poarta cu priorități (api-gate.js)
 import { noteCall, noteFail, noteApiErrors } from './api-watch.js';
+import { gate, noteHeaders, noteLimited, noteDayOver } from './api-gate.js';
 
 const BASE = 'https://v3.football.api-sports.io';
 
@@ -11,43 +11,45 @@ function apiKey() {
 }
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+export const hasErrors = e => !!e && (Array.isArray(e) ? e.length > 0 : typeof e === 'object' ? Object.keys(e).length > 0 : true);
 
 /**
- * Fetch helper cu retry pe 429 (rate-limit).
  * @param {string} url  — URL complet sau cale relativă (ex: /fixtures?live=all)
- * @param {object} options — fetch options (headers suplimentare etc.)
+ * @param {object} options — opțiuni fetch + prio (0 live/bot, 1 normal, 2 backfill) + stop (funcție: renunță din coadă)
  * @returns {Promise<Response>}
+ * API-ul refuză fie cu 429, fie cu HTTP 200 + errors.rateLimit. Ambele se reîncearcă aici: înainte, al doilea fel ajungea
+ * la joburi ca „nu există date”.
  */
 export async function fetchApiFootball(url, options = {}) {
   const fullUrl = url.startsWith('http') ? url : `${BASE}${url}`;
-  const headers = {
-    'x-apisports-key': apiKey(),
-    ...(options.headers || {}),
-  };
+  const { prio = /[?&](live|ids)=/.test(fullUrl) ? 0 : 1, stop, ...opt } = options;
+  const headers = { 'x-apisports-key': apiKey(), ...(opt.headers || {}) };
+  const waits = prio === 0 ? [1_000, 2_000] : [5_000, 20_000, 60_000];
 
   noteCall();
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; ; attempt++) {
     try {
-      const res = await fetch(fullUrl, { ...options, headers });
-
-      if (res.status === 429) {
-        const wait = attempt === 0 ? 30_000 : 60_000;
-        console.warn(`[fetchApiFootball] 429 attempt ${attempt + 1}, waiting ${wait / 1000}s — ${fullUrl}`);
-        await sleep(wait);
-        continue;
+      await gate(prio, stop);
+      const res = await fetch(fullUrl, { ...opt, headers });
+      noteHeaders(res.headers);
+      let limited = res.status === 429, data;
+      if (!limited) {
+        if (!res.ok) throw new Error(`HTTP ${res.status} — ${fullUrl}`);
+        data = await res.json();
+        limited = !!data?.errors?.rateLimit;
+        if (data?.errors?.requests) noteDayOver();
       }
-
-      if (!res.ok) throw new Error(`HTTP ${res.status} — ${fullUrl}`);
-      // Refuzurile vin cu HTTP 200 + `errors`: le notăm când jobul citește răspunsul.
-      const json = res.json.bind(res);
-      res.json = async () => { const d = await json(); noteApiErrors(d?.errors); return d; };
-      return res;
+      if (!limited) {
+        noteApiErrors(data?.errors);
+        res.json = async () => data;
+        return res;
+      }
+      noteLimited();
+      throw new Error(`prea multe cereri pe minut — ${fullUrl}`);
     } catch (e) {
-      if (attempt === 2) { noteFail(e.message); throw e; }
-      await sleep(5_000);
+      if (e.stopped || opt.signal?.aborted) throw e;
+      if (attempt >= waits.length) { noteFail(e.message); throw e; }
+      await sleep(waits[attempt]);
     }
   }
-
-  noteFail('HTTP 429 — prea multe cereri');
-  throw new Error(`fetchApiFootball: all retries exhausted — ${fullUrl}`);
 }

@@ -102,12 +102,12 @@ var PAGES = {
     view: function (a) {
       var b = a[0], p = a[1], tg = b.target;
       return title('Date') + sec('Tabele', row({ t: 'Prospețime', s: 'ultima scriere în fiecare tabel', go: 'tabele' }) + row({ t: 'Mărime', s: 'câte rânduri și cât loc ocupă', go: 'marime' })) +
-        sec('Meciuri istorice', b.running ?
-          row({ t: b.stopping ? 'Se oprește…' : tg ? 'Rulează doar ' + [tg.leagueId ? 'liga ' + tg.leagueId : '', tg.season ? 'sezonul ' + tg.season : ''].filter(Boolean).join(', ') : 'Rulează', d: 'running', s: ((b.currentLeague && (b.currentLeague.name || 'liga ' + b.currentLeague.id)) || '') + ' ' + b.currentSeason + ' · meciul ' + b.currentFixtureIndex + ' din ' + b.totalFixtures + (b.speedPerMin ? ' · ' + b.speedPerMin + '/min' : ''), b: ['Oprește', 'bfstop', 'y'] }) + (tg ? '' : bar(b.progressPct)) :
-          row({ t: 'Toate ligile', s: b.completedLeagues ? pct(b.progressPct) + ' parcurs, continuă de unde a rămas' : 'de la început', b: ['Pornește', 'bf'] }) +
+        sec('Backfill meciuri', b.running ?
+          row({ t: b.stopping ? 'Se oprește…' : tg ? 'Rulează doar ' + [tg.leagueId ? 'liga ' + tg.leagueId : '', tg.season ? 'sezonul ' + tg.season : ''].filter(Boolean).join(', ') : 'Rulează', d: 'running', s: ((b.currentLeague && (b.currentLeague.name || 'liga ' + b.currentLeague.id)) || '') + ' ' + b.currentSeason + ' · meciul ' + b.currentFixtureIndex + ' din ' + b.totalFixtures + (b.speedPerMin ? ' · ' + b.speedPerMin + '/min' : ''), e: b.gate && b.gate.block && 'Așteaptă: ' + b.gate.block, ec: 'w', b: ['Oprește', 'bfstop', 'y'] }) + (tg ? '' : bar(b.progressPct)) :
+          row({ t: 'Toate ligile', s: b.completedLeagues ? pct(b.progressPct) + ' parcurs, continuă de unde a rămas' : 'de la început', e: b.halted && 'S-a oprit singur: ' + b.halted, b: ['Pornește', 'bf'] }) +
           '<div class="in"><input id="bl" inputmode="numeric" placeholder="ID ligă" aria-label="ID ligă"><input id="bs" inputmode="numeric" placeholder="Sezon" aria-label="Sezon"></div><div class="bs"><button class="b" data-a="bf1">Doar liga sau sezonul scris</button></div>') +
-        sec('Jucători', p.running ? row({ t: 'Rulează', d: 'running', s: num(p.teamsDone) + ' din ' + num(p.teamsTotal) + ' echipe · ' + num(p.inserted) + ' jucători', b: ['Oprește', 'bpstop', 'y'] }) + bar(p.teamsTotal ? p.teamsDone / p.teamsTotal * 100 : 0) :
-          row({ t: 'Echipele fără jucători', s: p.teamsDone ? 'ultima rulare: ' + num(p.teamsDone) + ' din ' + num(p.teamsTotal) + ' echipe' : 'continuă de unde a rămas', b: ['Pornește', 'bp'] }) + row({ t: 'Ia-o de la capăt', s: 'data viitoare pornește de la prima echipă', b: ['Resetează', 'bpreset', 'y'] })) +
+        sec('Backfill jucători', p.running ? row({ t: 'Rulează', d: 'running', s: num(p.teamsDone) + ' din ' + num(p.teamsTotal) + ' echipe · ' + num(p.inserted) + ' jucători', e: p.gate && p.gate.block && 'Așteaptă: ' + p.gate.block, ec: 'w', b: ['Oprește', 'bpstop', 'y'] }) + bar(p.teamsTotal ? p.teamsDone / p.teamsTotal * 100 : 0) :
+          row({ t: 'Echipele fără jucători', s: p.teamsDone ? 'ultima rulare: ' + num(p.teamsDone) + ' din ' + num(p.teamsTotal) + ' echipe' : 'doar cele care mai lipsesc', e: p.error, b: ['Pornește', 'bp'] })) +
         sec('O singură echipă', row({ t: 'Caută și extrage', s: 'jucători, meciuri, clasamente', go: 'echipa' }));
     } },
   tabele: { nav: 'date', up: 'date', slow: 'Verific tabelele, durează câteva secunde…',
@@ -247,7 +247,6 @@ var ACT = {
   bfstop: function () { api('/api/backfill/stop', 'POST').then(function () { toast('Se oprește după meciurile în lucru'); again(); }).catch(oops); },
   bp: function () { cmd(['Pornești colectarea jucătorilor?', 'Doar echipele cărora le lipsesc. Consumă cereri API.', 'Pornește'], post('/api/admin/backfill-players'), 'A pornit'); },
   bpstop: function () { api('/api/admin/backfill-players?action=stop', 'POST').then(function () { toast('Se oprește după echipa în lucru'); again(); }).catch(oops); },
-  bpreset: function () { cmd(['O iei de la capăt?', 'Jucătorii deja salvați rămân. Doar locul unde a rămas se pierde.', 'Resetează', 'y'], post('/api/admin/backfill-players?action=reset'), 'Data viitoare pornește de la prima echipă'); },
   find: function () {
     var q = $('tq').value.trim(), box = $('tr'); if (q.length < 2) return toast('Scrie cel puțin 2 caractere', 'w');
     if (/^\d+$/.test(q)) return void (box.innerHTML = row({ t: 'Echipa cu ID ' + q, b: ['Extrage', 'team', '', q] }));

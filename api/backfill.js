@@ -5,7 +5,8 @@
 import { query } from './db.js';
 import { ALLOWED_LEAGUE_IDS } from './leagues.js';
 import { calcPlayerScore } from './calc-utils.js';
-import { fetchApiFootball } from './utils/fetch-api.js';
+import { fetchApiFootball, hasErrors } from './utils/fetch-api.js';
+import { gateState } from './utils/api-gate.js';
 import { setMarker, hasMarker, isMarkerFresh, markersForKind, ensureMarkerTable } from './utils/markers.js';
 import { isAllowedLeague } from './utils/league-filter.js';
 
@@ -35,7 +36,7 @@ function apiKey()  {
 // + scanner live rulează simultan.
 let _dbActive = 0;
 const _dbQueue = [];
-const DB_MAX = 8;
+const DB_MAX = 4;   // era 8: baza rămâne liberă pentru live
 function dbAcquire() {
   return new Promise(resolve => {
     if (_dbActive < DB_MAX) { _dbActive++; resolve(); }
@@ -82,6 +83,7 @@ let currentLeagueId   = null;
 let currentSeason     = null;
 let totalFixtures     = 0;
 let totalProcessed    = 0;   // FIX1: contor cumulativ fixture-uri procesate (sesiune)
+let halt              = null; // motivul pentru care s-a oprit singur (plan expirat, cheie)
 let target            = null; // rulare țintită: {leagueId, season} — doar acea ligă și/sau acel sezon
 let _startTs          = 0;   // FIX6: pentru viteză (fixture/min)
 
@@ -173,7 +175,7 @@ async function fetchWithBackoff(endpoint, maxRetries = 4) {
   await _semAcquire();
   try {
     for (let i = 0; i < maxRetries; i++) {
-      const res = await fetchApiFootball(endpoint);
+      const res = await fetchApiFootball(endpoint, { prio: 2, stop: stopping });
       apiUsedToday++;
 
       if (apiUsedToday % 20 === 0) {
@@ -189,11 +191,18 @@ async function fetchWithBackoff(endpoint, maxRetries = 4) {
   }
 }
 
+// Un refuz al API-ului NU înseamnă „meciul nu are date”: aruncă eroare, ca meciul să nu fie marcat no_data și sărit definitiv.
 async function apiFetch(endpoint) {
-  const res = await fetchWithBackoff(endpoint);
-  if (!res) return { response: [] };
-  return res.json();
+  for (;;) {
+    const res = await fetchWithBackoff(endpoint);
+    const d = res ? await res.json() : { errors: ['fără răspuns'] };
+    if (!hasErrors(d.errors)) return d;
+    if (d.errors.requests) { await sleep(5_000); continue; }   // cota zilei: poarta ține backfill-ul până se reînnoiește
+    if (d.errors.plan || d.errors.token || d.errors.access) halt = JSON.stringify(d.errors).slice(0, 200);
+    throw new Error('API: ' + JSON.stringify(d.errors).slice(0, 200));
+  }
 }
+const stopping = () => stopFlag || !!halt;
 
 // ── Collect functions ──────────────────────────────────────────────────────────────────
 
@@ -443,7 +452,7 @@ async function processLeagueSeason(leagueId, season, si, li, startFi) {
     const leagueName = fixtures[0]?.league?.name;
     if (!isAllowedLeague(leagueName, leagueId, ALLOWED_LEAGUE_IDS)) {
       log(`SKIP: ligă neautorizată ${leagueId} ${leagueName || '(fără nume)'}`);
-      return;
+      return true;
     }
   }
 
@@ -466,13 +475,13 @@ async function processLeagueSeason(leagueId, season, si, li, startFi) {
   const cutoff = new Date('2010-01-01');
   let fi = startFi;
   while (fi < fixtures.length) {
-    if (stopFlag) {
+    if (stopping()) {
       await savePosition(si, li, fi);
       await query(
         `UPDATE backfill_progress SET current_fixture_index=$1 WHERE league_id=$2`,
         [fi, leagueId]
       ).catch(() => {});
-      return;
+      return false;
     }
 
     const conc  = currentConcurrency();
@@ -520,6 +529,7 @@ async function processLeagueSeason(leagueId, season, si, li, startFi) {
       totalProcessed++;
     }));
 
+    if (stopping()) continue;   // batch întrerupt: rămâne de refăcut, iar bucla salvează locul
     fi += conc;
     await savePosition(si, li, Math.min(fi, fixtures.length));
   }
@@ -531,6 +541,7 @@ async function processLeagueSeason(leagueId, season, si, li, startFi) {
      SET current_fixture_index=$1, total_fixtures=$2 WHERE league_id=$3`,
     [fixtures.length, fixtures.length, leagueId]
   ).catch(() => {});
+  return true;
 }
 
 // ── Core: main loop ──────────────────────────────────────────────────────────────────────────────
@@ -546,7 +557,7 @@ async function runBackfillLoop(startSi, startLi, startFi) {
 
       for (let li = firstLi; li < LEAGUE_IDS.length; li++) {
         if (target?.leagueId && LEAGUE_IDS[li] !== target.leagueId) continue;
-        if (stopFlag) {
+        if (stopping()) {
           await savePosition(si, li, 0);
           log(`Stopped at season ${season}, league ${LEAGUE_IDS[li]}`);
           return;
@@ -561,16 +572,18 @@ async function runBackfillLoop(startSi, startLi, startFi) {
 
         if (li % 10 === 0) await savePosition(si, li, currentFixtureIdx);
 
+        let done = false;
         try {
-          await processLeagueSeason(
+          done = await processLeagueSeason(
             leagueId, season, si, li,
             (si === startSi && li === startLi) ? startFi : 0
           );
         } catch (e) {
           log(`Error season ${season} league ${leagueId}: ${e.message}`);
+          if (stopping()) await savePosition(si, li, currentFixtureIdx);
         }
-
-        if (stopFlag) { await savePosition(si, li + 1, 0); return; }
+        // Oprit la mijlocul ligii: locul e deja salvat (înainte se sărea la liga următoare).
+        if (stopping()) { if (done) await savePosition(si, li + 1, 0); return; }
       }
     }
 
@@ -624,6 +637,7 @@ export async function startBackfill(opts = {}) {
   const optSeason = opts.season ? Number(opts.season) : null;
   if (opts.leagueId && !LEAGUE_IDS.includes(optLeague)) return { error: `Liga ${opts.leagueId} nu e în lista aprobată` };
   if (opts.season && !SEASONS.includes(optSeason)) return { error: `Sezonul ${opts.season} nu există (${SEASONS[SEASONS.length - 1]}–${SEASONS[0]})` };
+  halt = null;
   running = true;   // înainte de primul await: două apăsări rapide nu pornesc două rulări
   target  = optLeague || optSeason ? { leagueId: optLeague, season: optSeason } : null;
 
@@ -744,6 +758,8 @@ export async function getBackfillStatus() {
   return {
     running,
     stopping:            running && stopFlag,
+    halted:              halt,
+    gate:                gateState(),
     target,
     currentLeague:       lid ? { id: lid, name: leagueName } : null,
     currentSeason:       season,

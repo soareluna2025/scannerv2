@@ -9,6 +9,7 @@
 // scan.js rămâne neschimbat (disponibil manual la /api/cron/scan).
 
 import { query } from '../db.js';
+import { gate, noteHeaders, noteLimited } from '../utils/api-gate.js';
 import { warnCatch } from '../utils/warn.js';
 import { logPrediction } from '../log-prediction.js';
 import { ALLOWED_LEAGUE_IDS } from '../leagues.js';
@@ -56,14 +57,13 @@ async function fetchWithRetry(path, maxRetries = 2) {
   const headers = { 'x-apisports-key': FOOTBALL_KEY };
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
-      const r = await fetch(url, { headers });
-      if (r.status === 429) {
-        const wait = attempt === 0 ? 30_000 : 60_000;
-        log(`fetchWithRetry 429 on ${path} — waiting ${wait / 1000}s`);
-        await sleep(wait);
-        continue;
-      }
+      await gate(path.includes('live=') ? 0 : 1);   // scorurile live trec mereu; statisticile live, înaintea backfill-ului, fără vârfuri
+      const r = await fetch(url, { headers, signal: AbortSignal.timeout(10_000) });
+      noteHeaders(r.headers);
+      // Limita pe minut: backfill-ul se oprește (noteLimited), live-ul reîncearcă după 2 s, nu după 30–60 s.
+      if (r.status === 429) { noteLimited(); throw new Error('HTTP 429'); }
       const d = await r.json();
+      if (d?.errors?.rateLimit) noteLimited();
       // API-Football întoarce 200 + {errors:{...}, response:[]} la rate-limit/eroare internă.
       // Înainte = „0 meciuri live" → scanner-ul trimitea removal pentru TOATE meciurile (ecran gol).
       const errs = d && d.errors;
@@ -138,9 +138,11 @@ async function getFormGoals(teamId, isHome) {
 }
 
 async function apiFetch(path) {
+  await gate(1);
   const r = await fetch(`https://v3.football.api-sports.io${path}`, {
     headers: { 'x-apisports-key': FOOTBALL_KEY },
   });
+  noteHeaders(r.headers);
   const d = await r.json();
   return d.response || [];
 }
@@ -1052,10 +1054,14 @@ export function startScanner() {
   loadFreezeState();   // [P03] reîncarcă starea de îngheț salvată → restart-proof
 
   // Wrappers care respecta scannerPaused
-  function runIfActive(fn, name) {
+  // max = câte treceri pot fi în lucru odată: când serverul e încet, trecerile nu se mai adună una peste alta.
+  function runIfActive(fn, name, max = 1) {
+    let active = 0;
     return async function() {
-      if (getScannerPaused()) return;
+      if (getScannerPaused() || active >= max) return;
+      active++;
       try { await fn(); } catch (e) { console.error(`[scanner/${name}]`, e.message); }
+      finally { active--; }
     };
   }
 
@@ -1070,7 +1076,7 @@ export function startScanner() {
   // FIX 2: scanLiveStats la 10s (statistici xG/pose/SOT mai proaspete).
   //        Cost: ~20 meciuri × 6 calls/min × 60 min × 24h ≈ 173k/zi.
   //        Total scanner ~216k/zi din 300k (72%) — sustenabil.
-  setInterval(runIfActive(scanLive10s,    'live10s'),     2_000);
+  setInterval(runIfActive(scanLive10s,    'live10s', 3),  2_000);
   setInterval(runIfActive(scanLiveStats,  'liveStats'),  10_000);
   setInterval(runIfActive(scanPreMatch,   'preMatch'),  3_600_000);
 
