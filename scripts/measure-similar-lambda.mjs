@@ -41,15 +41,19 @@ function scale(p, k, f) {
   if (mu == null) { let lo = 1e-6, hi = 15; for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; tailP(m, k) < p ? lo = m : hi = m; } cache.set(key, mu = (lo + hi) / 2); }
   return tailP(mu * f, k);
 }
-const M = ['acum', 'λ 50%', 'λ 75%', 'λ 100%', 'liga 100%'];
+// Reperul „centrat”: λ mediu al meciurilor din PRIMA jumatate a perioadei; se judeca pe a DOUA (sectiunea 6), unde nu a fost folosit.
+const order = T.map(x => new Date(x.l.match_date).getTime()).sort((a, b) => a - b), mid = order[Math.floor(order.length / 2)];
+const E1 = T.filter(x => new Date(x.l.match_date).getTime() < mid), mean = f => E1.reduce((s, x) => s + f(x), 0) / E1.length;
+const rT = mean(x => x.l.lh + x.l.la), rH = mean(x => x.l.lh), rA = mean(x => x.l.la);
+console.log(`Reper λ din prima jumatate (${E1.length} meciuri, pana la ${new Date(mid).toISOString().slice(0, 10)}): ${rT.toFixed(2)} = ${rH.toFixed(2)} + ${rA.toFixed(2)}`);
+const M = ['acum', 'λ50 vechi', 'λ50 centr', 'λ75 centr', 'λ100 centr'];
 function preds(x, h, a, mk, m) {
   const p0 = H[h + '-' + a]?.[mk]?.[m - 1]; if (p0 == null) return null;
   const p = Math.min(0.995, Math.max(0.005, p0 / 100));
-  let f, k;
-  if (mk === 'gg') { k = 1; f = !h && !a ? (x.l.lh + x.l.la) / avg : !h ? x.l.lh / aH : x.l.la / aA; }
-  else { k = Number(mk[4]) - h - a + 1; f = (x.l.lh + x.l.la) / avg; }
-  const c = lg.get(x.id), fl = c ? (c[1] + avg * 30) / (c[0] + 30) / avg : 1;
-  return [p, scale(p, k, f ** 0.5), scale(p, k, f ** 0.75), scale(p, k, f), scale(p, k, fl)];
+  let f, k, g;
+  if (mk === 'gg') { k = 1; g = !h && !a ? (x.l.lh + x.l.la) / rT : !h ? x.l.lh / rH : x.l.la / rA; f = !h && !a ? (x.l.lh + x.l.la) / avg : !h ? x.l.lh / aH : x.l.la / aA; }
+  else { k = Number(mk[4]) - h - a + 1; g = (x.l.lh + x.l.la) / rT; f = (x.l.lh + x.l.la) / avg; }
+  return [p, scale(p, k, f ** 0.5), scale(p, k, g ** 0.5), scale(p, k, g ** 0.75), scale(p, k, g)];
 }
 const MIN = [15, 23, 30, 45, 60, 75], rows = [];
 T.forEach((x, i) => { for (const m of MIN) {
@@ -73,13 +77,21 @@ table('2) Inca un gol, pe trepte de λ', r => 'λ ' + (r.l < 2.5 ? '0 <2.5' : r.
 table('3) Inca doua goluri, pe trepte de λ', r => 'λ ' + (r.l < 2.5 ? '0 <2.5' : r.l < 2.9 ? '1 2.5-2.9' : r.l < 3.3 ? '2 2.9-3.3' : '3 3.3+'), rows.filter(r => r.t === 'inca 2'));
 table('4) Inca un gol, pe minut', r => 'min ' + r.m, rows.filter(r => r.t === 'inca 1'));
 // Diferenta fata de „acum”, cu marja ei: se trag la sorti MECIURI intregi (cazurile aceluiasi meci merg impreuna)
-const per = T.map(() => M.map(() => 0)), cnt = T.map(() => 0);
-for (const r of rows) { cnt[r.i]++; r.p.forEach((v, j) => { per[r.i][j] += (v - r.y) ** 2 - (r.p[0] - r.y) ** 2; }); }
+const late = T.map(x => new Date(x.l.match_date).getTime() >= mid);
 let seed = 7; const rnd = () => { let t = (seed = (seed + 0x6D2B79F5) | 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-console.log('\n5) Total, toate pietele: diferenta de Brier fata de „acum” (minus = mai bine), cu marja 95%');
-for (let j = 1; j < M.length; j++) {
-  const B = []; for (let b = 0; b < 1000; b++) { let s = 0, n = 0; for (let i = 0; i < T.length; i++) { const k = Math.floor(rnd() * T.length); s += per[k][j]; n += cnt[k]; } B.push(s / n); }
-  B.sort((a, b) => a - b); const all = per.reduce((s, v) => s + v[j], 0) / rows.length;
-  console.log(M[j].padEnd(12) + pad(all.toFixed(5), 10) + `   intre ${B[25].toFixed(5)} si ${B[974].toFixed(5)}`);
+function total(title, list) {
+  const per = new Map();
+  for (const r of list) { let v = per.get(r.i); if (!v) per.set(r.i, v = { n: 0, d: M.map(() => 0) }); v.n++; r.p.forEach((p, j) => { v.d[j] += (p - r.y) ** 2 - (r.p[0] - r.y) ** 2; }); }
+  const P = [...per.values()];
+  console.log('\n' + title + ` (${P.length} meciuri)`);
+  for (let j = 1; j < M.length; j++) {
+    const B = []; for (let b = 0; b < 1000; b++) { let s = 0, n = 0; for (let i = 0; i < P.length; i++) { const x = P[Math.floor(rnd() * P.length)]; s += x.d[j]; n += x.n; } B.push(s / n); }
+    B.sort((a, b) => a - b);
+    console.log(M[j].padEnd(12) + pad((P.reduce((s, v) => s + v.d[j], 0) / list.length).toFixed(5), 10) + `   intre ${B[25].toFixed(5)} si ${B[974].toFixed(5)}`);
+  }
 }
+total('5) Total: diferenta de Brier fata de „acum” (minus = mai bine), marja 95%', rows);
+const R2 = rows.filter(r => late[r.i]);
+total('6) DOAR a doua jumatate (reperul nu a vazut aceste meciuri)', R2);
+table('7) A doua jumatate, pe piata', r => r.t, R2);
 await db.end();
