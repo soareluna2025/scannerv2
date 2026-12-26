@@ -19,8 +19,9 @@ function load(){
     redraw();live();
   }).catch(function(){});
 }
-// Butonul de pe cartonașele live se redesenează odată cu lista lor.
-function live(){try{if(typeof renderMatches==='function'&&typeof ST!=='undefined'&&ST.connected)renderMatches();}catch(e){}}
+// Butonul e doar în PolyMarket și Preferate (cerut de Vlad, 26.12.2026); se redesenează acolo când se schimbă lista.
+function seen(i){var t=document.getElementById(i);return !!t&&t.classList.contains('active');}
+function live(){try{if(seen('tab-poly'))renderPoly();if(seen('tab-fav'))renderFavs();}catch(e){}}
 function api(method,url,body){
   var k=ls('aloha_cal_key')||ls('aloha_admin_key');
   if(!k){k=(window.prompt('Cheie de acces (o singură dată pe acest dispozitiv):')||'').trim();if(!k)return Promise.resolve(null);ls('aloha_cal_key',k);}
@@ -51,7 +52,7 @@ function send(){
     if(!j.configured)say('Salvat. Serviciul extern nu e configurat încă (lipsesc URL-ul și tokenul), deci nu pleacă nimic.');
   });});
 }
-// ── Meci deja început: buton pe cartonașul live, doar la 0–0, fără roșu și cu Polymarket ──
+// ── Meci deja început: buton în PolyMarket și Preferate, doar la 0–0, fără roșu și cu Polymarket ──
 function liveBtn(m,reds){
   var f=m.fixture||{},s=f.status&&f.status.short,g=m.goals||{},x=SENT[f.id],ok=['1H','HT','2H'].indexOf(s)>=0&&!(g.home||0)&&!(g.away||0)&&!reds&&(window._pmLinks||{})[f.id];
   if(!ok)return '';
@@ -217,6 +218,6 @@ window.txm={liveBtn:liveBtn,sendLive:sendLive,setAuto:setAuto,pickMin:pickMin,pi
 var od=window.dpOpen;
 if(typeof od==='function')window.dpOpen=function(){TAB='all';var r=od.apply(this,arguments);load();return r;};
 setInterval(function(){var ov=document.getElementById('dp-overlay');if(ov&&ov.classList.contains('open')&&!document.hidden&&!busy)load();},15000);
-setInterval(function(){if(!document.hidden&&!busy&&typeof ST!=='undefined'&&ST.connected)load();},60000);   // starea butoanelor de pe LIVE
+setInterval(function(){if(!document.hidden&&!busy&&(seen('tab-poly')||seen('tab-fav')))load();},60000);   // starea butoanelor din PolyMarket și Preferate
 load();
 })();

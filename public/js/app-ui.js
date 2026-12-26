@@ -430,9 +430,9 @@ function buildLiveLeagueRow(group){
     +'<svg class="league-group-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>';
   return {html:h,collapsed:collapsed};
 }
-function liveCard(m){
+function liveCard(m,bot){
   var f=m.fixture.id,on=isFav(f);
-  return lvCardHtml(m,'<button type="button" class="star-btn'+(on?' active':'')+'" aria-label="Preferate" onclick="event.stopPropagation();toggleFav('+f+',this)">'+(on?'⭐':'☆')+'</button>');
+  return lvCardHtml(m,'<button type="button" class="star-btn'+(on?' active':'')+'" aria-label="Preferate" onclick="event.stopPropagation();toggleFav('+f+',this)">'+(on?'⭐':'☆')+'</button>',bot);
 }
 
 // Toggle expand/collapse + persistă în localStorage ('0'=expanded, altfel colasat).
@@ -555,7 +555,7 @@ function renderPoly(){
   }
   ms.sort(function(a,b){return new Date((b.fixture&&b.fixture.date)||0)-new Date((a.fixture&&a.fixture.date)||0);});   // ca în LIVE: cel mai recent început sus
   var html='<div class="lv-h"><b>'+ms.length+(ms.length===1?' meci live':' meciuri live')+'</b><small>pe Polymarket</small></div>';
-  ms.forEach(function(m){html+=liveCard(m);});
+  ms.forEach(function(m){html+=liveCard(m,true);});
   var pg=document.getElementById('page');var sy=pg?pg.scrollTop:0;
   list.innerHTML=html;
   if(pg)pg.scrollTop=sy;

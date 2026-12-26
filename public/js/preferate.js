@@ -5,14 +5,14 @@ var LV_ON=['1H','HT','2H','ET','BT','P','LIVE','INT'],LV_END=['FT','AET','PEN','
 var FAV_STAR='<svg width="20" height="20" viewBox="0 0 24 24" fill="#f5b83d" aria-hidden="true"><path d="M12 2.5l2.9 6.2 6.8.8-5 4.6 1.4 6.7L12 17.4l-6.1 3.4 1.4-6.7-5-4.6 6.8-.8z"/></svg>';
 function teamLine(t,n){return '<div class="tm-l"><span>'+tLogo(t||{name:n},22)+'</span><b>'+htmlEsc(n||'?')+'</b></div>';}
 // Cartonașul unui meci live. m = formatul API-Football; star = html-ul butonului din colț.
-function lvCardHtml(m,star){
+function lvCardHtml(m,star,bot){   // bot = cu butonul „Trimite la bot”: doar in PolyMarket si Preferate
   var f=m.fixture,st=f.status||{},t=m.teams||{},h=t.home||{},a=t.away||{},g=m.goals||{},hg=g.home||0,ag=g.away||0,el=st.elapsed||0,b=matchTimeBadge(st.short,el,st.extra),lg=m.league||{};
   var ng=liveGoalPct(m),lt=_lamV2Total(f.id),sl=(window._pmLinks||{})[f.id],pm=!!sl;
   var side=function(x){return '<div>'+tLogo(x,48)+'<b>'+htmlEsc(x.name||'?')+'</b></div>';};
   var red=function(id){var n=(m.events||[]).filter(function(e){return e.type==='Card'&&/Red|Second Yellow/.test(e.detail||'')&&e.team&&e.team.id===id;}).length;return n?'<i class="lv-red">'+(n>1?n:'')+'</i>':'';};
   return '<div class="lvk" onclick="mdOpen('+f.id+','+(h.id||0)+','+(a.id||0)+',this)"><div class="lv-top"><span>'+htmlEsc([lg.name,String(lg.country||'').replace(/-/g,' ')].filter(Boolean).join(' · '))+'</span>'+(pm?'<a href="'+pmUrl(sl)+'" target="_blank" rel="noopener" onclick="event.stopPropagation();return pmOpen(event,this)" class="pk-pm">'+PM_ICON+'Polymarket</a>':'')+(star||'')+'</div>'
     +'<div class="lv-m">'+side(h)+'<div class="lv-sc"><strong>'+red(h.id)+hg+' – '+ag+red(a.id)+'</strong><small style="color:'+b.c+'">'+(b.dot?'<i class="mdx-dot" style="background:'+b.c+'"></i>':'')+b.t+'</small></div>'+side(a)+'</div>'
-    +'<div class="lv-f"><div><small>Încă un gol</small><b'+(ng==null?'':' style="color:'+(ng>=80?'#22c55e':ng>=60?'#f59e0b':'#ff6b78')+'"')+'>'+(ng==null?'—':ng+'%')+'</b></div><div><small>Over '+(hg+ag)+'.5</small>'+(pm?_pmLivePx(f.id,hg+ag):'<b>—</b>')+'</div><div><small>λ înainte</small><b'+(lt==null?'':' style="color:'+(lt>=2.9?'#22c55e':'#f59e0b')+'"')+'>'+(lt==null?'—':lt.toFixed(2))+'</b></div></div>'+(window.txm&&txm.liveBtn?txm.liveBtn(m,red(h.id)||red(a.id)):'')+'</div>';
+    +'<div class="lv-f"><div><small>Încă un gol</small><b'+(ng==null?'':' style="color:'+(ng>=80?'#22c55e':ng>=60?'#f59e0b':'#ff6b78')+'"')+'>'+(ng==null?'—':ng+'%')+'</b></div><div><small>Over '+(hg+ag)+'.5</small>'+(pm?_pmLivePx(f.id,hg+ag):'<b>—</b>')+'</div><div><small>λ înainte</small><b'+(lt==null?'':' style="color:'+(lt>=2.9?'#22c55e':'#f59e0b')+'"')+'>'+(lt==null?'—':lt.toFixed(2))+'</b></div></div>'+(bot&&window.txm&&txm.liveBtn?txm.liveBtn(m,red(h.id)||red(a.id)):'')+'</div>';
 }
 (function(){
   var fx={},fxAt=0,fxKey='',cache={},cacheAt=0,liveAsk=0,ask=false,undo=null,last='';
@@ -80,7 +80,7 @@ function lvCardHtml(m,star){
       h+='<div class="fv-h"><div><b>'+l.length+(l.length===1?' meci salvat':' meciuri salvate')+'</b><small>'+[L.length?L.length+' live':'',N.length?N.length+(N.length===1?' urmează':' urmează'):'',D.length?D.length+(D.length===1?' terminat':' terminate'):''].filter(Boolean).join(' · ')+'</small></div>'
         +'<button type="button" data-copy aria-label="Copiază lista"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg></button><button type="button" data-del aria-expanded="'+ask+'" aria-label="Șterge din listă"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></div>';
       if(ask)h+='<div class="fv-a"><b>Ce ștergi?</b><div>'+(D.length?'<button type="button" data-rm="end">'+(D.length===1?'Meciul terminat':'Cele '+D.length+' terminate')+'</button>':'')+'<button type="button" class="r" data-rm="all">'+(l.length===1?'Meciul':'Toate '+l.length)+'</button><button type="button" data-del>Renunță</button></div></div>';
-      if(L.length)h+='<h3>Live</h3>'+L.map(function(x){var t=names(x[0]);return lvCardHtml(x[1].m,star(x[0].fid,t[0].name+' – '+t[1].name));}).join('');
+      if(L.length)h+='<h3>Live</h3>'+L.map(function(x){var t=names(x[0]);return lvCardHtml(x[1].m,star(x[0].fid,t[0].name+' – '+t[1].name),true);}).join('');
       var d=null;N.forEach(function(x){var k=x[1].ko?day0(x[1].ko):0;if(k!==d){d=k;h+='<h3>'+title(k)+'</h3>';}h+=next(x[0],x[1]);});
       if(D.length){
         var K=D.filter(function(x){return x[1].h!=null&&x[1].a!=null;}),g=K.filter(function(x){return Number(x[1].h)+Number(x[1].a)>0;}).length;
