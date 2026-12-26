@@ -5,14 +5,17 @@
 // apare sus în cartonaș, iar ora lui în „Detalii calcul”.
 (function(){
   var DEF={
-    po:{inv:'2500',buy:'85',sell:'99.99999',fx:'0.9348'},
-    cp:{cap:'250',tgt:'1000',buy:'90',sell:'99.9',fee:'5',fx:'0.9348',wk:'2',we:'1',re:'1'},
+    po:{inv:'2500',buy:'85',sell:'99.99999',fx:'0.9348',bm:'l',sm:'l'},
+    cp:{cap:'250',tgt:'1000',buy:'90',sell:'99.9',fx:'0.9348',bm:'l',sm:'l',wk:'2',we:'1',re:'1'},
     pr:{capital:'5000',coin:'AVAX',side:'long',lev:'3',entry:'6.5',exit:'11',fee:'0.05',funding:'0',mmr:'0.5'}
   };
   var KEYS={po:'pm_state_v1',cp:'cp_state_v1',pr:'ps_state_v1'};
   var MODE={poly:'po',cp:'cp',perp:'pr'},TABS=[['poly','Polymarket'],['cp','Compus'],['perp','Perpetuals']];
   var S={},mode='poly',open={},inited=false,rate=null,fx=null,fxAt=0;
+  // Comisionul Polymarket la sport (docs.polymarket.com/trading/fees, verificat 26.12.2026): îl plătește doar ordinul executat
+  // pe loc; ordinul limită care așteaptă în piață nu plătește nimic. Dacă Polymarket schimbă rata, se schimbă doar aici.
   var PM_FEE=0.05;
+  function rateOf(m){return m==='d'?PM_FEE:0;}
   function $(id){return document.getElementById(id);}
   function num(s){var v=parseFloat(String(s).replace(/\s/g,'').replace(',','.'));return isFinite(v)?v:0;}
   function fmt(d){return new Intl.NumberFormat('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});}
@@ -47,26 +50,25 @@
   }
   // fee = acțiuni × rată × p × (1−p); la cumpărare reținut în acțiuni, la vânzare scăzut din încasare.
   function calcPoly(){
-    var inv=num(S.po.inv),b=num(S.po.buy)/100,s=num(S.po.sell)/100,fx=num(S.po.fx);
+    var inv=num(S.po.inv),b=num(S.po.buy)/100,s=num(S.po.sell)/100,fx=num(S.po.fx),rb=rateOf(S.po.bm),rs=rateOf(S.po.sm);
     var shares0=b>0?inv/b:0;
-    var feeBuy=shares0*PM_FEE*b*(1-b);               // USDC
+    var feeBuy=shares0*rb*b*(1-b);               // USDC
     var shares1=b>0?shares0-feeBuy/b:0;
     var gross=shares1*s;
-    var feeSell=shares1*PM_FEE*s*(1-s);              // USDC
+    var feeSell=shares1*rs*s*(1-s);              // USDC
     var fin=gross-feeSell;
     var profit=fin-inv;
     return {inv:inv,fx:fx,shares0:shares0,shares1:shares1,feeBuy:feeBuy,feeSell:feeSell,
             fees:feeBuy+feeSell,gross:gross,fin:fin,profit:profit,roi:inv>0?profit/inv*100:0};
   }
-function ev(c,b,s,fee){var sh0=c/b,fb=sh0*fee*b*(1-b),sh1=sh0-fb/b,gr=sh1*s,fs=sh1*fee*s*(1-s),fin=gr-fs;return{fin:fin,profit:fin-c,fees:fb+fs};}
+function ev(c,b,s,rb,rs){var sh0=c/b,fb=sh0*rb*b*(1-b),sh1=sh0-fb/b,gr=sh1*s,fs=sh1*rs*s*(1-s),fin=gr-fs;return{fin:fin,profit:fin-c,fb:fb,fs:fs,fees:fb+fs};}
 function days(n,wk,we){if(n<=0)return 0;if(wk*4+we*3<=0)return -1;var d=new Date().getDay(),cum=0,k=0;while(cum<n&&k<36500){cum+=(d>=1&&d<=4)?wk:we;d=(d+1)%7;k++;}return cum>=n?k:-1;}
 function calcCp(){
-var c=num(S.cp.cap),t=num(S.cp.tgt),b=num(S.cp.buy)/100,s=num(S.cp.sell)/100,fee=num(S.cp.fee)/100,fx=num(S.cp.fx),wk=Math.max(0,Math.floor(num(S.cp.wk))),we=Math.max(0,Math.floor(num(S.cp.we))),re=S.cp.re==="1";
+var c=num(S.cp.cap),t=num(S.cp.tgt),b=num(S.cp.buy)/100,s=num(S.cp.sell)/100,fx=num(S.cp.fx),wk=Math.max(0,Math.floor(num(S.cp.wk))),we=Math.max(0,Math.floor(num(S.cp.we))),re=S.cp.re==="1";
 var r={ok:false,msg:"",n:null,fin:null,days:null};
 if(!(c>0)){r.msg="Capitalul inițial trebuie să fie mai mare ca 0.";return r;}
 if(!(b>0&&b<1)||!(s>0&&s<=1)){r.msg="Prețurile se introduc în cenți: cumpărare între 0 și 100, vânzare între 0 și 100.";return r;}
-if(fee<0||fee>1){r.msg="Comision invalid: introdu o valoare între 0 și 100.";return r;}
-var e=ev(c,b,s,fee),n=null;r.ok=true;r.e=e;r.c=c;r.fx=fx;r.roi=e.profit/c*100;
+var e=ev(c,b,s,rateOf(S.cp.bm),rateOf(S.cp.sm)),n=null;r.ok=true;r.e=e;r.c=c;r.fx=fx;r.roi=e.profit/c*100;
 if(t<=c){n=0;}else if(e.profit<=0){r.msg="La aceste prețuri pariul nu aduce profit: ținta nu poate fi atinsă.";}
 else if(re){n=Math.ceil(Math.log(t/c)/Math.log(e.fin/c)-1e-9);}else{n=Math.ceil((t-c)/e.profit-1e-9);}
 if(n!==null&&n>1e6){r.msg="Ținta necesită peste 1.000.000 de pariuri.";n=null;}
@@ -80,6 +82,17 @@ return r;}
   function inp(f,u,txt){return '<span class="sm-i"><input id="sm-'+f+'" data-f="'+f+'" type="text" '+(txt?'autocapitalize="characters"':'inputmode="decimal"')+' autocomplete="off">'+(u?'<i>'+u+'</i>':'')+'</span>';}
   function row(f,l,u,s,txt){return '<div class="sm-r">'+lab(l,s,f)+inp(f,u,txt)+'</div>';}
   function step(f,l){return '<div class="sm-r">'+lab(l,'',f)+'<button type="button" class="sm-b" data-st="'+f+'" data-d="-1" aria-label="'+l+': minus 1 cent">−</button>'+inp(f,'¢')+'<button type="button" class="sm-b" data-st="'+f+'" data-d="1" aria-label="'+l+': plus 1 cent">+</button></div>';}
+  // Felul ordinului, lipit de prețul lui: Limită (așteaptă în piață, 0 comision) sau Direct (pe loc, cu comision).
+  function price(k,f,l,m,ml){return '<div class="sm-o">'+step(k+'-'+f,l)+'<div class="sm-r"><label id="'+k+'-'+m+'-l">'+ml+'<small id="'+k+'-'+m+'-n"></small></label><span class="sm-g" role="group" aria-labelledby="'+k+'-'+m+'-l">'
+    +'<button type="button" data-om="'+k+'-'+m+'" data-v="l">Limită</button><button type="button" data-om="'+k+'-'+m+'" data-v="d">Direct</button></span></div></div>';}
+  function prices(k){return price(k,'buy','Cumperi la','bm','Cum cumperi')+price(k,'sell','Vinzi la','sm','Cum vinzi');}
+  function orders(k,fb,fs){
+    [['bm',fb],['sm',fs]].forEach(function(x){
+      var d=S[k][x[0]]==='d',v=num(S[k].fx)*x[1];
+      $(k+'-'+x[0]+'-n').textContent=!d?'0 comision':x[1]==null?'cu comision':'comision '+(v>0&&v<0.01?'sub 0,01\u00a0€':eur(v));
+      document.querySelectorAll('[data-om="'+k+'-'+x[0]+'"]').forEach(function(b){var on=(b.getAttribute('data-v')==='d')===d;b.className=on?(d?'on d':'on l'):'';b.setAttribute('aria-pressed',on);});
+    });
+  }
   function sel(f,l){var o='';for(var k=0;k<=10;k++)o+='<option>'+k+'</option>';return '<div class="sm-r">'+lab(l,'',f)+'<span class="sm-i"><select id="sm-'+f+'" data-f="'+f+'">'+o+'</select></span></div>';}
   function fold(id,l,body){return '<button type="button" class="sm-f" data-fold="'+id+'" aria-expanded="false"><b>'+l+'</b><em id="'+id+'-e"></em><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="sm-fb" id="'+id+'" hidden>'+body+'</div>';}
   function three(id,a){$(id).innerHTML=a.map(function(x){return '<div><small>'+x[0]+'</small><b'+(x[2]?' class="'+x[2]+'"':'')+'>'+x[1]+'</b></div>';}).join('');}
@@ -90,12 +103,12 @@ return r;}
   function build(){
     $('tab-sim').innerHTML='<div class="sm-tabs" role="group" aria-label="Tip simulator">'+TABS.map(function(t){return '<button type="button" data-mode="'+t[0]+'">'+t[1]+'</button>';}).join('')+'</div>'
       +'<div id="sm-poly">'+hero('po')
-        +row('po-inv','Investiție','USDC')+step('po-buy','Cumperi la')+step('po-sell','Vinzi la')
-        +fold('po-d','Detalii calcul','<div id="po-dl"></div><p class="sm-n">Comision = acțiuni × 5% × preț × (1 − preț); cel de cumpărare e reținut în acțiuni. „Ieși pe zero la” = cât de des trebuie să câștigi, dacă la pierdere rămâi fără toată suma. Nu include spread sau slippage, iar comisionul real Polymarket poate fi diferit.</p>')+'</div>'
+        +row('po-inv','Investiție','USDC')+prices('po')
+        +fold('po-d','Detalii calcul','<div id="po-dl"></div><p class="sm-n">Limită = ordinul așteaptă în piață până vine cineva la prețul tău: 0 comision, dar poate să nu se execute. Direct = pe loc: comision = acțiuni × 5% × preț × (1 − preț), regula Polymarket la sport; la cumpărare e scăzut din acțiuni. „Ieși pe zero la” = cât de des trebuie să câștigi, dacă la pierdere rămâi fără toată suma. La mize mari, Direct poate ieși mai scump: nu sunt destule acțiuni la același preț.</p>')+'</div>'
       +'<div id="sm-cp">'+hero('cp')+'<div class="sm-w" id="cp-w" hidden></div>'
-        +row('cp-cap','Pornești cu','USDC')+row('cp-tgt','Vrei să ajungi la','USDC')+step('cp-buy','Cumperi la')+step('cp-sell','Vinzi la')
+        +row('cp-cap','Pornești cu','USDC')+row('cp-tgt','Vrei să ajungi la','USDC')+prices('cp')
         +'<div class="sm-r">'+lab('Reinvestești profitul','','cp-re')+'<input class="sm-sw" id="sm-cp-re" data-f="cp-re" type="checkbox"></div>'
-        +fold('cp-s','Pariuri pe zi, comision',sel('cp-wk','Luni–Joi')+sel('cp-we','Vineri–Duminică')+row('cp-fee','Comision','%'))
+        +fold('cp-s','Pariuri pe zi',sel('cp-wk','Luni–Joi')+sel('cp-we','Vineri–Duminică'))
         +fold('cp-d','Detalii calcul','<div id="cp-dl"></div><p class="sm-n">Simulare teoretică: fiecare pariu e socotit câștigat, la prețurile introduse, fără spread, slippage sau execuții parțiale. Zilele se numără de azi, după câte pariuri faci pe zi.</p>')+'</div>'
       +'<div id="sm-perp">'+hero('pr')
         +'<div class="sm-r"><label>Direcție</label><span class="sm-g"><button type="button" data-side="long">Long</button><button type="button" data-side="short">Short</button></span></div>'
@@ -110,9 +123,10 @@ return r;}
   function drawPoly(){
     var b=num(S.po.buy),s=num(S.po.sell),ok=num(S.po.inv)>0&&b>0&&b<100&&s>0&&s<=100;
     $('po-k').innerHTML='Profit net <i>· '+fxTxt('po')+'</i>';
+    orders('po',null,null);
     alertBox('po-al',ok?'':'Investiția trebuie să fie peste 0, iar prețurile între 0 și 100 de cenți.');
     if(!ok){big('po-v','–');$('po-p').textContent='';three('po-3',[['Ieși pe zero la','–'],['Dacă pierzi','–'],['Comisioane','–']]);$('po-dl').innerHTML='';return;}
-    var r=calcPoly(),be=r.fin>0?100*r.inv/r.fin:Infinity;
+    var r=calcPoly();orders('po',r.feeBuy,r.feeSell);var be=r.fin>0?100*r.inv/r.fin:Infinity;
     big('po-v',plus(r.profit,eur(r.profit*r.fx)),r.profit>=0?'g':'r');
     $('po-p').innerHTML='<b class="'+(r.profit>=0?'g':'r')+'">'+plus(r.roi,neg(f2.format(r.roi)))+'%</b> · din '+f2.format(r.inv).replace(',00','')+' ajungi la '+usdc(r.fin);
     three('po-3',[['Ieși pe zero la',be<=100?f1.format(be)+'%':'nu se poate','a'],['Dacă pierzi',eur(-r.inv*r.fx),'r'],['Comisioane',eur(r.fees*r.fx)]]);
@@ -120,10 +134,10 @@ return r;}
     lines('po-dl',[fxLine('po'),['Acțiuni cumpărate',f4.format(r.shares0)],['Acțiuni după comision',f4.format(r.shares1)],['Valoare la vânzare',usdc(r.gross)],['Sold final',usdc(r.fin)],['Sold final în euro',eur(r.fin*r.fx)],['Profit net',usdc(r.profit)],['Comision cumpărare',usdc(r.feeBuy)],['Comision vânzare',usdc(r.feeSell)]]);
   }
   function drawCp(){
-    var r=calcCp();
+    var r=calcCp();orders('cp',r.ok?r.e.fb:null,r.ok?r.e.fs:null);
     $('cp-k').innerHTML='De la '+f2.format(num(S.cp.cap)).replace(',00','')+' la '+f2.format(num(S.cp.tgt)).replace(',00','')+' USDC <i class="l">'+fxTxt('cp')+'</i>';
     alertBox('cp-al',r.msg);
-    $('cp-s-e').textContent=S.cp.wk+' / '+S.cp.we+' · '+S.cp.fee+'%';
+    $('cp-s-e').textContent=S.cp.wk+' / '+S.cp.we;
     var w=$('cp-w');
     if(!r.ok){big('cp-v','–');$('cp-p').textContent='';w.hidden=true;three('cp-3',[['Pe primul pariu','–'],['Randament','–'],['Capital final','–']]);$('cp-dl').innerHTML='';return;}
     var n=r.n,tot=r.fin===null?null:(r.fin-r.c)*r.fx,c=r.e.profit>=0?'g':'r';
@@ -222,6 +236,7 @@ return r;}
     var f;
     if(b.hasAttribute('data-mode'))setMode(b.getAttribute('data-mode'));
     else if(b.hasAttribute('data-fold')){f=b.getAttribute('data-fold');open[f]=!open[f];folds();}
+    else if(b.hasAttribute('data-om')){f=b.getAttribute('data-om');S[f.slice(0,2)][f.slice(3)]=b.getAttribute('data-v');draw(f.slice(0,2));}
     else if(b.hasAttribute('data-side')){S.pr.side=b.getAttribute('data-side');draw('pr');}
     else if(b.hasAttribute('data-st')){
       f=b.getAttribute('data-st');var k=f.slice(0,2),n=f.slice(3);
@@ -237,9 +252,9 @@ return r;}
 
   // Pentru Generează: n pariuri câștigate la rând, cu profitul reinvestit, la valorile din Compus.
   window.psChain=function(n){
-    psInit();var c=num(S.cp.cap),b=num(S.cp.buy),s=num(S.cp.sell),fee=num(S.cp.fee)/100;
-    if(!(c>0&&b>0&&b<100&&s>0&&s<=100&&fee>=0&&fee<=1))return null;
-    return {cap:f2.format(c).replace(',00',''),buy:String(b).replace('.',','),sell:String(s).replace('.',','),fin:f2.format(c*Math.pow(ev(c,b/100,s/100,fee).fin/c,n))};
+    psInit();var c=num(S.cp.cap),b=num(S.cp.buy),s=num(S.cp.sell);
+    if(!(c>0&&b>0&&b<100&&s>0&&s<=100))return null;
+    return {cap:f2.format(c).replace(',00',''),buy:String(b).replace('.',','),sell:String(s).replace('.',','),fin:f2.format(c*Math.pow(ev(c,b/100,s/100,rateOf(S.cp.bm),rateOf(S.cp.sm)).fin/c,n))};
   };
   window.psMode=function(m){psInit();setMode(m);};
 
