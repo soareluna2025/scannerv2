@@ -22,16 +22,15 @@
 .sm-r{display:flex;align-items:center;gap:8px;min-height:60px;border-bottom:1px solid rgba(255,255,255,.08)}
 .sm-r label{flex:1;min-width:0;font-size:15px;font-weight:600;color:var(--tx)}
 .sm-r label small{display:block;margin-top:2px;font-size:12px;font-weight:500;color:var(--mu2)}
+/* Numerele stau în stânga câmpului, ca degetul mare drept să nu le acopere (cerut de Vlad, 26.12.2026). */
 .sm-i{display:flex;align-items:center;gap:5px;width:142px;height:44px;padding:0 12px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05)}
 .sm-i:focus-within{border-color:var(--pk)}
-.sm-i input,.sm-i select{flex:1;width:100%;min-width:0;height:100%;padding:0;border:0;outline:0;background:none;color:var(--tx);font-family:inherit;font-size:17px;font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
-.sm-i select{text-align-last:right;-webkit-appearance:none;appearance:none}.sm-i option{background:#0b1220}
+.sm-i input,.sm-i select{flex:1;width:100%;min-width:0;height:100%;padding:0;border:0;outline:0;background:none;color:var(--tx);font-family:inherit;font-size:17px;font-weight:800;text-align:left;font-variant-numeric:tabular-nums}
+.sm-i select{text-align-last:left;-webkit-appearance:none;appearance:none}.sm-i option{background:#0b1220}
 .sm-i i{font-style:normal;font-size:12px;font-weight:600;color:var(--mu2)}
 .sm-b{flex-shrink:0;width:44px;height:44px;padding:0;border-radius:12px;border:1px solid rgba(var(--pk-a),.45);background:none;color:var(--pk);font-size:22px;font-weight:600;line-height:1;touch-action:manipulation}
 .sm-b:active{background:rgba(var(--pk-a),.18)}
 .sm-b+.sm-i{width:122px;padding:0 9px}
-/* Câmpurile fără − și +: numărul în stânga, ca degetul mare drept să nu-l acopere (cerut de Vlad, 26.12.2026). */
-.sm-r>label+.sm-i input,.sm-r>label+.sm-i select{text-align:left;text-align-last:left}
 .sm-g{display:flex;gap:6px;width:200px}.sm-o .sm-g,.sm-g.sm-gw{width:226px}.sm-r[hidden]{display:none}
 .sm-g button{flex:1;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:none;color:var(--mu2);font-size:14px;font-weight:800}
 /* prețul și felul ordinului lui, fără linie între ele */

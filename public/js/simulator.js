@@ -72,7 +72,7 @@ if(sum){n=Math.floor(num(S.cp.n));if(!(n>=1&&n<=1000)){r.msg="Scrie câte pariur
 else if(t<=c){n=0;}else if(e.profit<=0){r.msg="La aceste prețuri pariul nu aduce profit: ținta nu poate fi atinsă.";}
 else if(re){n=Math.ceil(Math.log(t/c)/Math.log(e.fin/c)-1e-9);}else{n=Math.ceil((t-c)/e.profit-1e-9);}
 if(n!==null&&n>1e6){r.msg="Ținta necesită peste 1.000.000 de pariuri.";n=null;}
-if(n!==null){r.n=n;r.fin=re?c*Math.pow(e.fin/c,n):c+n*e.profit;r.days=days(n,wk,we);if(r.days<0&&!r.msg)r.msg="Durata nu poate fi estimată cu planificarea curentă: setează cel puțin un pariu pe zi.";}
+if(n!==null){r.n=n;r.fin=re?c*Math.pow(e.fin/c,n):c+n*e.profit;r.days=days(n,wk,we);}
 return r;}
 
   // ── Bucăți de interfață ──
