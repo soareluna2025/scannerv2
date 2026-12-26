@@ -25,7 +25,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 let running = false;
 let stopFlag = false;
 const state = { running: false, season: null, teamIdx: 0, teamsTotal: 0,
-                inserted: 0, teamsDone: 0, noData: 0, startedAt: null, lastTeam: null };
+                inserted: 0, teamsDone: 0, noData: 0, marked: null, startedAt: null, finishedAt: null, error: null, lastTeam: null };
 
 async function ensureSettings() {
   await query(`CREATE TABLE IF NOT EXISTS app_settings (
@@ -51,22 +51,24 @@ async function logCron(status, msg = '') {
 // fixtures_history) → garantăm un sezon în care echipa chiar a jucat (max șansă de
 // date la /players). Sursa veche (standings JOIN leagues active) țintea aproape doar
 // echipe care AVEAU deja date → gol real ratat.
-async function teamsGap() {
-  try {
-    const r = await query(
-      `SELECT x.t AS team_id, MAX(fh.season) AS season
-         FROM (
-           SELECT home_team_id AS t FROM fixtures_history
-           UNION
-           SELECT away_team_id AS t FROM fixtures_history
-         ) x
-         JOIN fixtures_history fh ON (fh.home_team_id = x.t OR fh.away_team_id = x.t)
-        WHERE x.t IS NOT NULL
-          AND x.t NOT IN (SELECT team_id FROM players_season WHERE team_id IS NOT NULL)
-        GROUP BY x.t
-        ORDER BY x.t`);
-    return r.rows.map(row => ({ teamId: Number(row.team_id), season: Number(row.season) }));
-  } catch (_) { return []; }
+// Cele deja marcate „fără date la API” ies din listă aici, deci totalul e munca reală. Întâi echipele care au jucat recent.
+// Interogarea veche lega fiecare echipă de tot istoricul (OR pe gazde/oaspeți) și ținea minute întregi: butonul părea mort.
+export async function teamsGap() {
+  const r = await query(
+    `WITH x AS (
+       SELECT home_team_id AS t, MAX(season) AS s, MAX(match_date) AS d FROM fixtures_history GROUP BY 1
+       UNION ALL
+       SELECT away_team_id, MAX(season), MAX(match_date) FROM fixtures_history GROUP BY 1
+     ), g AS (
+       SELECT t, MAX(s) AS s, MAX(d) AS d FROM x
+        WHERE t IS NOT NULL AND s IS NOT NULL AND NOT EXISTS (SELECT 1 FROM players_season p WHERE p.team_id = x.t)
+        GROUP BY t
+     )
+     SELECT g.t AS team_id, g.s AS season, (m.ref_key IS NOT NULL) AS marked
+       FROM g LEFT JOIN api_markers m ON m.kind = 'no_data:players' AND m.ref_key = g.t || ':' || g.s
+      ORDER BY g.d DESC NULLS LAST, g.t`);
+  return { work: r.rows.filter(x => !x.marked).map(x => ({ teamId: Number(x.team_id), season: Number(x.season) })),
+           marked: r.rows.filter(x => x.marked).length };
 }
 
 // Colectare players_season pt o echipă+sezon (paginat) — logică identică cu
@@ -127,12 +129,12 @@ export async function collectTeamSeason(teamId, season) {
 async function runLoop() {
   running = true; stopFlag = false;
   state.running = true; state.startedAt = new Date().toISOString();
-  state.error = null; state.inserted = 0; state.teamsDone = 0; state.noData = 0;
+  state.error = null; state.inserted = 0; state.teamsDone = 0; state.noData = 0; state.teamsTotal = 0; state.finishedAt = null;
 
   try {
     // Lista = GOLUL real: o intrare per echipă (team_id + sezonul ei cel mai recent jucat).
-    const work = await teamsGap();
-    state.teamsTotal = work.length;
+    const { work, marked } = await teamsGap();
+    state.teamsTotal = work.length; state.marked = marked;
 
     // Mereu de la început: lista are DOAR echipele care încă n-au jucători (cele terminate au ieșit din ea, cele fără date
     // la API au marcaj). Un loc salvat pe o listă care se scurtează sărea peste echipe nefăcute.
@@ -166,9 +168,9 @@ async function runLoop() {
 
     await logCron('success', `DONE ${state.teamsDone}/${state.teamsTotal} inserted:${state.inserted} noData:${state.noData}${stopFlag ? ' (stopped)' : ''}`);
   } catch (e) {
-    await logCron('error', e.message);
+    console.error('[backfill-players]', e.message); state.error = e.message;   // se vede în panou, nu „lista e goală”
   } finally {
-    running = false; state.running = false;
+    running = false; stopFlag = false; state.running = false; state.finishedAt = new Date().toISOString();
   }
 }
 
@@ -180,7 +182,7 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true, ...state, gate: gateState() });
   }
   if (action === 'stop') {
-    stopFlag = true;
+    if (running) stopFlag = true;   // altfel rămânea ridicat și oprea și „extrage o echipă”
     return res.status(200).json({ ok: true, stopping: true });
   }
 
@@ -188,12 +190,10 @@ export default async function handler(req, res) {
   if (running) {
     return res.status(200).json({ ok: true, already_running: true, ...state });
   }
-  // Pre-numără golul pt feedback imediat (ETA) = mărimea golului real.
-  const gap = await teamsGap();
-  const teamsTotal = gap.length;
+  // Răspunde imediat; lista se caută în fundal, iar panoul arată „Caută echipele…”.
   runLoop().catch(e => { console.error('[backfill-players] fatal:', e.message); });
   return res.status(200).json({
-    ok: true, started: true, teams_total: teamsTotal,
+    ok: true, started: true,
     note: 'Rulează în fundal (gol players_season). Verifică ?action=status pentru progres.',
   });
 }

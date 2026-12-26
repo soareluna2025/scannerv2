@@ -22,4 +22,15 @@ for (const [kind, table, name] of [['no_data:stats', 'match_stats', 'statistici'
   console.log(`${name}: ${r.marked} marcate, ${r.sus} suspecte (${r.ls} ligi-sezoane${+r.sus ? `, ${r.a.toISOString().slice(0, 10)} - ${r.b.toISOString().slice(0, 10)}` : ''})`);
   if (fix && +r.sus) console.log(`  sterse: ${(await db.query('DELETE FROM api_markers a USING _sus s WHERE a.kind=$1 AND a.ref_key=s.ref_key', [kind])).rowCount}`);
 }
+// Echipe marcate „fără jucători” (cheie echipă:sezon), deși aproape toate echipele din aceeași ligă și același sezon au jucători.
+await db.query(`CREATE TEMP TABLE _fh AS SELECT DISTINCT league_id, season, t FROM (SELECT league_id, season, home_team_id t FROM fixtures_history
+  UNION ALL SELECT league_id, season, away_team_id FROM fixtures_history) x WHERE t IS NOT NULL`);
+await db.query(`CREATE TEMP TABLE _st AS
+  WITH ps AS (SELECT DISTINCT team_id FROM players_season),
+       cov AS (SELECT f.league_id, f.season, count(*) total, count(ps.team_id) ok FROM _fh f LEFT JOIN ps ON ps.team_id=f.t GROUP BY 1,2)
+  SELECT DISTINCT m.ref_key, m.created_at FROM api_markers m JOIN _fh f ON m.ref_key = f.t||':'||f.season JOIN cov c USING (league_id, season)
+   WHERE m.kind='no_data:players' AND c.total>=8 AND c.ok::float/c.total>=0.8 AND NOT EXISTS (SELECT 1 FROM ps WHERE ps.team_id=f.t)`);
+const e = (await db.query(`SELECT (SELECT count(*) FROM api_markers WHERE kind='no_data:players' AND ref_key LIKE '%:%') marked, count(*) sus FROM _st`)).rows[0];
+console.log(`echipe fara jucatori: ${e.marked} marcate, ${e.sus} suspecte`);
+if (fix && +e.sus) console.log(`  sterse: ${(await db.query("DELETE FROM api_markers a USING _st s WHERE a.kind='no_data:players' AND a.ref_key=s.ref_key")).rowCount}`);
 await db.end();
