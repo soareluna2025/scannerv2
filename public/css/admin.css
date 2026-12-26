@@ -4,6 +4,8 @@
 [hidden]{display:none!important}
 /* Pagina stă pe loc și se derulează doar conținutul (main), ca în AlohaScan: altfel iPhone-ul trage și bara de jos. */
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+/* Deschis din iconiță, iPhone-ul scade zona ceasului din 100% și ridică bara cu atât; 100vh e tot ecranul. */
+@media (display-mode:standalone){html{height:100vh}}
 html{background:#000;-webkit-text-size-adjust:100%}
 body{color:var(--tx);font:15px/1.35 -apple-system,BlinkMacSystemFont,'Inter','Segoe UI',Roboto,Arial,sans-serif;font-variant-numeric:tabular-nums}
 button,input,select{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0}a{color:inherit;text-decoration:none}
