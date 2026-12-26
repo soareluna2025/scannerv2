@@ -1,7 +1,6 @@
 // AlohaScan — tab „Simulator" (25.12.2026): Polymarket, Compus, Perpetuals. Rezultatul sus, datele dedesubt.
 // Calcul 100% în browser; nu atinge scoring-ul / ML. Formulele sunt cele din vechile perp-sim.js și compus-sim.js, neschimbate.
-// Valorile rămân în localStorage sub aceleași chei. De pe server vin doar șansa din Istoric (/api/over05-history, la Compus)
-// și cursul real USDC/EUR (/api/fx, luat la 6 ore). Cursul nu se scrie de mână:
+// Valorile rămân în localStorage sub aceleași chei. De pe server vine doar cursul real USDC/EUR (/api/fx, luat la 6 ore). Cursul nu se scrie de mână:
 // apare sus în cartonaș, iar ora lui în „Detalii calcul”.
 (function(){
   var DEF={
@@ -11,7 +10,7 @@
   };
   var KEYS={po:'pm_state_v1',cp:'cp_state_v1',pr:'ps_state_v1'};
   var MODE={poly:'po',cp:'cp',perp:'pr'},TABS=[['poly','Polymarket'],['cp','Compus'],['perp','Perpetuals']];
-  var S={},mode='poly',open={},inited=false,rate=null,fx=null,fxAt=0;
+  var S={},mode='poly',open={},inited=false,fx=null,fxAt=0;
   // Comisionul Polymarket la sport (docs.polymarket.com/trading/fees, verificat 26.12.2026): îl plătește doar ordinul executat
   // pe loc; ordinul limită care așteaptă în piață nu plătește nimic. Dacă Polymarket schimbă rata, se schimbă doar aici.
   var PM_FEE=0.05;
@@ -106,7 +105,7 @@ return r;}
       +'<div id="sm-poly">'+hero('po')
         +row('po-inv','Investiție','USDC')+prices('po')
         +fold('po-d','Detalii calcul','<div id="po-dl"></div><p class="sm-n">Limită = ordinul așteaptă în piață până vine cineva la prețul tău: 0 comision, dar poate să nu se execute. Direct = pe loc: comision = acțiuni × 5% × preț × (1 − preț), regula Polymarket la sport; la cumpărare e scăzut din acțiuni. „Ieși pe zero la” = cât de des trebuie să câștigi, dacă la pierdere rămâi fără toată suma. La mize mari, Direct poate ieși mai scump: nu sunt destule acțiuni la același preț.</p>')+'</div>'
-      +'<div id="sm-cp">'+hero('cp')+'<div class="sm-w" id="cp-w" hidden></div>'
+      +'<div id="sm-cp">'+hero('cp')
         +'<div class="sm-r"><label id="cp-md-l">Ce afli</label><span class="sm-g sm-gw" role="group" aria-labelledby="cp-md-l"><button type="button" data-md="s">Suma</button><button type="button" data-md="n">Nr. pariuri</button></span></div>'
         +row('cp-cap','Pornești cu','USDC')
         +'<div class="sm-r" id="cp-rn">'+lab('După câte pariuri','','cp-n')+'<button type="button" class="sm-b" data-st="cp-n" data-d="-1" aria-label="Un pariu mai puțin">−</button>'+inp('cp-n','').replace('"decimal"','"numeric"')+'<button type="button" class="sm-b" data-st="cp-n" data-d="1" aria-label="Un pariu mai mult">+</button></div>'
@@ -148,19 +147,12 @@ return r;}
     $('cp-k').innerHTML=(sum?cap+' USDC după '+(r.n?bets(r.n):'–'):'De la '+cap+' la '+f2.format(num(S.cp.tgt)).replace(',00','')+' USDC')+' <i class="l">'+fxTxt('cp')+'</i>';
     alertBox('cp-al',r.msg);
     $('cp-s-e').textContent=S.cp.wk+' / '+S.cp.we;
-    var w=$('cp-w');
-    if(!r.ok){big('cp-v','–');$('cp-p').textContent='';w.hidden=true;three('cp-3',[['Pe primul pariu','–'],['Randament','–'],['Capital final','–']]);$('cp-dl').innerHTML='';return;}
+    if(!r.ok){big('cp-v','–');$('cp-p').textContent='';three('cp-3',[['Pe primul pariu','–'],['Randament','–'],['Capital final','–']]);$('cp-dl').innerHTML='';return;}
     var n=r.n,tot=r.fin===null?null:(r.fin-r.c)*r.fx,c=r.e.profit>=0?'g':'r';
     big('cp-v',n===null?'–':sum?money(r.fin,'USDC'):n===0?'Ținta e atinsă':bets(n),'t');
     $('cp-p').innerHTML=!n?'':((r.days>0?(r.days===1?'cam o zi':'cam '+f0.format(r.days)+de(r.days)+' zile')+' · ':'')+(sum?'profit':'la final')+' <b class="g">'+plus(tot,money(tot,'€'))+'</b>');
     three('cp-3',[['Pe primul pariu',plus(r.e.profit,eur(r.e.profit*r.fx)),c],['Randament',plus(r.roi,neg(f2.format(r.roi)))+'%',c],sum?['Banii cresc de',r.fin===null?'–':times(r.fin/r.c)]:['Capital final',r.fin===null?'–':money(r.fin,'USDC')]]);
     lines('cp-dl',[fxLine('cp'),['Profit pe primul pariu',usdc(r.e.profit)],['Comisioane pe primul pariu',usdc(r.e.fees)],['Capital final',r.fin===null?'–':money(r.fin,'USDC')],['Capital final în euro',r.fin===null?'–':money(r.fin*r.fx,'€')],['Profit total în euro',tot===null?'–':money(tot,'€')]]);
-    w.hidden=!n;
-    if(n){
-      var p=rate==null?null:100*Math.pow(rate,n);
-      w.innerHTML=(n===1?'Pariul trebuie să iasă.':'Trebuie să iasă <b>toate '+(n===2?'două':f0.format(n))+'</b>'+(S.cp.re==='1'?': un singur 0–0 pierde tot capitalul.':'.'))
-        +(p==null?'':' La '+f1.format(rate*100)+'% fiecare (încă 0–0 la minutul 30, λ de la 2.9, din Istoric), șansa e <b>'+(p<0.1?'aproape zero':(p<1?'sub 1':f0.format(p))+'%')+'</b>.');
-    }
   }
   function drawPerp(){
     var r=calcPerp(),coin=(S.pr.coin||'').trim().toUpperCase()||'—',c=r.net>=0?'g':'r',L=S.pr.side==='long';
@@ -181,14 +173,6 @@ return r;}
     mode=MODE[m]?m:'poly';
     TABS.forEach(function(t){$('sm-'+t[0]).hidden=t[0]!==mode;var b=document.querySelector('#tab-sim [data-mode="'+t[0]+'"]');b.classList.toggle('on',t[0]===mode);b.setAttribute('aria-pressed',t[0]===mode);});
     try{localStorage.setItem('ps_mode',mode);}catch(e){}
-    if(mode==='cp')loadRate();
-  }
-  function loadRate(){
-    if(rate!=null)return;
-    fetch('/api/over05-history').then(function(r){return r.json();}).then(function(d){
-      var m=d&&d.ok&&(d.minutes||[]).filter(function(x){return x.minute===30;})[0];
-      if(m&&m.n>=100){rate=m.goal/m.n;drawCp();}
-    }).catch(function(){});
   }
   // Cursul real intră singur în calcul. Fără internet rămâne ultimul salvat pe telefon.
   function useFx(){
