@@ -3,7 +3,7 @@
 // Persistent state in app_settings (resume after VPS restart)
 
 import { query } from './db.js';
-import { ALLOWED_LEAGUE_IDS } from './leagues.js';
+import { ALLOWED_LEAGUE_IDS, HISTORY_LEAGUE_IDS, BLACKLIST_LEAGUE_IDS } from './leagues.js';
 import { calcPlayerScore } from './calc-utils.js';
 import { fetchApiFootball, hasErrors } from './utils/fetch-api.js';
 import { gateState } from './utils/api-gate.js';
@@ -11,7 +11,7 @@ import { setMarker, hasMarker, isMarkerFresh, markersForKind, ensureMarkerTable 
 import { isAllowedLeague } from './utils/league-filter.js';
 
 const SEASONS    = [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018];
-const LEAGUE_IDS = [...ALLOWED_LEAGUE_IDS];
+const LEAGUE_IDS = [...HISTORY_LEAGUE_IDS];   // cu tot cu blacklist, ca poziția salvată (index) să rămână corectă; cele din blacklist sunt sărite
 const BASE_URL   = 'https://v3.football.api-sports.io';
 const DELAY_MS   = 60;              // FIX3: redus — concurența limitează rata, nu sleep-ul
 const CONCURRENCY_FULL  = 10;       // max fixture-uri/batch în mod normal
@@ -557,6 +557,7 @@ async function runBackfillLoop(startSi, startLi, startFi) {
 
       for (let li = firstLi; li < LEAGUE_IDS.length; li++) {
         if (target?.leagueId && LEAGUE_IDS[li] !== target.leagueId) continue;
+        if (BLACKLIST_LEAGUE_IDS.has(LEAGUE_IDS[li])) continue;
         if (stopping()) {
           await savePosition(si, li, 0);
           log(`Stopped at season ${season}, league ${LEAGUE_IDS[li]}`);
@@ -635,6 +636,7 @@ export async function startBackfill(opts = {}) {
   // general. O ligă sau un sezon necunoscut dă eroare, nu pornește altceva.
   const optLeague = opts.leagueId ? Number(opts.leagueId) : null;
   const optSeason = opts.season ? Number(opts.season) : null;
+  if (BLACKLIST_LEAGUE_IDS.has(optLeague)) return { error: `Liga ${opts.leagueId} e în blacklist (fără cereri API)` };
   if (opts.leagueId && !LEAGUE_IDS.includes(optLeague)) return { error: `Liga ${opts.leagueId} nu e în lista aprobată` };
   if (opts.season && !SEASONS.includes(optSeason)) return { error: `Sezonul ${opts.season} nu există (${SEASONS[SEASONS.length - 1]}–${SEASONS[0]})` };
   halt = null;

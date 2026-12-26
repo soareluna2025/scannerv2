@@ -16,6 +16,7 @@
 
 import { query } from '../db.js';
 import { fetchApiFootball, hasErrors } from '../utils/fetch-api.js';
+import { blockedTeams } from '../utils/blacklist.js';
 import { gateState } from '../utils/api-gate.js';
 import { hasMarker, setMarker } from '../utils/markers.js';
 
@@ -66,7 +67,8 @@ export async function teamsGap() {
      )
      SELECT g.t AS team_id, g.s AS season, (m.ref_key IS NOT NULL) AS marked
        FROM g LEFT JOIN api_markers m ON m.kind = 'no_data:players' AND m.ref_key = g.t || ':' || g.s
-      ORDER BY g.d DESC NULLS LAST, g.t`);
+      WHERE g.t <> ALL($1::int[])
+      ORDER BY g.d DESC NULLS LAST, g.t`, [await blockedTeams()]);
   return { work: r.rows.filter(x => !x.marked).map(x => ({ teamId: Number(x.team_id), season: Number(x.season) })),
            marked: r.rows.filter(x => x.marked).length };
 }

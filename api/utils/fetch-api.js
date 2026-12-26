@@ -1,5 +1,6 @@
 // api/utils/fetch-api.js — cererile spre API-Football, prin poarta cu priorități (api-gate.js)
 import { noteCall, noteFail, noteApiErrors } from './api-watch.js';
+import { guardUrl } from './blacklist.js';
 import { gate, noteHeaders, noteLimited, noteDayOver } from './api-gate.js';
 
 const BASE = 'https://v3.football.api-sports.io';
@@ -21,7 +22,7 @@ export const hasErrors = e => !!e && (Array.isArray(e) ? e.length > 0 : typeof e
  * la joburi ca „nu există date”.
  */
 export async function fetchApiFootball(url, options = {}) {
-  const fullUrl = url.startsWith('http') ? url : `${BASE}${url}`;
+  const fullUrl = await guardUrl(url.startsWith('http') ? url : `${BASE}${url}`);   // blacklist: aruncă înainte de orice consum
   const { prio = /[?&](live|ids)=/.test(fullUrl) ? 0 : 1, stop, ...opt } = options;
   const headers = { 'x-apisports-key': apiKey(), ...(opt.headers || {}) };
   const waits = prio === 0 ? [1_000, 2_000] : [5_000, 20_000, 60_000];

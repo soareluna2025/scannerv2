@@ -8,6 +8,7 @@
 // Cron: 07:00 (după collect-daily 06:00) — vezi scripts/setup-crontab.sh.
 import { query } from '../db.js';
 import { fetchApiFootball } from '../utils/fetch-api.js';
+import { BLACKLIST } from '../utils/blacklist.js';
 import { warnOnce } from '../utils/warn.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -71,10 +72,11 @@ export default async function handler(req, res) {
           AND f.match_date <  NOW() + INTERVAL '3 days'
           AND COALESCE(f.status_short, 'NS') IN ('NS', 'TBD', 'PST', '1H', 'HT', '2H')
           AND t.team_id IS NOT NULL AND f.season IS NOT NULL
+          AND COALESCE(f.league_id, 0) <> ALL($2::int[])
           AND NOT EXISTS (SELECT 1 FROM teams_stats s
                            WHERE s.team_id = t.team_id AND s.league_id = f.league_id AND s.season = f.season
                              AND s.updated_at > NOW() - INTERVAL '20 hours')
-        LIMIT $1`, [limit]);
+        LIMIT $1`, [limit, BLACKLIST]);
 
     const st = { candidates: rows.length, upserted: 0, empty: 0, failed: 0 };
     let idx = 0;

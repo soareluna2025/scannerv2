@@ -1,4 +1,9 @@
-export const ALLOWED_LEAGUE_IDS = new Set([
+// TREI LISTE (27.12.2026, cerut de Vlad):
+//   HISTORY_LEAGUE_IDS   = toate ligile al căror ISTORIC e în bază (λ v2, ELO, ML). Ordinea contează: backfill-ul ține minte poziția în ea.
+//   BLACKLIST_LEAGUE_IDS = ligi care n-au fost niciodată pe Polymarket: ZERO cereri API, din orice parte (api/utils/blacklist.js).
+//   ALLOWED_LEAGUE_IDS   = whitelist-ul activ = istoric minus blacklist.
+// O ligă se redeschide DOAR la cererea explicită a lui Vlad: se șterge din BLACKLIST_LEAGUE_IDS.
+export const HISTORY_LEAGUE_IDS = new Set([
   // ── EUROPA ────────────────────────────────────────────────────
 
   // England
@@ -398,3 +403,81 @@ export const ALLOWED_LEAGUE_IDS = new Set([
   1019,  // Northern-Ireland — Charity Shield
   1156,  // England — National League Cup
 ]);
+
+export const BLACKLIST_LEAGUE_IDS = new Set([
+  // Africa
+  186,   // Algeria Ligue 1
+  187,   // Algeria Ligue 2
+  202,   // Tunisia Ligue 1
+  201,   // Maroc Botola 2
+  887,   // Egipt Second League
+  276,   // Kenya FKF Premier League
+  570,   // Ghana Premier League
+  399,   // Nigeria NPFL
+  386,   // Coasta de Fildeș Ligue 1
+  289,   // Africa de Sud 1st Division
+  20,    // CAF Confederation Cup
+  19,    // African Nations Championship
+  // America
+  131,   // Argentina Primera B Metropolitana
+  132,   // Argentina Primera C
+  134,   // Argentina Torneo Federal A
+  906,   // Argentina Reserve League
+  76,    // Brazilia Serie D
+  475,   // Brazilia Paulista A1
+  243,   // Ecuador Serie B
+  251,   // Paraguay Division Intermedia
+  269,   // Uruguay Segunda
+  282,   // Peru Segunda
+  300,   // Venezuela Segunda
+  711,   // Chile Segunda
+  304,   // Panama
+  322,   // Jamaica
+  234,   // Honduras
+  338,   // Guatemala Primera Division
+  909,   // MLS Next Pro
+  // Asia
+  290,   // Iran Persian Gulf Pro League
+  291,   // Iran Azadegan League
+  542,   // Irak
+  417,   // Bahrain
+  303,   // Emirate Division 1
+  306,   // Qatar Second Division
+  308,   // Arabia Saudită Division 1
+  309,   // Arabia Saudită Division 2
+  496,   // Israel Liga Alef
+  324,   // India I-League
+  929,   // China League Two
+  297,   // Thai League 2
+  340,   // Vietnam V.League 1
+  278,   // Malaysia Super League
+  279,   // Malaysia Premier League
+  380,   // Hong Kong Premier League
+  499,   // Hong Kong Premier League (dublură)
+  // Europa
+  180,   // Scoția Championship
+  183,   // Scoția League One
+  184,   // Scoția League Two
+  730,   // Scoția Highland League
+  731,   // Scoția Lowland League
+  110,   // Țara Galilor Premier League
+  407,   // Irlanda de Nord Championship
+  561,   // Irlanda de Nord Premier Intermediate
+  107,   // Polonia I Liga
+  120,   // Danemarca 1. Division
+  205,   // Turcia 2. Lig
+  208,   // Elveția Challenge League
+  211,   // Croația First NL
+  219,   // Austria 2. Liga
+  284,   // România Liga II
+  346,   // Cehia FNL
+  336,   // Ucraina Druha Liga
+  287,   // Serbia Prva Liga
+  494,   // Grecia Super League 2
+  342,   // Armenia Premier League
+  318,   // Cipru 1. Division
+  319,   // Cipru 2. Division
+  320,   // Cipru 3. Division
+]);
+
+export const ALLOWED_LEAGUE_IDS = new Set([...HISTORY_LEAGUE_IDS].filter(id => !BLACKLIST_LEAGUE_IDS.has(id)));

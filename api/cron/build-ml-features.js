@@ -10,13 +10,13 @@
 // reluabil (procesează DOAR fixturile din predictions încă nematerializate).
 import { query } from '../db.js';
 import { timingBody } from '../utils/goal-timing-sql.js';
-import { ALLOWED_LEAGUE_IDS } from '../leagues.js';
+import { HISTORY_LEAGUE_IDS } from '../leagues.js';
 
 const BATCH_SIZE = 5000;
 // WHITELIST (sursa de adevăr = api/leagues.js): ML-ul se materializează/antrenează
 // EXCLUSIV pe ligile oficiale. Fixturile din „ocean" (740 ligi ingerate) rămân
 // stocate, dar NU mai primesc rând în ml_features → nu intră la antrenare.
-const ALLOWED_LEAGUES = [...ALLOWED_LEAGUE_IDS];
+const ALLOWED_LEAGUES = [...HISTORY_LEAGUE_IDS];
 
 function log(msg) {
   console.log(`[cron/build-ml-features] ${new Date().toISOString()} ${msg}`);

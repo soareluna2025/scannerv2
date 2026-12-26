@@ -107,7 +107,7 @@ function pgHtml(){
 }
 function setAuto(on){
   if(on===AUTO)return;
-  if(on&&!window.confirm('Pornesc AUTOMAT? Pleacă singure toate meciurile cu λ ≥ '+lam(MIN,1)+', fără ligile cu risc 0–0'+(NOCUP?' și fără cupe':'')+'.'))return;
+  if(on&&!window.confirm('Pornesc AUTOMAT? Pleacă singure toate meciurile cu λ ≥ '+lam(MIN,1)+(NOCUP?', fără cupe':'')+'.'))return;
   run(function(){return api('POST','/api/transmit',{auto:on});});
 }
 function btn(fid){

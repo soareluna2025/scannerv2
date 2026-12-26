@@ -5,7 +5,7 @@ import { createTransmitter } from './utils/transmit-core.js';
 
 // GET (public) -> starea transmisiilor; POST {fixture_ids} / DELETE ?fixture_id -> protejate in server.js (x-api-key).
 const PICKS = new URL('../public/daily_picks.json', import.meta.url);
-// Aceeasi lista "risc 0-0" pe care o citeste frontend-ul; automatul sare mereu ligile; cupele doar daca e ales „Fara cupe”.
+// Aceeasi lista "risc 0-0" pe care o citeste frontend-ul; riscul e doar eticheta; cupele le opreste „Fara cupe”.
 const RISK = new URL('../public/over05_exclusions.json', import.meta.url);
 const readJson = async url => JSON.parse(await readFile(url, 'utf8'));
 

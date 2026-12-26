@@ -1,10 +1,10 @@
 // scripts/audit-leagues.js — AUDIT whitelist ligi vs realitate (tabela leagues + predictions).
-// Pentru FIECARE ID din ALLOWED_LEAGUE_IDS: nume real + țară (din leagues), count(predictions),
+// Pentru FIECARE ID din HISTORY_LEAGUE_IDS: nume real + țară (din leagues), count(predictions),
 // max(created_at), marcaj DEAD (nu există în leagues) / ZERO (există dar 0 predicții).
 // Rulare pe VPS:  node scripts/audit-leagues.js
 // (Sandbox-ul n-are DB — se rulează pe VPS. Citește POSTGRES_URL din .env.)
 
-import { ALLOWED_LEAGUE_IDS } from '../api/leagues.js';
+import { HISTORY_LEAGUE_IDS } from '../api/leagues.js';
 import pg from 'pg';
 import fs from 'fs';
 import path from 'path';
@@ -36,7 +36,7 @@ function padL(s, n) { s = String(s == null ? '' : s); return s.padStart(n); }
 (async () => {
   const c = new pg.Client({ connectionString: connStr });
   await c.connect();
-  const ids = [...ALLOWED_LEAGUE_IDS];
+  const ids = [...HISTORY_LEAGUE_IDS];
   const rows = [];
   for (const id of ids) {
     const lg = await c.query('SELECT name, country FROM leagues WHERE league_id = $1', [id]).catch(() => ({ rows: [] }));

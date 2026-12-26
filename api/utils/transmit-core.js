@@ -35,10 +35,10 @@ export const FILTER_SQL = `ALTER TABLE transmit_settings ADD COLUMN IF NOT EXIST
   ADD COLUMN IF NOT EXISTS no_cups BOOLEAN NOT NULL DEFAULT FALSE`;
 export const MANUAL_SQL = 'ALTER TABLE transmit_matches ADD COLUMN IF NOT EXISTS manual BOOLEAN';
 
-// Regulile automatului: neinceput, lambda >= prag, liga cunoscuta si in afara listei de risc 0-0 (si a cupelor, daca se cere).
-export function autoEligible(p, riskLeagues, t, min = AUTO_MIN_LAMBDA, cups = null) {
+// Regulile automatului: neinceput, lambda >= prag, liga cunoscuta (fara cupe, daca se cere). Riscul 0-0 e doar eticheta (Vlad, 27.12.2026).
+export function autoEligible(p, t, min = AUTO_MIN_LAMBDA, cups = null) {
   return typeof p.lambda_total === 'number' && p.lambda_total >= min
-    && Number.isInteger(p.league_id) && !riskLeagues.has(p.league_id) && !cups?.has(p.league_id)
+    && Number.isInteger(p.league_id) && !cups?.has(p.league_id)
     && Date.parse(p.kickoff) > t;
 }
 
@@ -215,7 +215,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
     }
     const have = new Set(rows.map(r => Number(r.fixture_id)));
     const blocked = new Set((await query('SELECT fixture_id FROM transmit_blocked')).rows.map(r => Number(r.fixture_id)));
-    const add = (await readPicks()).filter(p => autoEligible(p, risk, t, min, noCups ? cups : null)
+    const add = (await readPicks()).filter(p => autoEligible(p, t, min, noCups ? cups : null)
       && !have.has(Number(p.fixture_id)) && !blocked.has(Number(p.fixture_id))).length;
     return { min, noCups, keep, add, remove };
   }
@@ -244,18 +244,17 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
 
   // Adauga doar meciuri noi; cele deja trimise (manual sau automat) raman neatinse.
   async function autoSelect() {
-    if (!readPicks || !readRiskLeagues || !(await getAuto())) return 0;
-    let picks, risk, cups = null, min;
+    if (!readPicks || !(await getAuto())) return 0;
+    let picks, cups = null, min;
     try {
       const f = await getFilter();
-      [picks, risk, min] = [await readPicks(), new Set(await readRiskLeagues()), f.min];
-      if (!risk.size) throw new Error('lista de risc 0-0 este goala');
+      [picks, min] = [await readPicks(), f.min];
       if (f.noCups && !(cups = new Set(await readCups())).size) throw new Error('lista de cupe este goala');
-    } catch (e) {   // fara ponturi sau fara lista de risc nu trimitem nimic automat
+    } catch (e) {   // fara ponturi sau fara lista de cupe nu trimitem nimic automat
       console.error('[transmit] auto:', e.message);
       return 0;
     }
-    return insert(picks.filter(p => autoEligible(p, risk, now(), min, cups)), true, { min, noCups: !!cups });
+    return insert(picks.filter(p => autoEligible(p, now(), min, cups)), true, { min, noCups: !!cups });
   }
 
   async function insert(picks, auto, rule = null) {

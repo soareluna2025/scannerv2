@@ -4,6 +4,7 @@
 import { query } from './db.js';
 import { warnOnce, warnCatch } from './utils/warn.js';
 import { fetchApiFootball } from './utils/fetch-api.js';
+import { BLACKLIST } from './utils/blacklist.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -130,7 +131,8 @@ export default async function handler(req, res) {
     // Select predictions without results where match_date has passed
     const pendingRes = await query(
       `SELECT id, fixture_id FROM predictions
-       WHERE result_over15 IS NULL AND match_date < NOW()`
+       WHERE result_over15 IS NULL AND match_date < NOW()
+         AND NOT EXISTS (SELECT 1 FROM fixtures f WHERE f.fixture_id = predictions.fixture_id AND f.league_id = ANY($1::int[]))`, [BLACKLIST]
     );
 
     const pending = pendingRes.rows;

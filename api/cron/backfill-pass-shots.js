@@ -7,6 +7,7 @@
 
 import { query } from '../db.js';
 import { fetchApiFootball } from '../utils/fetch-api.js';
+import { blockedTeams } from '../utils/blacklist.js';
 import { seasonForTeam, fallbackSeason } from '../utils/season.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -21,13 +22,13 @@ export default async function handler(req, res) {
       `SELECT DISTINCT s.team_id
        FROM standings s
        WHERE s.season = $1
-         AND s.team_id IS NOT NULL
+         AND s.team_id IS NOT NULL AND s.team_id <> ALL($2::int[])
          AND NOT EXISTS (
            SELECT 1 FROM players_season ps
            WHERE ps.team_id = s.team_id AND ps.season = $1
          )
        LIMIT 500`,
-      [SEASON]
+      [SEASON, await blockedTeams()]
     );
 
     if (!teams.length) {
@@ -99,12 +100,12 @@ export default async function handler(req, res) {
       `SELECT COUNT(DISTINCT s.team_id) AS cnt
        FROM standings s
        WHERE s.season = $1
-         AND s.team_id IS NOT NULL
+         AND s.team_id IS NOT NULL AND s.team_id <> ALL($2::int[])
          AND NOT EXISTS (
            SELECT 1 FROM players_season ps
            WHERE ps.team_id = s.team_id AND ps.season = $1
          )`,
-      [SEASON]
+      [SEASON, await blockedTeams()]
     );
 
     return res.status(200).json({

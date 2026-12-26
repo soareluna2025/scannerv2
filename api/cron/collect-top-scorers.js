@@ -4,6 +4,7 @@
 
 import { query } from '../db.js';
 import { fetchApiFootball } from '../utils/fetch-api.js';
+import { BLACKLIST } from '../utils/blacklist.js';
 import { seasonForLeague, fallbackSeason } from '../utils/season.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -20,8 +21,8 @@ async function logCron(status, msg = '') {
 export default async function handler(req, res) {
   try {
     const { rows: leagues } = await query(
-      `SELECT DISTINCT league_id FROM standings WHERE season = $1 LIMIT 200`,
-      [SEASON]
+      `SELECT DISTINCT league_id FROM standings WHERE season = $1 AND league_id <> ALL($2::int[]) LIMIT 200`,
+      [SEASON, BLACKLIST]
     );
 
     if (!leagues.length) {

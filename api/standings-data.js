@@ -1,5 +1,6 @@
 import { query } from './db.js';
 import { seasonForDate } from './utils/season.js';
+import { guardUrl } from './utils/blacklist.js';
 
 // Cutoff unificat (august) — sursă unică în utils/season.js.
 const currentSeason = () => seasonForDate();
@@ -47,6 +48,7 @@ async function teamsInGroups(leagueId, season, groups) {
 
 async function fromAPI(leagueId, season, key) {
   try {
+    await guardUrl(`/standings?league=${leagueId}`);
     const r = await fetch(
       `https://v3.football.api-sports.io/standings?league=${leagueId}&season=${season}`,
       { headers: { 'x-apisports-key': key } }

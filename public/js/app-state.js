@@ -90,12 +90,12 @@ function loadRisk00(){
   try{
     fetch('/over05_exclusions.json?ts='+Date.now()).then(function(r){return r.ok?r.json():null;}).then(function(d){
       if(!d||!Array.isArray(d.risk_leagues))return;
-      var o={};d.risk_leagues.forEach(function(id){o[id]=1;});RISK00_LEAGUES=o;
+      var o={};(d.cups||[]).forEach(function(id){o[id]=2;});d.risk_leagues.forEach(function(id){o[id]=1;});RISK00_LEAGUES=o;   // 1 = ligă, 2 = cupă
     }).catch(function(){});
   }catch(e){}
 }
 function risk00Badge(lgId){
-  return RISK00_LEAGUES[lgId]?'<span class="risk00-badge" title="Ligă cu multe meciuri 0–0 din 2024 încoace: risc mai mare la Over 0.5">⚠ risc 0–0</span>':'';
+  return RISK00_LEAGUES[lgId]?'<span class="risk00-badge" title="'+(RISK00_LEAGUES[lgId]===2?'Cupă: la 0–0 se merge în prelungiri, riscul nu e măsurat':'Ligă cu multe meciuri 0–0 din 2024 încoace: risc mai mare la Over 0.5')+'">⚠ risc 0–0</span>':'';
 }
 loadRisk00();
 setInterval(loadRisk00, 30*60*1000);

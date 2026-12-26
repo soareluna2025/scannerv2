@@ -4,6 +4,7 @@
 
 import { query } from '../db.js';
 import { fetchApiFootball } from '../utils/fetch-api.js';
+import { BLACKLIST_LEAGUE_IDS } from '../leagues.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -61,7 +62,7 @@ export default async function handler(req, res) {
         const data = await r.json();
         for (const fix of data.response || []) {
           const fid = fix.fixture?.id;
-          if (!fid) continue;
+          if (!fid || BLACKLIST_LEAGUE_IDS.has(Number(fix.league?.id))) continue;   // blacklist: nu se salvează
           fixtureData[fid] = {
             referee:        cleanRefName(fix.fixture?.referee),
             status_short:   fix.fixture?.status?.short || null,

@@ -8,6 +8,7 @@
 
 import { query } from '../db.js';
 import { fetchApiFootball } from '../utils/fetch-api.js';
+import { blockedTeams } from '../utils/blacklist.js';
 
 async function ensureColumns() {
   // Adauga coloane extinse daca lipsesc
@@ -96,9 +97,10 @@ export default async function handler(req, res) {
     const { rows: teams } = await query(`
       SELECT team_id, name FROM teams
       WHERE team_id NOT IN (SELECT DISTINCT team_id FROM coaches WHERE team_id IS NOT NULL)
+        AND team_id <> ALL($2::int[])
       ORDER BY team_id
       LIMIT $1
-    `, [LIMIT]).catch(() => ({ rows: [] }));
+    `, [LIMIT, await blockedTeams()]).catch(() => ({ rows: [] }));
 
     const collected = [];
     for (const t of teams) {

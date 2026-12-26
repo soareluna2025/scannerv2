@@ -13,9 +13,9 @@
 // din collect-finished nu le re-aplică (exactly-once între reconstrucții).
 
 import { query } from '../db.js';
-import { ALLOWED_LEAGUE_IDS } from '../leagues.js';
+import { HISTORY_LEAGUE_IDS } from '../leagues.js';
 
-const ALLOWED = [...ALLOWED_LEAGUE_IDS];
+const ALLOWED = [...HISTORY_LEAGUE_IDS];
 const DONE = ['FT', 'AET', 'PEN'];
 
 // Avantaj de teren — validat 11.06.2026: Brier 0.1784→0.1744, acc 61.0%→63.3%,

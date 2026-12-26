@@ -2,6 +2,7 @@ import { runSimulation } from './monte-carlo.js';
 import { calcMomentum }  from './match-momentum.js';
 import { calcElo }       from './elo.js';
 import { query }         from './db.js';
+import { guardUrl } from './utils/blacklist.js';
 
 const cache = new Map();
 const CACHE_TTL = 120000; // 2 minutes
@@ -22,6 +23,7 @@ function statVal(arr, name) {
 }
 
 async function apiFetch(path, key) {
+  await guardUrl(path);
   const r = await fetch(`https://v3.football.api-sports.io${path}`,
     { headers: { 'x-apisports-key': key } });
   const d = await r.json();

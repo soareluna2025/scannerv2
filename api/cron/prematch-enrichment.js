@@ -1,5 +1,6 @@
 import { query } from '../db.js';
 import { fetchApiFootball, hasErrors } from '../utils/fetch-api.js';
+import { BLACKLIST } from '../utils/blacklist.js';
 import { seasonForLeague } from '../utils/season.js';
 
 const FOOTBALL_KEY = process.env.FOOTBALL_API_KEY || process.env.APIFOOTBALL_KEY || process.env.API_FOOTBALL_KEY;
@@ -191,9 +192,9 @@ async function run(req, res) {
       `SELECT fixture_id, league_id, home_team_id, away_team_id, match_date
        FROM fixtures
        WHERE status_short = 'NS'
-         AND match_date >= $1 AND match_date <= $2
+         AND match_date >= $1 AND match_date <= $2 AND COALESCE(league_id, 0) <> ALL($3::int[])
        ORDER BY match_date ASC`,
-      [now.toISOString(), in25h.toISOString()]
+      [now.toISOString(), in25h.toISOString(), BLACKLIST]
     );
 
     const fixtures = fxR.rows;

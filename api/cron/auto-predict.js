@@ -4,6 +4,7 @@
 // Rulare: zilnic 00:30
 
 import { query } from '../db.js';
+import { BLACKLIST } from '../utils/blacklist.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -26,6 +27,7 @@ export default async function handler(req, res) {
       WHERE f.status_short = 'NS'
         AND f.match_date >= NOW()
         AND f.match_date <= NOW() + INTERVAL '36 hours'
+        AND COALESCE(f.league_id, 0) <> ALL($1::int[])
         AND f.home_team_id IS NOT NULL
         AND f.away_team_id IS NOT NULL
         AND NOT EXISTS (
@@ -35,7 +37,7 @@ export default async function handler(req, res) {
         )
       ORDER BY f.match_date ASC
       LIMIT 500
-    `);
+    `, [BLACKLIST]);
 
     if (!fixtures.length) {
       await logCron('success', 'no NS fixtures without recent prediction');

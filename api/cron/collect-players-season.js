@@ -5,6 +5,7 @@
 
 import { query } from '../db.js';
 import { fetchApiFootball, hasErrors } from '../utils/fetch-api.js';
+import { blockedTeams } from '../utils/blacklist.js';
 import { setMarker } from '../utils/markers.js';
 import { seasonForTeam } from '../utils/season.js';
 
@@ -35,9 +36,9 @@ export default async function handler(req, res) {
        ) t
        LEFT JOIN (SELECT team_id, MAX(updated_at)::timestamptz AS u FROM players_season GROUP BY 1) d ON d.team_id = t.team_id
        LEFT JOIN api_markers k ON k.kind = 'players_season_try' AND k.ref_key = t.team_id::text
-       WHERE t.team_id IS NOT NULL
+       WHERE t.team_id IS NOT NULL AND t.team_id <> ALL($1::int[])
        ORDER BY GREATEST(d.u, k.created_at) ASC NULLS FIRST, t.team_id
-       LIMIT 600`
+       LIMIT 600`, [await blockedTeams()]
     );
 
     if (!teams.length) {

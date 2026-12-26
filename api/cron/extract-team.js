@@ -13,6 +13,7 @@ import { fetchApiFootball } from '../utils/fetch-api.js';
 import { normalizeStandingsGroup } from '../utils/standings-normalize.js';
 import { collectTeamSeason } from './backfill-players.js';
 import enrichHandler from '../enrich.js';
+import { BLACKLIST_LEAGUE_IDS } from '../leagues.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -66,6 +67,7 @@ async function extractFixtures(teamId, season) {
   for (const fx of (d.response || [])) {
     const fid = fx?.fixture?.id;
     const hg = fx?.goals?.home, ag = fx?.goals?.away;
+    if (BLACKLIST_LEAGUE_IDS.has(Number(fx?.league?.id))) continue;   // blacklist: nu se salvează
     if (!fid || hg == null || ag == null) continue;  // fără scor → nu e istoric util
     await query(
       `INSERT INTO fixtures_history
@@ -96,7 +98,7 @@ async function extractTeamStats(teamId, season) {
   try {
     const lr = await fetchApiFootball(`/leagues?team=${teamId}&season=${season}`);
     const ld = await lr.json();
-    leagues = (ld.response || []).map(x => x.league?.id).filter(Boolean);
+    leagues = (ld.response || []).map(x => x.league?.id).filter(id => id && !BLACKLIST_LEAGUE_IDS.has(Number(id)));
   } catch (_) {}
   let done = 0;
   for (const L of leagues) {

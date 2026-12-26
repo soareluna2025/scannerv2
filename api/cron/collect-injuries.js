@@ -7,6 +7,7 @@
 import { query } from '../db.js';
 import { fetchAndStoreInjuries } from '../utils/injuries.js';
 import { warnOnce } from '../utils/warn.js';
+import { BLACKLIST } from '../utils/blacklist.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const DEFAULT_LIMIT = 800, MAX_LIMIT = 2000, CONCURRENCY = 3, PAUSE_MS = 150;
@@ -25,12 +26,13 @@ export default async function handler(req, res) {
          FROM fixtures f
         WHERE f.match_date >= NOW() - INTERVAL '1 hour'
           AND f.match_date <  NOW() + INTERVAL '24 hours'
+          AND COALESCE(f.league_id, 0) <> ALL($2::int[])
           AND COALESCE(f.status_short, 'NS') IN ('NS', 'TBD', 'PST')
           AND NOT EXISTS (SELECT 1 FROM api_markers m
                            WHERE m.kind = 'injuries_fetch' AND m.ref_key = f.fixture_id::text
                              AND m.created_at > NOW() - INTERVAL '6 hours')
         ORDER BY f.match_date
-        LIMIT $1`, [limit]);
+        LIMIT $1`, [limit, BLACKLIST]);
 
     const st = { candidates: rows.length, fetched: 0, rows_inserted: 0, failed: 0 };
     let idx = 0;

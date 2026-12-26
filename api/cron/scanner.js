@@ -14,6 +14,7 @@ import { warnCatch } from '../utils/warn.js';
 import { logPrediction } from '../log-prediction.js';
 import { ALLOWED_LEAGUE_IDS } from '../leagues.js';
 import { isAllowedMatch } from '../utils/league-filter.js';
+import { guardUrl } from '../utils/blacklist.js';
 import { calcFeatures, calcNextGoal, calcNextGoalWindow, calcGG, calcMarkets } from '../utils/live-score.js';
 import { calibrateNgp, isShadowFixture, calibrateNgpWithTimedecay, ngpFromTable } from '../utils/ngp-calibration.js';
 import { resolveThreshold } from '../adaptive-threshold.js';
@@ -53,6 +54,7 @@ function getMatchPriority(m) {
 }
 
 async function fetchWithRetry(path, maxRetries = 2) {
+  await guardUrl(path);
   const url = `https://v3.football.api-sports.io${path}`;
   const headers = { 'x-apisports-key': FOOTBALL_KEY };
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -138,6 +140,7 @@ async function getFormGoals(teamId, isHome) {
 }
 
 async function apiFetch(path) {
+  await guardUrl(path);
   await gate(1);
   const r = await fetch(`https://v3.football.api-sports.io${path}`, {
     headers: { 'x-apisports-key': FOOTBALL_KEY },
