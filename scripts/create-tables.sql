@@ -1235,8 +1235,14 @@ CREATE TABLE IF NOT EXISTS transmit_matches (
   attempts    INTEGER NOT NULL DEFAULT 0,
   next_try_at TIMESTAMPTZ,
   last_error  TEXT,
-  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  hidden      BOOLEAN NOT NULL DEFAULT FALSE,
+  manual      BOOLEAN                           -- trimis de mana (NULL = vechi); pragul automatului nu il atinge
 );
+-- Setarile automatului (pragul se alege din Ponturi)
+CREATE TABLE IF NOT EXISTS transmit_settings (
+  id INTEGER PRIMARY KEY CHECK (id = 1), auto BOOLEAN NOT NULL DEFAULT FALSE,
+  min_lambda NUMERIC NOT NULL DEFAULT 2.9, no_cups BOOLEAN NOT NULL DEFAULT FALSE);
 
 -- ================================================================
 --  VERIFICARE

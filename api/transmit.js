@@ -5,7 +5,7 @@ import { createTransmitter } from './utils/transmit-core.js';
 
 // GET (public) -> starea transmisiilor; POST {fixture_ids} / DELETE ?fixture_id -> protejate in server.js (x-api-key).
 const PICKS = new URL('../public/daily_picks.json', import.meta.url);
-// Aceeasi lista "risc 0-0" pe care o citeste frontend-ul; automatul foloseste doar ligile, nu si cupele.
+// Aceeasi lista "risc 0-0" pe care o citeste frontend-ul; automatul sare mereu ligile; cupele doar daca e ales „Fara cupe”.
 const RISK = new URL('../public/over05_exclusions.json', import.meta.url);
 const readJson = async url => JSON.parse(await readFile(url, 'utf8'));
 
@@ -13,6 +13,7 @@ const transmitter = createTransmitter({
   query,
   readPicks: async () => (await readJson(PICKS)).picks || [],
   readRiskLeagues: async () => ((await readJson(RISK)).risk_leagues || []).map(Number),
+  readCups: async () => ((await readJson(RISK)).cups || []).map(Number),
   // fluxul live existent (cron/scanner.js); daca s-a oprit, verificam direct prin /fixtures
   getLive: () => (Date.now() - (global.lastLiveData?.ts || 0) < 30_000 ? global.lastLiveData.matches || [] : []),
   fetchFixtures: async ids => {
@@ -35,12 +36,20 @@ export default async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       res.setHeader('Cache-Control', 'no-store');
-      return res.status(200).json({ configured: transmitter.configured(), auto: await transmitter.getAuto(), matches: await transmitter.list() });
+      // ?min=3.1&no_cups=0 -> ce s-ar schimba cu acest prag (nu modifica nimic)
+      if (req.query?.min) return res.status(200).json({ ok: true, plan: await transmitter.planFilter({ min: req.query.min, noCups: req.query.no_cups === '1' }) });
+      const filter = await transmitter.getFilter();
+      return res.status(200).json({ configured: transmitter.configured(), auto: await transmitter.getAuto(), min_lambda: filter.min, no_cups: filter.noCups, matches: await transmitter.list() });
     }
     if (req.method === 'POST' && typeof req.body?.auto === 'boolean') {
       const auto = await transmitter.setAuto(req.body.auto);
       transmitter.sync();
       return res.status(200).json({ ok: true, auto });
+    }
+    if (req.method === 'POST' && req.body?.filter) {
+      const out = await transmitter.setFilter({ min: req.body.filter.min, noCups: req.body.filter.no_cups });
+      transmitter.sync();
+      return res.status(200).json({ ok: true, ...out });
     }
     if (req.method === 'POST') {
       const ids = new Set((Array.isArray(req.body?.fixture_ids) ? req.body.fixture_ids : []).slice(0, 500).map(Number));

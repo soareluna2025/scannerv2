@@ -151,6 +151,30 @@
 .tl-sc.z{padding:1px 8px;border-radius:8px;border:1px solid rgba(255,77,94,.45);background:rgba(255,77,94,.13);color:#ff4d5e}
 .tl-p{flex-shrink:0;padding:3px 7px;border-radius:7px;border:1px solid rgba(245,158,11,.45);background:rgba(245,158,11,.12);color:#f59e0b;font-size:11px;font-weight:800}
 .tl-x{flex-shrink:0;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:0;background:none;color:#66779a;cursor:pointer}
+/* Pragul automatului: un rand strans, deschis la apasare */
+.pg{margin:0 0 12px;border-radius:14px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03)}
+.pg button{font-family:inherit;cursor:pointer}
+.pg-h{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:0 14px;border:0;background:none;color:#c3cde0;font-size:14px;font-weight:600}
+.pg-h b{font-weight:800;color:var(--pk)}
+.pg-h svg{color:#5f7092;transition:transform .2s}.pg-h svg.o{transform:rotate(180deg)}
+.pg-b{display:flex;gap:7px;padding:2px 12px 0}
+.pg-b button{flex:1;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:none;color:#c3cde0;font-size:15px;font-weight:800}
+.pg-b .on{border-color:rgba(var(--pk-a),.65);background:linear-gradient(135deg,rgba(var(--pk-a),.26),rgba(var(--pk-b),.12));color:var(--pk)}
+.pg-c{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:58px;padding:6px 14px;border:0;background:none;color:var(--tx);font-size:14px;font-weight:700;text-align:left}
+.pg-c small{display:block;margin-top:1px;font-size:12px;font-weight:500;color:var(--mu2)}
+.pg-c i{position:relative;flex-shrink:0;width:48px;height:28px;border-radius:14px;background:rgba(255,255,255,.16);transition:background .15s}
+.pg-c i::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
+.pg-c i.on{background:#00D4A8}.pg-c i.on::after{transform:translateX(20px)}
+.pg-q{margin:0 12px 12px;padding:11px 12px 12px;border-radius:13px;border:1px solid rgba(245,158,11,.45);background:rgba(245,158,11,.09)}
+.pg-q p{font-size:14px;line-height:20px;font-weight:600;color:var(--tx)}
+.pg-q p b{color:var(--pk)}.pg-q p b.w{color:#f59e0b}
+.pg-q small{display:block;margin-top:2px;font-size:12px;color:var(--mu2)}
+.pg-q>div{display:flex;gap:8px;margin-top:10px}
+.pg-q button{flex:1;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:none;color:var(--tx);font-size:14px;font-weight:800}
+.pg-q .ok{border:0;background:linear-gradient(135deg,var(--pk),#00b894);color:#03241d}
+.pg-q button:disabled{opacity:.5}
+.tl-l{flex-shrink:0;min-width:36px;text-align:right;font-size:14px;font-weight:800;color:var(--pk);font-variant-numeric:tabular-nums}
+.tl-r.off .tl-n,.tl-r.off .tl-t{opacity:.42}.tl-r.off .tl-l{color:#f59e0b}
 @media (max-width:374px){.tx-tabs button{font-size:12px}.tl-h>span:not(.tl-z){overflow:hidden;text-overflow:ellipsis}}
 
 /* Antetul cu banner (valuri + AlohaScan), ca in Aloha-Bot. Stratul intunecat din dreapta tine starea si ora citibile. */
