@@ -1,0 +1,15 @@
+/* Top oportunități din Pre-meci (top-oportunitati.js), 26.12.2026. Culorile vin din ponturi.css (--pk); rândurile = lista „La bot". */
+#top-opps-panel{padding:2px 0 14px;font-variant-numeric:tabular-nums}
+#top-opps-panel button{font-family:inherit;cursor:pointer}
+.to-r{position:relative;display:flex;align-items:center;gap:8px;min-height:60px;padding:7px 2px 7px 14px;cursor:pointer}
+.to-r+.to-r::before{content:"";position:absolute;left:66px;right:0;top:0;height:1px;background:rgba(255,255,255,.07)}
+.to-n{flex:1;min-width:0;font-size:14px;font-weight:700;line-height:18px;color:var(--tx);overflow-wrap:anywhere}
+.to-n i{font-style:normal;color:#5f7092}
+.to-n small{display:block;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:16px;font-weight:500;color:#8fa0c4}
+.to-n small b{font-weight:800;color:var(--pk)}
+.to-p{flex-shrink:0;min-width:46px;text-align:right}
+.to-p b{display:block;font-size:20px;font-weight:800;line-height:23px}
+.to-p small{display:block;font-size:12px;line-height:15px;font-weight:700;color:#9dbbff}
+.to-s{flex-shrink:0;width:42px;height:44px;display:grid;place-items:center;padding:0;border:0;background:none;color:#66779a}
+.to-s.on{color:#f5b83d}
+#top-opps-panel .empty{padding:30px 16px}#top-opps-panel .empty-t{font-size:16px;color:var(--tx)}#top-opps-panel .empty-s{font-size:13px;color:#8fa0c4}
