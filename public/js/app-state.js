@@ -725,7 +725,7 @@ function lamScale(pct,k,f){                                          // pct = ș
   return _poisTail((lo+hi)/2*f,k)*100;
 }
 // Cartonașul roșu intră DOAR la „Au marcat ambele”, când o singură echipă n-a marcat: factorul ei din redK. Măsurat 26.12.2026
-// pe 3.479 de meciuri cu roșu (scripts/measure-red-cards.mjs): echipa în 10 fără gol, real 24,9%, fără roșu 36,3%, cu roșu 27,1%.
+// pe 3.479 de meciuri cu roșu (scripts/measure-red-cards.mjs): echipa în 10 fără gol, real 24,9%, fără roșu 36,3%, cu roșu 27,1% (cu factorii de atunci, 0,7 / 1,2).
 // La „încă un gol / două / trei” ieșea mai rău, iar la 0-0 la fel, de aceea acolo rămâne istoricul.
 function liveHistoryLam(r,hg,ag,v,reds){                             // fără λ v2 și fără roșu → procentele din istoric, neschimbate
   var ok=v&&v[0]>0&&v[1]>0,red=reds&&(reds[0]||reds[1])&&r&&r.gg!=null&&(hg>0)!==(ag>0);
@@ -752,8 +752,10 @@ function liveReds(events, hid, aid){
   (events||[]).forEach(function(e){if(e.type==='Card'&&/red|second yellow/i.test(e.detail||'')&&e.team){if(e.team.id===hid)n[0]++;else if(e.team.id===aid)n[1]++;}});
   return n;
 }
-// Cât înmulțește golurile unei echipe un cartonaș roșu: al ei (own) sau al adversarului (opp)
-function redK(own,opp){return (own>1?.45:own?.7:1)*(opp>1?1.4:opp?1.2:1);}
+// Cât înmulțește golurile unei echipe un cartonaș roșu: al ei (own) sau al adversarului (opp). Învățat 26.12.2026 pe 12.377 de
+// meciuri cu roșu și verificat pe alte 3.479, mai noi (scripts/measure-red-factor.mjs). Înainte: 0,7 / 1,2 și 0,45 / 1,4.
+// Pe meciurile cu λ v2: adversarul mai marchează, real 52,5%, cu factorii vechi 44,1%, cu aceștia 48,3%.
+function redK(own,opp){return (own>1?.33:own?.6:1)*(opp>1?1.53:opp?1.38:1);}
 function liveGoalP(fid, sh, elapsed, reds){
   var v=typeof _lamBase==='function'?_lamBase(fid):null, t=_calibCache&&_calibCache.toate, m=Number(elapsed)||0;
   if(!v||!t||!t.rest||!isFinite(v[0])||!isFinite(v[1])||['1H','HT','2H','LIVE','INT'].indexOf(sh)<0)return null;
