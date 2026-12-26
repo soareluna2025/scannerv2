@@ -126,10 +126,20 @@ export async function collectTeamSeason(teamId, season) {
   return any ? inserted : -1;
 }
 
+const RUN_KEY = 'backfill_players_running';
+// După o repornire a aplicației (instalare) colectarea întreruptă continuă singură, ca la meciuri.
+export async function resumePlayersOnStartup() {
+  if (running || await getSetting(RUN_KEY) !== 'true') return;
+  console.log('[backfill-players] continuă după repornire');
+  runLoop().catch(e => console.error('[backfill-players] fatal:', e.message));
+}
+
 async function runLoop() {
   running = true; stopFlag = false;
   state.running = true; state.startedAt = new Date().toISOString();
   state.error = null; state.inserted = 0; state.teamsDone = 0; state.noData = 0; state.teamsTotal = 0; state.finishedAt = null;
+
+  await setSetting(RUN_KEY, 'true');
 
   try {
     // Lista = GOLUL real: o intrare per echipă (team_id + sezonul ei cel mai recent jucat).
@@ -170,6 +180,7 @@ async function runLoop() {
   } catch (e) {
     console.error('[backfill-players]', e.message); state.error = e.message;   // se vede în panou, nu „lista e goală”
   } finally {
+    await setSetting(RUN_KEY, 'false');   // terminat, oprit de tine sau refuzat de API: nu mai pornește singur
     running = false; stopFlag = false; state.running = false; state.finishedAt = new Date().toISOString();
   }
 }

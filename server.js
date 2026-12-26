@@ -19,6 +19,7 @@ import { dirname, join } from 'path';
 import { timingSafeEqual } from 'crypto';
 import { query } from './api/db.js';
 import fxHandler, { startFx } from './api/fx.js';
+import { resumePlayersOnStartup } from './api/cron/backfill-players.js';
 import { initBackfillProgress, startBackfill, stopBackfill, getBackfillStatus, resumeOnStartup } from './api/backfill.js';
 import { startScanner } from './api/cron/scanner.js';
 import adminRouter from './api/admin.js';
@@ -317,6 +318,7 @@ const httpServer = app.listen(PORT, '0.0.0.0', async () => {
   await initBackfillProgress();
   startFx();
   await resumeOnStartup();
+  await resumePlayersOnStartup();
   startScanner();
   startApiUsage();      // consumul API și data expirării, la 10 minute (pentru AlohaAdmin)
   startTransmitter();   // meciurile selectate din Ponturi -> serviciul extern
