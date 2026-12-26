@@ -208,7 +208,7 @@ function show(id, soft) {
   document.body.className = '';
   clearTimeout(timer); page = id; $('n').hidden = !key; $('back').hidden = !pg.up;
   $('n').innerHTML = NAV.map(function (x) { return '<a href="#' + x[0] + '" aria-label="' + x[1] + '"' + (x[0] === pg.nav ? ' class="on" aria-current="page"' : '') + '><svg viewBox="0 0 24 24">' + x[2] + '</svg><span>' + x[1] + '</span></a>'; }).join('');
-  if (!soft) { P.innerHTML = note(pg.slow || 'Se încarcă…'); scrollTo(0, 0); }
+  if (!soft) { P.innerHTML = note(pg.slow || 'Se încarcă…'); P.scrollTop = 0; }
   return pg.load(n).then(function (d) {
     if (my !== turn) return;
     var a = document.activeElement, typing = soft && a && a.tagName === 'INPUT' && P.contains(a);

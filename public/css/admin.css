@@ -2,6 +2,8 @@
 :root{--pk:#ff4a5a;--ok:#22c55e;--am:#f5b83d;--er:#ff5d73;--tx:#f0f4ff;--mu:#b7a3aa;--top:calc(58px + env(safe-area-inset-top,0px))}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
+/* Pagina stă pe loc și se derulează doar conținutul (main), ca în AlohaScan: altfel iPhone-ul trage și bara de jos. */
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 html{background:#000;-webkit-text-size-adjust:100%}
 body{color:var(--tx);font:15px/1.35 -apple-system,BlinkMacSystemFont,'Inter','Segoe UI',Roboto,Arial,sans-serif;font-variant-numeric:tabular-nums}
 button,input,select{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0}a{color:inherit;text-decoration:none}
@@ -14,7 +16,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-l
 .lg{font-size:25px;line-height:27px;font-weight:900;font-style:italic;letter-spacing:-.6px;filter:drop-shadow(0 0 3px #000) drop-shadow(0 0 6px #000)}.lg s{text-decoration:none;color:#ff2d3f}
 .lg small{display:block;margin-left:2px;font-size:8.5px;line-height:10px;font-style:normal;font-weight:700;letter-spacing:3.4px}
 .sc{margin-left:auto;height:36px;padding:0 14px;border-radius:12px;border:1px solid rgba(255,45,63,.45);background:rgba(24,0,4,.85);color:var(--pk);font-size:13px;font-weight:700;line-height:34px;white-space:nowrap}
-main{max-width:680px;margin:0 auto;padding:calc(var(--top) + 14px) 12px calc(100px + env(safe-area-inset-bottom,0px))}
+main{position:fixed;top:0;right:0;bottom:0;left:0;overflow:hidden auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;scrollbar-width:none;padding:calc(var(--top) + 14px) max(12px,calc(50vw - 328px)) calc(100px + env(safe-area-inset-bottom,0px))}main::-webkit-scrollbar{display:none}
 .t{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 4px 12px}.t h1{font-size:21px;font-weight:800}.t small{font-size:12.5px;color:var(--mu);text-align:right}
 h2{margin:18px 4px 8px;font-size:13px;font-weight:700;color:#d2bcc2}
 .c{border:1px solid rgba(255,45,63,.42);border-radius:16px;background:linear-gradient(135deg,rgba(255,45,63,.13),rgba(120,0,24,.05));padding:0 14px;margin-bottom:12px}
@@ -45,7 +47,7 @@ nav .on{flex:0 0 auto;padding:0 19px;color:var(--pk);background:rgba(28,0,5,.88)
 #toast{position:fixed;z-index:50;left:16px;right:16px;bottom:calc(88px + env(safe-area-inset-bottom,0px));max-width:460px;margin:0 auto;padding:13px 16px;border-radius:14px;border:1px solid rgba(255,45,63,.6);background:#14060a;font-size:14px;font-weight:600;text-align:center}#toast.e{border-color:var(--er);color:#ffb3be}#toast.w{border-color:var(--am);color:#f3d692}
 .lo{max-width:380px;margin:0 auto;text-align:center}.lo img{width:150px;border-radius:28px;margin:26px 0 20px}.lo .in,.lo .bs{padding:0 0 12px}
 @media (max-width:359px){.lg{font-size:21px}.sc{padding:0 10px}.b{padding:0 11px}nav .on{padding:0 13px}}
-@media (min-width:1024px){nav{top:calc(var(--top) + 14px);bottom:auto;left:16px;right:auto;width:208px;height:auto;margin:0;flex-direction:column;gap:4px;box-shadow:none}nav a,nav .on{flex:0 0 48px;justify-content:flex-start;padding:0 15px}nav span{display:block}main{padding-bottom:40px}#ask{align-items:center}#toast{bottom:28px}}
+@media (min-width:1024px){nav{top:calc(var(--top) + 14px);bottom:auto;left:16px;right:auto;width:208px;height:auto;margin:0;flex-direction:column;gap:4px;box-shadow:none}nav a,nav .on{flex:0 0 48px;justify-content:flex-start;padding:0 15px}nav span{display:block}main{padding-bottom:40px;padding-left:max(240px,calc(50vw - 328px));scrollbar-width:thin}main::-webkit-scrollbar{display:block;width:8px}main::-webkit-scrollbar-thumb{border-radius:8px;background:rgba(255,255,255,.2)}#ask{align-items:center}#toast{bottom:28px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* numele din imaginea lui Vlad */
 .lg{line-height:0;filter:none}.lg img{display:block;width:158px;height:auto}@media (max-width:359px){.lg img{width:132px}}
@@ -56,5 +58,5 @@ i.error{background:#fff;box-shadow:0 0 0 3px #e0162d}.r small.e,.no.e{color:#ffd
 .al.er{border-color:#fff;background:#8f0014;color:#fff}.al.er small{color:#ffdfe3}
 .b{color:#fff}.b.y{color:var(--am)}.b.d{background:#c1001a;border-color:#c1001a;color:#fff}.sc{color:#fff}.seg .on,nav .on{color:#fff}i.running{background:#fff}
 @media (min-width:560px){.h{background:linear-gradient(90deg,#000 calc(100% - 500px),transparent calc(100% - 260px)),#000 url(/img/antet-admin.jpg) right 42%/500px auto no-repeat}}
-.start .h{display:none}.start main{padding:env(safe-area-inset-top,0px) 0 40px;max-width:520px}.st{display:block;width:100%;height:auto;margin:4vh 0 3vh}.lo{padding:0 18px}
+.start .h{display:none}.start main{padding:env(safe-area-inset-top,0px) max(0px,calc(50vw - 260px)) 40px}.st{display:block;width:100%;height:auto;margin:4vh 0 3vh}.lo{padding:0 18px}
 @media (min-width:560px){.st{-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}}
