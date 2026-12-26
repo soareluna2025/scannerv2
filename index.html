@@ -39,9 +39,13 @@
 <div id="pull-refresh"><div class="spin"></div></div>
 
 <!-- ─── SPLASH SCREEN ────────────────────────────────────────── -->
-<div id="splash" onclick="splashTap()">
+<div id="splash">
   <img id="spl-logo" src="/img/start-scan.jpg" alt="AlohaScan Project" width="829" height="640">
-  <div id="spl-hint" class="spl-pulse">Apasă pentru a continua</div>
+  <form id="st-f" hidden>
+    <input id="st-k" type="password" autocomplete="current-password" placeholder="Cheia de administrator" aria-label="Cheia de administrator">
+    <button>Conectare</button>
+    <p id="st-m" role="alert"></p>
+  </form>
 </div>
 
 <!-- HEADER -->
@@ -314,5 +318,6 @@
 <script src="/js/transmit.js"></script>
 <script src="/js/istoric.js"></script>
 <script src="/js/desktop.js"></script>
+<script src="/js/start.js"></script>
 </body>
 </html>

@@ -69,7 +69,7 @@ var days = {};
 var tc = { at: 0, n: null };
 function todayCount() {
   if (Date.now() - tc.at < 6e5) return Promise.resolve(tc.n);
-  return fetch('/api/today').then(function (r) { return r.json(); }).then(function (d) { tc = { at: Date.now(), n: (d.response || []).filter(function (m) { return m.fixture && dayKey(m.fixture.date) === dayKey(Date.now()); }).length }; return tc.n; }).catch(function () { return tc.n; });
+  return fetch('/api/today', { headers: { 'X-Api-Key': key } }).then(function (r) { return r.json(); }).then(function (d) { tc = { at: Date.now(), n: (d.response || []).filter(function (m) { return m.fixture && dayKey(m.fixture.date) === dayKey(Date.now()); }).length }; return tc.n; }).catch(function () { return tc.n; });
 }
 // ── pagini: load() cere datele, view(d) le desenează, every = la câte secunde se reîmprospătează ──
 var PAGES = {
@@ -290,7 +290,7 @@ var ACT = {
     });
   },
   resume: function () { api('/api/admin/scanner-toggle', 'POST', { hours: 0 }).then(function () { toast('Scannerul a pornit'); again(); }).catch(oops); },
-  out: function () { ask('Te deconectezi?', 'Cheia se șterge din acest telefon. Va trebui s-o scrii din nou, și pentru trimiterea la bot din Ponturi.', [['Ieși', true, 'y']]).then(function (y) { if (y) { key = ''; try { localStorage.removeItem(KEY); } catch (e) {} login(); } }); }
+  out: function () { ask('Te deconectezi?', 'Cheia se șterge din acest telefon. Va trebui s-o scrii din nou, și pentru trimiterea la bot din Ponturi.', [['Ieși', true, 'y']]).then(function (y) { if (y) { key = ''; try { localStorage.removeItem(KEY); localStorage.removeItem('aloha_cal_key'); } catch (e) {} fetch('/api/login', { method: 'DELETE' }).catch(function () {}); login(); } }); }
 };
 P.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-a]'); if (b && ACT[b.getAttribute('data-a')]) ACT[b.getAttribute('data-a')](b.getAttribute('data-x'), b); });
 P.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'tq') ACT.find(); });

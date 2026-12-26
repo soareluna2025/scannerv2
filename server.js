@@ -23,6 +23,7 @@ import { startScanner } from './api/cron/scanner.js';
 import adminRouter from './api/admin.js';
 import { startTransmitter } from './api/transmit.js';
 import { compressResponses, staticFiles } from './api/utils/http-speed.js';
+import { scanLogin } from './api/utils/scan-auth.js';
 import { loadModelWeights } from './api/weights.js';
 import { readFileSync } from 'fs';
 import { parse as parseDotenv } from 'dotenv';
@@ -82,6 +83,9 @@ app.use((req, res, next) => {
   }
   next();
 });
+// Intrarea în AlohaScan: aceeași cheie ca AlohaAdmin. Doar ecranul aplicației; datele (/api, scorurile live) rămân deschise
+// ca înainte pentru cine le citea deja (cerut de Vlad, 26.12.2026).
+app.all('/api/login', scanLogin);
 // HTML/JS/CSS/JSON: comprimate + 304 când nu s-au schimbat. Restul (imagini etc.) → express.static.
 app.use(staticFiles([__dirname, join(__dirname, 'public')], { '/': '/index.html', '/admin': '/admin.html' }));
 // Static files (index.html, icons, manifest, service-worker) — sursa deja blocată mai sus.

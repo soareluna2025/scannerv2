@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { getScannerPaused, getScannerPausedUntil, setScannerPaused } from './cron/scanner.js';
 import { fetchApiFootball } from './utils/fetch-api.js';
 import { checkTableFreshness } from './utils/table-freshness.js';
+import { clientIp, blocked, fail, success } from './utils/scan-auth.js';
 import { getApiUsage, refreshApiUsage } from './utils/api-usage.js';
 import { judge } from './utils/api-watch.js';
 import { JOBS } from './utils/job-catalog.js';
@@ -44,31 +45,7 @@ const router = express.Router();
 
 // ── In-memory rate limiter + IP blocker ─────────────────────────────────────
 const rateMap    = new Map(); // IP → { count, resetAt }
-const failedMap  = new Map(); // IP → { count, blockedUntil }
 const accessLog  = [];        // circular buffer, max 200 entries
-
-function getClientIP(req) {
-  return req.headers['x-forwarded-for']?.split(',')[0]?.trim()
-    || req.socket?.remoteAddress
-    || 'unknown';
-}
-
-function isBlocked(ip) {
-  const e = failedMap.get(ip);
-  if (!e) return false;
-  if (Date.now() < e.blockedUntil) return true;
-  failedMap.delete(ip);
-  return false;
-}
-
-function recordFail(ip) {
-  const e = failedMap.get(ip) || { count: 0, blockedUntil: 0 };
-  e.count++;
-  if (e.count >= 5) e.blockedUntil = Date.now() + 3_600_000;
-  failedMap.set(ip, e);
-}
-
-function recordSuccess(ip) { failedMap.delete(ip); }
 
 function checkRateLimit(ip) {
   const now = Date.now();
@@ -89,11 +66,11 @@ function logAccess(ip, method, path, status) {
 
 // ── Auth + rate-limit middleware ─────────────────────────────────────────────
 router.use((req, res, next) => {
-  const ip = getClientIP(req);
+  const ip = clientIp(req);
 
-  if (isBlocked(ip)) {
+  if (blocked(ip)) {
     logAccess(ip, req.method, req.path, 403);
-    return res.status(403).json({ error: 'IP blocat temporar' });
+    return res.status(403).json({ error: 'Prea multe chei greșite. Încearcă peste o oră.' });
   }
 
   if (!checkRateLimit(ip)) {
@@ -104,16 +81,15 @@ router.use((req, res, next) => {
   const key    = (req.headers['x-api-key'] || '').trim();
   const envKey = (process.env.ADMIN_API_KEY || '').trim();
   if (!key || !envKey || key !== envKey) {
-    recordFail(ip);
-    const e = failedMap.get(ip);
+    const left = fail(ip);
     logAccess(ip, req.method, req.path, 401);
     return res.status(401).json({
       error: 'Unauthorized',
-      attempts_left: Math.max(0, 5 - (e?.count || 0)),
+      attempts_left: left,
     });
   }
 
-  recordSuccess(ip);
+  success(ip);
   logAccess(ip, req.method, req.path, 200);
   next();
 });

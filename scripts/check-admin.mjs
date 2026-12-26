@@ -10,7 +10,7 @@ const hit = (j, l) => (j.cmd ? l.includes(j.cmd) : new RegExp(`/api/(cron/)?${j.
 for (const l of cron) if (!JOBS.some(j => hit(j, l))) bad.push('job fără rând în panou: ' + l.slice(0, 140));
 for (const j of JOBS) if (!cron.some(l => hit(j, l))) bad.push('rând în panou fără job: ' + j.id);
 const server = f('server.js'), routes = new Set([...f('api/admin.js').matchAll(/router\.(get|post|delete|all)\('([^']+)'/g)].map(m => '/api/admin' + m[2]));
-for (const m of server.matchAll(/app\.(get|post)\('(\/api\/[^']+)'/g)) routes.add(m[2]);
+for (const m of server.matchAll(/app\.(get|post|all)\('(\/api\/[^']+)'/g)) routes.add(m[2]);
 for (const [pre, list] of [['/api/', 'apiFiles'], ['/api/cron/', 'cronFiles']])
   for (const m of server.match(new RegExp(`const ${list} = \\[([^\\]]+)\\]`))[1].matchAll(/'([^']+)'/g)) routes.add(pre + m[1]);
 for (const m of f('public/js/admin.js').matchAll(/['"`](\/api\/[\w/-]+)/g)) if (!routes.has(m[1])) bad.push('comandă din panou care nu există pe server: ' + m[1]);
