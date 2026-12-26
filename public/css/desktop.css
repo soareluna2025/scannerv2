@@ -6,7 +6,7 @@
 /* 1. Meniul din stânga */
 .hdr{z-index:101;right:auto;width:var(--sb);height:60px;padding:0;border-right:1px solid var(--dl);background:#000 url("/img/antet-alohascan.jpg") left center/auto 78px no-repeat}
 .hdr .hdr-right{position:fixed;left:14px;bottom:14px;width:calc(var(--sb) - 28px);justify-content:center;z-index:101}
-nav.nav{left:0;right:auto;top:60px;bottom:0;width:var(--sb);height:auto;transform:none;flex-direction:column;justify-content:flex-start;gap:4px;padding:14px 10px;border:0;border-right:1px solid var(--dl);border-radius:0;box-shadow:none;background:linear-gradient(#000 55%,transparent 85%,rgba(0,0,0,.6)),#000 url("/img/antet-alohascan.jpg") right bottom/auto 240px no-repeat}
+nav.nav{left:0;right:auto;top:60px;bottom:0;width:var(--sb);height:auto;transform:none;flex-direction:column;justify-content:flex-start;gap:4px;padding:14px 10px;border:0;border-right:1px solid var(--dl);border-radius:0;box-shadow:none;background:linear-gradient(#000 55%,transparent 85%,rgba(0,0,0,.6)),#000 url("/img/valuri-scan.jpg") right bottom/auto 240px no-repeat}
 nav.nav .nav-btn,nav.nav .nav-btn.active{display:flex;flex:0 0 46px;justify-content:flex-start;gap:12px;padding:0 13px;border-radius:12px}
 nav.nav .nav-icon{color:#a9b6d0}
 nav.nav .nav-label,nav.nav .nav-btn.active .nav-label{display:block;font-size:15px;text-align:left}
@@ -55,7 +55,7 @@ nav.nav .nav-btn:focus-visible,.mdx button:focus-visible{outline:2px solid var(-
 #md-overlay,#tp-overlay,#dk-empty{left:calc(var(--sb) + var(--ls));transition:none}
 .md-overlay:not(.open){visibility:hidden}
 #md-overlay .md-hdr{padding-left:22px}
-#md-overlay .md-hdr,#tp-overlay .md-hdr{background:linear-gradient(90deg,#000 35%,rgba(0,0,0,.35)),#000 url("/img/antet-alohascan.jpg") right 46%/900px auto no-repeat}
+#md-overlay .md-hdr,#tp-overlay .md-hdr{background:linear-gradient(90deg,#000 35%,rgba(0,0,0,.35)),#000 url("/img/valuri-scan.jpg") right 46%/max(60%,500px) auto no-repeat}
 .mdx .md-tabs{flex-wrap:wrap;padding:12px 20px 6px}
 .mdx .md-tab{height:40px;padding:0 13px}
 .mdx .md-body{padding:8px 20px 28px}
@@ -63,7 +63,7 @@ nav.nav .nav-btn:focus-visible,.mdx button:focus-visible{outline:2px solid var(-
 .mdx .mlx-sticky{margin-top:-8px;margin-bottom:6px;padding-left:0;padding-right:0}.mlx-chips{flex-wrap:wrap}
 .mdx-f:hover,.mdx-b.tap:hover,.mdx-h.tap:hover{background:rgba(255,255,255,.04)}
 .mdx .md-tab:hover,.sm-tabs button:hover{color:var(--tx)}
-#dk-empty{position:fixed;top:0;right:0;bottom:0;display:grid;place-items:center;padding:24px;text-align:center;background:linear-gradient(90deg,#000 62%,transparent),#000 url("/img/antet-alohascan.jpg") right bottom/auto 200px no-repeat}
+#dk-empty{position:fixed;top:0;right:0;bottom:0;display:grid;place-items:center;padding:24px;text-align:center;background:linear-gradient(90deg,#000 62%,transparent),#000 url("/img/valuri-scan.jpg") right bottom/auto 200px no-repeat}
 #dk-empty b{font-size:22px;font-weight:800}
 #dk-empty p{max-width:320px;margin:8px auto 0;font-size:15px;line-height:22px;color:#8fa0c4}
 @media (min-width:1360px){.mdx-c{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;align-items:start}}

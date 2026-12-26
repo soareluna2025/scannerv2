@@ -186,20 +186,20 @@
 @media (min-width:640px){.hdr{background:linear-gradient(90deg,transparent 330px,#000 520px),#000 url("/img/antet-alohascan.jpg") left center/540px auto no-repeat}}
 
 /* Valurile din banner (fara scris) in bara de titlu: Ponturi, ecranul meciului, pagina echipei */
-#dp-overlay .md-hdr,#hs-overlay .md-hdr,#md-overlay .md-hdr,#tp-overlay .md-hdr{height:60px;border-bottom-color:rgba(0,240,204,.28);backdrop-filter:none;background:linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.35) 60%,rgba(0,0,0,.2)),#000 url("/img/antet-alohascan.jpg") right 46%/700px auto no-repeat}
-#md-overlay .md-hdr,#tp-overlay .md-hdr{background:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.45)),#000 url("/img/antet-alohascan.jpg") right 46%/700px auto no-repeat}
+#dp-overlay .md-hdr,#hs-overlay .md-hdr,#md-overlay .md-hdr,#tp-overlay .md-hdr{height:60px;border-bottom-color:rgba(0,240,204,.28);backdrop-filter:none;background:linear-gradient(90deg,rgba(0,0,0,.72),rgba(0,0,0,.35) 60%,rgba(0,0,0,.2)),#000 url("/img/valuri-scan.jpg") right 46%/max(100%,430px) auto no-repeat}
+#md-overlay .md-hdr,#tp-overlay .md-hdr{background:linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,.45)),#000 url("/img/valuri-scan.jpg") right 46%/max(100%,430px) auto no-repeat}
 #dp-overlay .md-close,#hs-overlay .md-close,#md-overlay .md-close,#tp-overlay .md-close{background:rgba(0,14,11,.75);border:1px solid rgba(0,240,204,.35)}
 #md-overlay .md-title,#tp-overlay .md-title{font-size:14px;font-weight:800;color:var(--tx);text-shadow:0 0 8px #000,0 1px 4px #000}
 .dp-ttl b{text-shadow:0 1px 6px #000}
 .dp-ttl small{color:#c3cde0;text-shadow:0 1px 5px #000}
 #dp-mode{background:rgba(0,12,9,.82);border-color:rgba(0,240,204,.3)}
 #dp-mode button{color:#a3b1cb}
-@media (min-width:640px){#dp-overlay .md-hdr,#hs-overlay .md-hdr,#md-overlay .md-hdr,#tp-overlay .md-hdr{background-size:auto,1100px auto}}
+@media (min-width:640px){#dp-overlay .md-hdr,#hs-overlay .md-hdr,#md-overlay .md-hdr,#tp-overlay .md-hdr{background-size:auto,max(100%,620px) auto}}
 
 /* Bara de jos plutitoare (varianta aleasa de Vlad, 25.12.2026): valuri, iconite liniare, nume doar la pagina activa.
    nav.nav = specificitate peste desktop.css. Continutul trece pe sub bara, de aceea .page ajunge pana jos. */
 .page{bottom:0;padding-bottom:88px}
-nav.nav{left:12px;right:12px;bottom:10px;height:62px;padding:6px;gap:2px;justify-content:center;border:1px solid rgba(var(--pk-a),.4);border-radius:22px;background:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.62)),#000 url("/img/antet-alohascan.jpg") right 52%/760px auto no-repeat;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 10px 34px rgba(0,0,0,.85),0 0 22px rgba(var(--pk-a),.14)}
+nav.nav{left:12px;right:12px;bottom:10px;height:62px;padding:6px;gap:2px;justify-content:center;border:1px solid rgba(var(--pk-a),.4);border-radius:22px;background:linear-gradient(rgba(0,0,0,.5),rgba(0,0,0,.62)),#000 url("/img/valuri-scan.jpg") right 52%/max(100%,420px) auto no-repeat;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 10px 34px rgba(0,0,0,.85),0 0 22px rgba(var(--pk-a),.14)}
 nav.nav .nav-btn{flex:1 1 0;max-width:none;flex-direction:row;gap:7px;padding:0;border-radius:16px}
 nav.nav .nav-icon{height:24px;color:#d5deee;filter:drop-shadow(0 0 4px #000)}
 nav.nav .nav-icon svg{display:block}
