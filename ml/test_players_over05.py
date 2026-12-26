@@ -81,10 +81,14 @@ def main():
     here = os.path.dirname(os.path.abspath(__file__)); allowed = set(json.load(open(os.path.join(here, "allowed_leagues.json"))))
     conn = ta.get_conn(); rows = lv2.load_history(conn, "2021-01-01", allowed); first = D(2024)
     lam = replay(rows, D(2021), lv2.ETA_MIN, lv2.ETA_B, first); T = [r for r in rows if r[0] >= first]; del rows
+    # fara cupe: la 0-0 dupa 90 de minute se merge in prelungiri (AET/PEN), deci 0-0-urile lor lipsesc dintre „FT”
+    cups = set(json.load(open(os.path.join(here, "..", "public", "over05_exclusions.json")))["cups"]); cur = conn.cursor()
+    cur.execute("SELECT league_id FROM fixtures_history WHERE match_date >= '2024-01-01' AND status_short IN ('FT','AET','PEN') AND league_id IS NOT NULL GROUP BY 1 HAVING count(*) FILTER (WHERE status_short <> 'FT') >= 0.02 * count(*)")
+    cups |= {int(r[0]) for r in cur.fetchall()}; cur.close()
     P = load_players(conn, {r[1]: i for i, r in enumerate(T)}); conn.close()
     print(f"Meciuri 2024-2026: {len(T)}; randuri de jucatori: {len(P[0])}; memorie {mem()} MB")
     F = features(T, P); yr = np.array([r[0].year for r in T]); yh = np.array([r[5] for r in T], float); ya = np.array([r[6] for r in T], float)
-    ok = ~np.isnan(F).any(1) & ~np.isnan(lam).any(1); print("Meciuri cu λ si jucatori cunoscuti:", ", ".join(f"{y}: {int((ok & (yr == y)).sum())}" for y in (2024, 2025, 2026)))
+    ok = ~np.isnan(F).any(1) & ~np.isnan(lam).any(1); cup = np.array([r[2] in cups for r in T]); print(f"Scoase din verificare, cupe: {int((ok & cup).sum())} meciuri"); ok &= ~cup; print("Meciuri cu λ si jucatori cunoscuti:", ", ".join(f"{y}: {int((ok & (yr == y)).sum())}" for y in (2024, 2025, 2026)))
     names = ["atacul celor 11 (goluri+pase)", "nota celor 11 fata de obisnuit", "nota adversarului fata de obisnuit", "nota celor 11 minus adversarul"]
     for y in (2025, 2026):
         tr, te = ok & (yr < y), ok & (yr == y); R = {}
