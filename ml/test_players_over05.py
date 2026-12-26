@@ -36,7 +36,7 @@ def load_players(conn, idx):
 
 def features(T, P):
     """Merge cronologic. Intoarce pe meci: [atac gazda, atac oaspeti, nota gazda, nota oaspeti (fata de obisnuit), nota gazda - nota oaspeti]"""
-    F = np.full((len(T), 5), np.nan); fi, tm, pl, mi, rt, ga, ps = P; pri = np.array([PRIOR[c] for c in "GDMF"])
+    F = np.full((len(T), 6), np.nan); fi, tm, pl, mi, rt, ga, ps = P; pri = np.array([PRIOR[c] for c in "GDMF"])
     S = {}; U = {}; seen = defaultdict(int); n = len(fi); s = 0
     while s < n:
         e = s
@@ -51,9 +51,9 @@ def features(T, P):
                 v += p0 if x is None else (x[0] + K_GA * p0) / (x[1] + K_GA)
                 q += 6.8 if x is None else (x[2] + K_RT * 6.8) / (x[3] + K_RT)
             q /= 11; u = U.get(t)
-            if u is not None and seen[t] >= 5: res[side] = (v - u[0], q - u[1], q)
+            if u is not None and seen[t] >= 5: res[side] = (v - u[0], q - u[1], q, u[1])
             U[t] = (v, q) if u is None else (u[0] + .15 * (v - u[0]), u[1] + .15 * (q - u[1])); seen[t] += 1
-        if len(res) == 2: h, a = res[0], res[1]; F[i] = (h[0], a[0], h[1], a[1], h[2] - a[2])
+        if len(res) == 2: h, a = res[0], res[1]; F[i] = (h[0], a[0], h[1], a[1], h[2] - a[2], h[3] - a[3])
         for k in range(s, e):
             j = int(pl[k]); x = S.get(j) or [0.0, 0.0, 0.0, 0.0]; hr = rt[k] > 0
             S[j] = [x[0] * DEC + ga[k], x[1] * DEC + mi[k] / 90, x[2] * DEC + (rt[k] if hr else 0), x[3] * DEC + (1 if hr else 0)]
@@ -64,7 +64,8 @@ def features(T, P):
 def design(l, F, full):
     lh, la = np.log(l[:, 0]), np.log(l[:, 1]); o = np.ones(len(l)); z = np.zeros(len(l))
     H, A = [o, z, lh - .3], [z, o, la - .1]
-    if full: H += [F[:, 0], F[:, 2], F[:, 3], F[:, 4]]; A += [F[:, 1], F[:, 3], F[:, 2], -F[:, 4]]
+    if full == "inainte": H += [F[:, 5]]; A += [-F[:, 5]]
+    elif full: H += [F[:, 0], F[:, 2], F[:, 3], F[:, 4]]; A += [F[:, 1], F[:, 3], F[:, 2], -F[:, 4]]
     return np.vstack([np.column_stack(H), np.column_stack(A)]), np.concatenate([lh, la])
 
 
@@ -92,18 +93,21 @@ def main():
     names = ["atacul celor 11 (goluri+pase)", "nota celor 11 fata de obisnuit", "nota adversarului fata de obisnuit", "nota celor 11 minus adversarul"]
     for y in (2025, 2026):
         tr, te = ok & (yr < y), ok & (yr == y); R = {}
-        for nm, full in (("λ", False), ("λ + jucatori", True)):
+        for nm, full in (("λ", False), ("λ + jucatori", True), ("λ + 11 obisnuit", "inainte")):
             X, off = design(lam[tr], F[tr], full); b, se = poisson_fit(X, off, np.concatenate([yh[tr], ya[tr]])); X, off = design(lam[te], F[te], full); m = np.exp(off + X @ b); k = int(te.sum()); R[nm] = (m[:k], m[k:], b, se)
         h, a = yh[te], ya[te]; g = h + a
         nll = lambda v: v[0] - h * np.log(v[0]) + v[1] - a * np.log(v[1])
         def o5(v): p = np.exp(-(v[0] + v[1])); return -np.where(g == 0, np.log(p), np.log(1 - p))
         def o15(v): t = v[0] + v[1]; return (1 - np.exp(-t) * (1 + t) - (g > 1)) ** 2
-        print(f"\n=== {y}: invatat pe {int(tr.sum())} meciuri, verificat pe {int(te.sum())} ===\nCastig din jucatori, la mie (plus = mai bun): " + "; ".join(f"{n} {1000 * d.mean():+.2f} ±{1960 * d.std() / math.sqrt(len(d)):.2f}" for n, f in (("goluri", nll), ("Over 0.5", o5), ("Over 1.5", o15)) for d in [f(R["λ"]) - f(R["λ + jucatori"])]))
+        print(f"\n=== {y}: invatat pe {int(tr.sum())} meciuri, verificat pe {int(te.sum())} ===")
+        for lab, key in (("cei de pe teren", "λ + jucatori"), ("11-le obisnuit, stiut INAINTE de meci", "λ + 11 obisnuit")): print(f"Castig din {lab}, la mie (plus = mai bun): " + "; ".join(f"{n} {1000 * d.mean():+.2f} ±{1960 * d.std() / math.sqrt(len(d)):.2f}" for n, f in (("goluri", nll), ("Over 0.5", o5), ("Over 1.5", o15)) for d in [f(R["λ"]) - f(R[key])]))
         b, se = R["λ + jucatori"][2:]; print("Greutati (|t| peste 2 = conteaza): " + "; ".join(f"{n} {b[3 + i]:+.3f} (t {b[3 + i] / se[3 + i]:+.1f})" for i, n in enumerate(names)))
-        t0, t1 = (R[n][0] + R[n][1] for n in ("λ", "λ + jucatori")); raw = lam[te].sum(1)
+        t0, t1, t2 = (R[n][0] + R[n][1] for n in ("λ", "λ + jucatori", "λ + 11 obisnuit")); raw = lam[te].sum(1)
         for t in (2.9, 3.1, 3.3):
             k = int((raw >= t).sum()); z = lambda v: 100 * np.mean(g[np.argsort(-v, kind="stable")[:k]] == 0)
-            se = 100 * math.sqrt(2 * np.mean(g[raw >= t] == 0) / max(k, 1)); print(f"  cat λ>={t}: {k:5d} meciuri; 0-0 alese dupa λ {z(t0):.2f}%, dupa λ + jucatori {z(t1):.2f}% (sub ±{se:.1f} diferenta poate fi noroc)")
+            se = 100 * math.sqrt(2 * np.mean(g[raw >= t] == 0) / max(k, 1)); print(f"  cat λ>={t}: {k:5d} meciuri; 0-0 alese dupa λ {z(t0):.2f}%, cei de pe teren {z(t1):.2f}%, 11-le obisnuit {z(t2):.2f}% (sub ±{se:.1f} diferenta poate fi noroc)")
+        # Cat se schimba λ si cine iese / intra la pragul 3.1
+        d = t2 - t0; print(f"  Cu 11-le obisnuit λ se muta in medie cu {np.abs(d).mean():.2f}; 0-0 la meciurile urcate cel mai mult (10%) {100 * np.mean(g[d >= np.quantile(d, .9)] == 0):.1f}% (λ dadea {100 * np.exp(-t0[d >= np.quantile(d, .9)]).mean():.1f}%), coborate cel mai mult (10%) {100 * np.mean(g[d <= np.quantile(d, .1)] == 0):.1f}% (λ dadea {100 * np.exp(-t0[d <= np.quantile(d, .1)]).mean():.1f}%)")
 
 
 if __name__ == "__main__":
