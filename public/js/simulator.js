@@ -6,7 +6,7 @@
 (function(){
   var DEF={
     po:{inv:'2500',buy:'85',sell:'99.99999',fx:'0.9348',bm:'l',sm:'l'},
-    cp:{cap:'250',tgt:'1000',buy:'90',sell:'99.9',fx:'0.9348',bm:'l',sm:'l',wk:'2',we:'1',re:'1'},
+    cp:{md:'s',n:'7',cap:'250',tgt:'1000',buy:'90',sell:'99.9',fx:'0.9348',bm:'l',sm:'l',wk:'2',we:'1',re:'1'},
     pr:{capital:'5000',coin:'AVAX',side:'long',lev:'3',entry:'6.5',exit:'11',fee:'0.05',funding:'0',mmr:'0.5'}
   };
   var KEYS={po:'pm_state_v1',cp:'cp_state_v1',pr:'ps_state_v1'};
@@ -65,11 +65,12 @@ function ev(c,b,s,rb,rs){var sh0=c/b,fb=sh0*rb*b*(1-b),sh1=sh0-fb/b,gr=sh1*s,fs=
 function days(n,wk,we){if(n<=0)return 0;if(wk*4+we*3<=0)return -1;var d=new Date().getDay(),cum=0,k=0;while(cum<n&&k<36500){cum+=(d>=1&&d<=4)?wk:we;d=(d+1)%7;k++;}return cum>=n?k:-1;}
 function calcCp(){
 var c=num(S.cp.cap),t=num(S.cp.tgt),b=num(S.cp.buy)/100,s=num(S.cp.sell)/100,fx=num(S.cp.fx),wk=Math.max(0,Math.floor(num(S.cp.wk))),we=Math.max(0,Math.floor(num(S.cp.we))),re=S.cp.re==="1";
-var r={ok:false,msg:"",n:null,fin:null,days:null};
+var r={ok:false,msg:"",n:null,fin:null,days:null},sum=S.cp.md!=='n';   // sum: numărul de pariuri e ales, se află suma
 if(!(c>0)){r.msg="Capitalul inițial trebuie să fie mai mare ca 0.";return r;}
 if(!(b>0&&b<1)||!(s>0&&s<=1)){r.msg="Prețurile se introduc în cenți: cumpărare între 0 și 100, vânzare între 0 și 100.";return r;}
 var e=ev(c,b,s,rateOf(S.cp.bm),rateOf(S.cp.sm)),n=null;r.ok=true;r.e=e;r.c=c;r.fx=fx;r.roi=e.profit/c*100;
-if(t<=c){n=0;}else if(e.profit<=0){r.msg="La aceste prețuri pariul nu aduce profit: ținta nu poate fi atinsă.";}
+if(sum){n=Math.floor(num(S.cp.n));if(!(n>=1&&n<=1000)){r.msg="Scrie câte pariuri faci, între 1 și 1.000.";n=null;}else if(e.profit<=0){r.msg="La aceste prețuri pariul nu aduce profit.";n=null;}}
+else if(t<=c){n=0;}else if(e.profit<=0){r.msg="La aceste prețuri pariul nu aduce profit: ținta nu poate fi atinsă.";}
 else if(re){n=Math.ceil(Math.log(t/c)/Math.log(e.fin/c)-1e-9);}else{n=Math.ceil((t-c)/e.profit-1e-9);}
 if(n!==null&&n>1e6){r.msg="Ținta necesită peste 1.000.000 de pariuri.";n=null;}
 if(n!==null){r.n=n;r.fin=re?c*Math.pow(e.fin/c,n):c+n*e.profit;r.days=days(n,wk,we);if(r.days<0&&!r.msg)r.msg="Durata nu poate fi estimată cu planificarea curentă: setează cel puțin un pariu pe zi.";}
@@ -106,7 +107,10 @@ return r;}
         +row('po-inv','Investiție','USDC')+prices('po')
         +fold('po-d','Detalii calcul','<div id="po-dl"></div><p class="sm-n">Limită = ordinul așteaptă în piață până vine cineva la prețul tău: 0 comision, dar poate să nu se execute. Direct = pe loc: comision = acțiuni × 5% × preț × (1 − preț), regula Polymarket la sport; la cumpărare e scăzut din acțiuni. „Ieși pe zero la” = cât de des trebuie să câștigi, dacă la pierdere rămâi fără toată suma. La mize mari, Direct poate ieși mai scump: nu sunt destule acțiuni la același preț.</p>')+'</div>'
       +'<div id="sm-cp">'+hero('cp')+'<div class="sm-w" id="cp-w" hidden></div>'
-        +row('cp-cap','Pornești cu','USDC')+row('cp-tgt','Vrei să ajungi la','USDC')+prices('cp')
+        +'<div class="sm-r"><label id="cp-md-l">Ce afli</label><span class="sm-g sm-gw" role="group" aria-labelledby="cp-md-l"><button type="button" data-md="s">Suma</button><button type="button" data-md="n">Nr. pariuri</button></span></div>'
+        +row('cp-cap','Pornești cu','USDC')
+        +'<div class="sm-r" id="cp-rn">'+lab('După câte pariuri','','cp-n')+'<button type="button" class="sm-b" data-st="cp-n" data-d="-1" aria-label="Un pariu mai puțin">−</button>'+inp('cp-n','').replace('"decimal"','"numeric"')+'<button type="button" class="sm-b" data-st="cp-n" data-d="1" aria-label="Un pariu mai mult">+</button></div>'
+        +'<div id="cp-rt">'+row('cp-tgt','Vrei să ajungi la','USDC')+'</div>'+prices('cp')
         +'<div class="sm-r">'+lab('Reinvestești profitul','','cp-re')+'<input class="sm-sw" id="sm-cp-re" data-f="cp-re" type="checkbox"></div>'
         +fold('cp-s','Pariuri pe zi',sel('cp-wk','Luni–Joi')+sel('cp-we','Vineri–Duminică'))
         +fold('cp-d','Detalii calcul','<div id="cp-dl"></div><p class="sm-n">Simulare teoretică: fiecare pariu e socotit câștigat, la prețurile introduse, fără spread, slippage sau execuții parțiale. Zilele se numără de azi, după câte pariuri faci pe zi.</p>')+'</div>'
@@ -133,23 +137,29 @@ return r;}
     $('po-d-e').textContent='acțiuni, solduri';
     lines('po-dl',[fxLine('po'),['Acțiuni cumpărate',f4.format(r.shares0)],['Acțiuni după comision',f4.format(r.shares1)],['Valoare la vânzare',usdc(r.gross)],['Sold final',usdc(r.fin)],['Sold final în euro',eur(r.fin*r.fx)],['Profit net',usdc(r.profit)],['Comision cumpărare',usdc(r.feeBuy)],['Comision vânzare',usdc(r.feeSell)]]);
   }
+  function bets(n){return n===1?'1 pariu':f0.format(n)+de(n)+' pariuri';}
+  function money(v,u){return v>=1e12?'peste 1.000 mld.\u00a0'+u:v>=1e6?f0.format(v)+'\u00a0'+u:f2.format(v)+'\u00a0'+u;}   // sumele uriașe, fără zecimale
+  function times(x){return x>=1e6?'peste 1 mil. ori':(x<100?f2:f0).format(x)+de(x<100?0.5:Math.round(x))+' ori';}
   function drawCp(){
     var r=calcCp();orders('cp',r.ok?r.e.fb:null,r.ok?r.e.fs:null);
-    $('cp-k').innerHTML='De la '+f2.format(num(S.cp.cap)).replace(',00','')+' la '+f2.format(num(S.cp.tgt)).replace(',00','')+' USDC <i class="l">'+fxTxt('cp')+'</i>';
+    var sum=S.cp.md!=='n',cap=f2.format(num(S.cp.cap)).replace(',00','');
+    $('cp-rn').hidden=!sum;$('cp-rt').hidden=sum;
+    document.querySelectorAll('#sm-cp [data-md]').forEach(function(b){var on=(b.getAttribute('data-md')==='s')===sum;b.className=on?'on l':'';b.setAttribute('aria-pressed',on);});
+    $('cp-k').innerHTML=(sum?cap+' USDC după '+(r.n?bets(r.n):'–'):'De la '+cap+' la '+f2.format(num(S.cp.tgt)).replace(',00','')+' USDC')+' <i class="l">'+fxTxt('cp')+'</i>';
     alertBox('cp-al',r.msg);
     $('cp-s-e').textContent=S.cp.wk+' / '+S.cp.we;
     var w=$('cp-w');
     if(!r.ok){big('cp-v','–');$('cp-p').textContent='';w.hidden=true;three('cp-3',[['Pe primul pariu','–'],['Randament','–'],['Capital final','–']]);$('cp-dl').innerHTML='';return;}
     var n=r.n,tot=r.fin===null?null:(r.fin-r.c)*r.fx,c=r.e.profit>=0?'g':'r';
-    big('cp-v',n===null?'–':n===0?'Ținta e atinsă':n===1?'1 pariu':f0.format(n)+de(n)+' pariuri','t');
-    $('cp-p').innerHTML=!n?'':((r.days>0?(r.days===1?'cam o zi':'cam '+f0.format(r.days)+de(r.days)+' zile')+' · ':'')+'la final <b class="g">'+plus(tot,eur(tot))+'</b>');
-    three('cp-3',[['Pe primul pariu',plus(r.e.profit,eur(r.e.profit*r.fx)),c],['Randament',plus(r.roi,neg(f2.format(r.roi)))+'%',c],['Capital final',r.fin===null?'–':usdc(r.fin)]]);
-    lines('cp-dl',[fxLine('cp'),['Profit pe primul pariu',usdc(r.e.profit)],['Comisioane pe primul pariu',usdc(r.e.fees)],['Capital final',r.fin===null?'–':usdc(r.fin)],['Capital final în euro',r.fin===null?'–':eur(r.fin*r.fx)],['Profit total în euro',tot===null?'–':eur(tot)]]);
+    big('cp-v',n===null?'–':sum?money(r.fin,'USDC'):n===0?'Ținta e atinsă':bets(n),'t');
+    $('cp-p').innerHTML=!n?'':((r.days>0?(r.days===1?'cam o zi':'cam '+f0.format(r.days)+de(r.days)+' zile')+' · ':'')+(sum?'profit':'la final')+' <b class="g">'+plus(tot,money(tot,'€'))+'</b>');
+    three('cp-3',[['Pe primul pariu',plus(r.e.profit,eur(r.e.profit*r.fx)),c],['Randament',plus(r.roi,neg(f2.format(r.roi)))+'%',c],sum?['Banii cresc de',r.fin===null?'–':times(r.fin/r.c)]:['Capital final',r.fin===null?'–':money(r.fin,'USDC')]]);
+    lines('cp-dl',[fxLine('cp'),['Profit pe primul pariu',usdc(r.e.profit)],['Comisioane pe primul pariu',usdc(r.e.fees)],['Capital final',r.fin===null?'–':money(r.fin,'USDC')],['Capital final în euro',r.fin===null?'–':money(r.fin*r.fx,'€')],['Profit total în euro',tot===null?'–':money(tot,'€')]]);
     w.hidden=!n;
     if(n){
       var p=rate==null?null:100*Math.pow(rate,n);
       w.innerHTML=(n===1?'Pariul trebuie să iasă.':'Trebuie să iasă <b>toate '+(n===2?'două':f0.format(n))+'</b>'+(S.cp.re==='1'?': un singur 0–0 pierde tot capitalul.':'.'))
-        +(p==null?'':' La '+f1.format(rate*100)+'% fiecare (încă 0–0 la minutul 30, λ de la 2.9, din Istoric), șansa e <b>'+(p<1?'sub 1':f0.format(p))+'%</b>.');
+        +(p==null?'':' La '+f1.format(rate*100)+'% fiecare (încă 0–0 la minutul 30, λ de la 2.9, din Istoric), șansa e <b>'+(p<0.1?'aproape zero':(p<1?'sub 1':f0.format(p))+'%')+'</b>.');
     }
   }
   function drawPerp(){
@@ -237,10 +247,11 @@ return r;}
     if(b.hasAttribute('data-mode'))setMode(b.getAttribute('data-mode'));
     else if(b.hasAttribute('data-fold')){f=b.getAttribute('data-fold');open[f]=!open[f];folds();}
     else if(b.hasAttribute('data-om')){f=b.getAttribute('data-om');S[f.slice(0,2)][f.slice(3)]=b.getAttribute('data-v');draw(f.slice(0,2));}
+    else if(b.hasAttribute('data-md')){S.cp.md=b.getAttribute('data-md');draw('cp');}
     else if(b.hasAttribute('data-side')){S.pr.side=b.getAttribute('data-side');draw('pr');}
     else if(b.hasAttribute('data-st')){
       f=b.getAttribute('data-st');var k=f.slice(0,2),n=f.slice(3);
-      var v=Math.min(n==='buy'?99:100,Math.max(1,num(S[k][n])+Number(b.getAttribute('data-d'))));
+      var v=Math.min(n==='buy'?99:n==='n'?1000:100,Math.max(1,num(S[k][n])+Number(b.getAttribute('data-d'))));
       S[k][n]=String(+v.toFixed(5));$('sm-'+f).value=S[k][n];draw(k);
     }
     else if(b.hasAttribute('data-rs')){   // două apăsări, ca să nu ștergi valorile din greșeală
