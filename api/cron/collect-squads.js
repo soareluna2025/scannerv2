@@ -3,8 +3,8 @@
 // Rulare: zilnic 02:00 — ~200 apeluri API/run
 
 import { query } from '../db.js';
-import { fetchApiFootball } from '../utils/fetch-api.js';
-import { writeToCazarma } from '../utils/cazarma.js';
+import { fetchApiFootball, hasErrors } from '../utils/fetch-api.js';
+import { setMarker } from '../utils/markers.js';
 
 import { seasonForTeam } from '../utils/season.js';
 
@@ -19,13 +19,19 @@ async function logCron(status, msg = '') {
 export default async function handler(req, res) {
   try {
     const { rows: teams } = await query(
-      `SELECT DISTINCT team_id FROM (
+      // Întâi echipele neîncercate niciodată, apoi cele mai vechi: așa ajunge la toate, pe rând (300 pe zi). Înainte lua
+      // mereu cam aceleași. Încercarea se notează și când API-ul nu are nimic, altfel acele echipe ar ocupa locul zilnic.
+      `SELECT t.team_id FROM (
          SELECT home_team_id AS team_id FROM fixtures
          WHERE match_date >= NOW() AND match_date <= NOW() + INTERVAL '30 days'
          UNION
          SELECT away_team_id FROM fixtures
          WHERE match_date >= NOW() AND match_date <= NOW() + INTERVAL '30 days'
-       ) t WHERE team_id IS NOT NULL
+       ) t
+       LEFT JOIN (SELECT team_id, MAX(updated_at)::timestamptz AS u FROM squads GROUP BY 1) d ON d.team_id = t.team_id
+       LEFT JOIN api_markers k ON k.kind = 'squads_try' AND k.ref_key = t.team_id::text
+       WHERE t.team_id IS NOT NULL
+       ORDER BY GREATEST(d.u, k.created_at) ASC NULLS FIRST, t.team_id
        LIMIT 300`
     );
 
@@ -34,14 +40,14 @@ export default async function handler(req, res) {
       return res.status(200).json({ inserted: 0, teams: 0 });
     }
 
-    let inserted = 0;
+    let inserted = 0, failed = 0, stop = null;
 
     for (const { team_id } of teams) {
       try {
         const SEASON = await seasonForTeam(team_id); // sezon dinamic per echipă
         const r = await fetchApiFootball(`/players/squads?team=${team_id}`);
         const d = await r.json();
-        await writeToCazarma('collect-squads', `/players/squads?team=${team_id}`, team_id, d);
+        if (hasErrors(d.errors)) { if (d.errors.plan || d.errors.token || d.errors.access || d.errors.requests) stop = JSON.stringify(d.errors).slice(0, 200); throw new Error('API'); }
 
         for (const item of (d.response || [])) {
           for (const pl of (item.players || [])) {
@@ -64,12 +70,14 @@ export default async function handler(req, res) {
             inserted++;
           }
         }
-      } catch (_) {}
+        await setMarker('squads_try', team_id);
+      } catch (_) { failed++; }
+      if (stop) break;   // plan expirat sau cotă terminată: nu mai cerem degeaba
       await sleep(300);
     }
 
     await logCron('success', `inserted:${inserted} teams:${teams.length}`);
-    return res.status(200).json({ inserted, teams: teams.length });
+    return res.status(200).json({ inserted, teams: teams.length, errors: failed, ...(stop ? { ok: false, error: stop } : {}) });
   } catch (e) {
     await logCron('error', e.message);
     return res.status(500).json({ error: e.message });

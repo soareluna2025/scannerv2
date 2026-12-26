@@ -12,7 +12,6 @@ const DAY = 27, WEEK = 8 * 24;
 
 export const JOBS = [
   cron('prematch-enrichment', 'Date înainte de meci', 'la 5 minute', 1),
-  cron('cazarma-router', 'Trimiterea datelor pe ligi', 'la 5 minute', 1),
   { id: 'daily-picks', name: 'Ponturi', when: 'la 10 minute', max: 1, json: APP + '/public/daily_picks.json', cmd: 'ml/daily_picks.py' },
   { id: 'polymarket-sync', name: 'Legături Polymarket', when: 'la 30 de minute', max: 6, sql: 'SELECT max(matched_at) t FROM polymarket_links', cmd: 'polymarket-sync.js' },
   { id: 'lambda-v2', name: 'λ', when: 'la 6 ore', max: 13, sql: 'SELECT max(updated_at) t FROM lambda_v2', cmd: 'ml/lambda_v2_daily.py' },
@@ -35,7 +34,6 @@ export const JOBS = [
   cron('optimize-db', 'Optimizare', 'zilnic 04:45', DAY, { run: '/api/cron/optimize-db?mode=rapid' }),
   cron('build-elo', 'Elo', 'zilnic 05:00', DAY, { run: '/api/cron/build-elo?mode=backfill' }),
   cron('build-ml-features', 'Date pentru model', 'zilnic 05:00', DAY),
-  cron('collect-wc-qualifiers', 'Calificări', 'zilnic 05:15', DAY),
   { id: 'train-model', name: 'Antrenare pre-meci', when: 'zilnic 05:30', max: DAY, file: APP + '/ml/train.log', cmd: 'ml/train_model.py' },
   cron('collect-daily', 'Meciuri și clasamente', 'zilnic 06:00', DAY),
   { id: 'train-live', name: 'Antrenare live', when: 'zilnic 06:30', max: DAY, file: '/root/.pm2/logs/train-live-v2.log', cmd: 'ml/train_live_v2.py' },
@@ -45,8 +43,6 @@ export const JOBS = [
   { id: 'publish-report', name: 'Raport de stare', when: '07:10 și 19:10', max: 14, file: APP + '/logs/publish-report.log', cmd: 'publish-report.sh' },
   cron('recalibrate-tables', 'Calibrare pre-meci', 'duminica 05:00', WEEK),
   cron('calibrate-live', 'Calibrare live', 'duminica 05:30', WEEK),
-  cron('collect-national-history', 'Istoric naționale', 'lunea 03:00', WEEK),
-  { id: 'uefa', name: 'Coeficienți UEFA', when: 'vinerea 07:00', max: WEEK, file: APP + '/logs/uefa-coef.log', cmd: 'fetch-uefa-coefficients.js' },
   cron('cleanup-settings', 'Curățarea setărilor', 'pe 1 ale lunii', 32 * 24),
 ];
 // În crontab, dar nu sunt joburi de date (paza serverului).

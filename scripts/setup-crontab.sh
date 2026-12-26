@@ -36,8 +36,9 @@ LOG="${APP_DIR}/logs/cron.log"
 #    train_model.py = Python (sursează .env la run pt conexiunea DB).
 NEW_CRONTAB=$(cat <<EOF
 # ── AlohaScan crontab — GENERAT de scripts/setup-crontab.sh (nu edita manual) ──
+# Oprite 26.12.2026 (Vlad): cazarma-router (scria a doua oara date deja salvate), collect-wc-qualifiers si collect-national-history
+# (Mondialul 2026 s-a incheiat), fetch-uefa-coefficients (nu il citeste nimic). Fisierele si datele raman; se pot reporni de aici.
 */5 * * * * curl -sf -H "${HDR}" ${BASE}/api/cron/prematch-enrichment >> ${LOG} 2>&1
-*/5 * * * * curl -sf -H "${HDR}" ${BASE}/api/cron/cazarma-router >> ${LOG} 2>&1
 30 0 * * * curl -sf -H "${HDR}" ${BASE}/api/cron/auto-predict >> ${LOG} 2>&1
 0 2 * * * curl -sf -H "${HDR}" ${BASE}/api/update-results >> ${LOG} 2>&1
 # PIT safety-net: fixture-urile noi terminate primesc pit_* (score7/6/confidence) în ml_features.
@@ -74,9 +75,6 @@ NEW_CRONTAB=$(cat <<EOF
 # ELO: rebuild COMPLET luni 04:30 (fără query param) + backfill INCREMENTAL zilnic 05:00 (mode=backfill).
 30 4 * * 1 curl -sf -H "${HDR}" ${BASE}/api/cron/build-elo >> ${LOG} 2>&1
 0 5 * * * curl -sf -H "${HDR}" "${BASE}/api/cron/build-elo?mode=backfill" >> ${LOG} 2>&1
-# World Cup — calificări + grupe (standings group-aware), zilnic 05:15.
-15 5 * * * curl -sf -H "${HDR}" ${BASE}/api/cron/collect-wc-qualifiers >> ${LOG} 2>&1
-0 3 * * 1 curl -sf -H "${HDR}" ${BASE}/api/cron/collect-national-history >> ${LOG} 2>&1
 0 3 1 * * curl -sf -H "${HDR}" ${BASE}/api/cron/cleanup-settings >> ${APP_DIR}/ml/cleanup.log 2>&1
 30 3 * * * /root/scripts/backup-db.sh >> /var/log/alohascan-backup.log 2>&1
 # WHITELIST ML: regenerează ml/allowed_leagues.json din api/leagues.js (sursă unică)
@@ -92,9 +90,6 @@ NEW_CRONTAB=$(cat <<EOF
 35 */6 * * * cd ${APP_DIR} && set -a && . ${APP_DIR}/.env && set +a && flock -n /tmp/lambda-players.lock nice -n 15 python3 -u ml/lambda_players_daily.py >> ${APP_DIR}/logs/lambda-players.log 2>&1
 # RAPORT DE STARE (read-only) -> branch GitHub `reports` (nu declanseaza deploy). 07:10 (dupa lambda_v2 06:20 si cron-urile de dimineata) + 19:10.
 10 7,19 * * * cd ${APP_DIR} && bash scripts/publish-report.sh >> ${APP_DIR}/logs/publish-report.log 2>&1
-# Coeficienți UEFA de club → uefa_club_coefficients. Săptămânal vineri 07:00 (DUPĂ
-# rundele europene Marți/Miercuri/Joi). dotenv citește .env din cwd (cd ${APP_DIR}).
-0 7 * * 5 cd ${APP_DIR} && node scripts/fetch-uefa-coefficients.js >> ${APP_DIR}/logs/uefa-coef.log 2>&1
 */30 * * * * cd ${APP_DIR} && /snap/bin/node --env-file=${APP_DIR}/.env api/cron/polymarket-sync.js >> ${APP_DIR}/logs/polymarket-sync.log 2>&1
 # AUTO-DEPLOY pull-based (înlocuiește dependența de GitHub Actions SSH): la 1 min VPS-ul verifică origin/main
 # și se actualizează singur (rollback automat dacă /health pică). flock = fără rulări suprapuse.

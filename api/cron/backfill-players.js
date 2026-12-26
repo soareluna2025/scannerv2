@@ -17,7 +17,6 @@
 import { query } from '../db.js';
 import { fetchApiFootball, hasErrors } from '../utils/fetch-api.js';
 import { gateState } from '../utils/api-gate.js';
-import { writeToCazarma } from '../utils/cazarma.js';
 import { hasMarker, setMarker } from '../utils/markers.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -81,7 +80,6 @@ export async function collectTeamSeason(teamId, season) {
     const d = await r.json();
     if (hasErrors(d.errors)) throw Object.assign(new Error('API: ' + JSON.stringify(d.errors).slice(0, 200)), { halt: !!(d.errors.plan || d.errors.token || d.errors.access || d.errors.requests) });   // refuz ≠ „fără date”
     const totalPages = d.paging?.total || 1;
-    await writeToCazarma('backfill-players', `/players?team=${teamId}&season=${season}&page=${page}`, teamId, d).catch(() => {});
 
     for (const item of (d.response || [])) {
       const p = item.player;

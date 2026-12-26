@@ -4,7 +4,6 @@
 
 import { query } from '../db.js';
 import { fetchApiFootball } from '../utils/fetch-api.js';
-import { writeToCazarma } from '../utils/cazarma.js';
 import { seasonForLeague, fallbackSeason } from '../utils/season.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -39,7 +38,6 @@ export default async function handler(req, res) {
       try {
         const r = await fetchApiFootball(`/players/topscorers?league=${league_id}&season=${lgSeason}`);
         const d = await r.json();
-        await writeToCazarma('collect-top-scorers', `/players/topscorers?league=${league_id}&season=${lgSeason}`, league_id, d);
         for (const item of (d.response || [])) {
           const p = item.player;
           const s = item.statistics?.[0];
@@ -69,7 +67,6 @@ export default async function handler(req, res) {
       try {
         const r = await fetchApiFootball(`/players/topassists?league=${league_id}&season=${lgSeason}`);
         const d = await r.json();
-        await writeToCazarma('collect-top-scorers', `/players/topassists?league=${league_id}&season=${lgSeason}`, league_id, d);
         for (const item of (d.response || [])) {
           const p = item.player;
           const s = item.statistics?.[0];

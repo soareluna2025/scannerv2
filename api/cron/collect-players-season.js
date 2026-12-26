@@ -4,8 +4,8 @@
 // Rulare: zilnic 01:30
 
 import { query } from '../db.js';
-import { fetchApiFootball } from '../utils/fetch-api.js';
-import { writeToCazarma } from '../utils/cazarma.js';
+import { fetchApiFootball, hasErrors } from '../utils/fetch-api.js';
+import { setMarker } from '../utils/markers.js';
 import { seasonForTeam } from '../utils/season.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -22,7 +22,9 @@ export default async function handler(req, res) {
     // standings (acum populat pe sezon dinamic per ligă). Astfel acoperim
     // loturile complete ale ligilor calendaristice (nu doar cele 8 cu meci imediat).
     const { rows: teams } = await query(
-      `SELECT DISTINCT team_id FROM (
+      // Întâi echipele neîncercate niciodată, apoi cele mai vechi: așa ajunge la toate, pe rând (600 pe zi). Înainte lua
+      // mereu cam aceleași. Încercarea se notează și când API-ul nu are nimic, altfel acele echipe ar ocupa locul zilnic.
+      `SELECT t.team_id FROM (
          SELECT home_team_id AS team_id FROM fixtures
          WHERE match_date >= NOW() AND match_date <= NOW() + INTERVAL '30 days'
          UNION
@@ -30,7 +32,11 @@ export default async function handler(req, res) {
          WHERE match_date >= NOW() AND match_date <= NOW() + INTERVAL '30 days'
          UNION
          SELECT team_id FROM standings
-       ) t WHERE team_id IS NOT NULL
+       ) t
+       LEFT JOIN (SELECT team_id, MAX(updated_at)::timestamptz AS u FROM players_season GROUP BY 1) d ON d.team_id = t.team_id
+       LEFT JOIN api_markers k ON k.kind = 'players_season_try' AND k.ref_key = t.team_id::text
+       WHERE t.team_id IS NOT NULL
+       ORDER BY GREATEST(d.u, k.created_at) ASC NULLS FIRST, t.team_id
        LIMIT 600`
     );
 
@@ -39,7 +45,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ inserted: 0, teams: 0 });
     }
 
-    let inserted = 0;
+    let inserted = 0, failed = 0, stop = null;
 
     for (const { team_id } of teams) {
       try {
@@ -50,9 +56,9 @@ export default async function handler(req, res) {
         while (true) {
           const r = await fetchApiFootball(`/players?team=${team_id}&season=${SEASON}&page=${page}`);
           const d = await r.json();
+          if (hasErrors(d.errors)) { if (d.errors.plan || d.errors.token || d.errors.access || d.errors.requests) stop = JSON.stringify(d.errors).slice(0, 200); throw new Error('API'); }
           const totalPages = d.paging?.total || 1;
 
-          await writeToCazarma('collect-players-season', `/players?team=${team_id}&season=${SEASON}&page=${page}`, team_id, d);
 
           for (const item of (d.response || [])) {
             const p = item.player;
@@ -95,12 +101,14 @@ export default async function handler(req, res) {
           page++;
           await sleep(300);
         }
-      } catch (_) {}
+        await setMarker('players_season_try', team_id);
+      } catch (_) { failed++; }
+      if (stop) break;   // plan expirat sau cotă terminată: nu mai cerem degeaba
       await sleep(300);
     }
 
     await logCron('success', `inserted:${inserted} teams:${teams.length}`);
-    return res.status(200).json({ inserted, teams: teams.length });
+    return res.status(200).json({ inserted, teams: teams.length, errors: failed, ...(stop ? { ok: false, error: stop } : {}) });
   } catch (e) {
     await logCron('error', e.message);
     return res.status(500).json({ error: e.message });

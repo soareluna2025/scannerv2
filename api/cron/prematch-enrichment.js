@@ -1,7 +1,8 @@
 import { query } from '../db.js';
+import { fetchApiFootball, hasErrors } from '../utils/fetch-api.js';
+import { seasonForLeague } from '../utils/season.js';
 
 const FOOTBALL_KEY = process.env.FOOTBALL_API_KEY || process.env.APIFOOTBALL_KEY || process.env.API_FOOTBALL_KEY;
-const BASE = 'https://v3.football.api-sports.io';
 
 function log(msg) { console.log(`[prematch-enrichment] ${new Date().toISOString()} ${msg}`); }
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
@@ -17,11 +18,11 @@ const STAGES = [
   { stage: 7, hoursMin: 0,    hoursMax: 0.5 },
 ];
 
+// Prin poarta comună, cu verificarea refuzurilor: un refuz nu se salvează ca „răspuns gol”.
 async function apiFetch(path) {
-  const r = await fetch(`${BASE}${path}`, {
-    headers: { 'x-apisports-key': FOOTBALL_KEY },
-  });
-  return r.json();
+  const d = await (await fetchApiFootball(path)).json();
+  if (hasErrors(d.errors)) throw new Error('API: ' + JSON.stringify(d.errors).slice(0, 160));
+  return d;
 }
 
 async function initTables() {
@@ -65,32 +66,26 @@ async function markDone(fixtureId, stage) {
   );
 }
 
-async function stageIsDone(fixtureId, stage) {
-  const r = await query(
-    `SELECT 1 FROM prematch_enrichment_log WHERE fixture_id=$1 AND stage=$2`,
-    [fixtureId, stage]
-  );
-  return r.rows.length > 0;
-}
-
 async function runStage(fixture, stageNum) {
   const id       = fixture.fixture_id;
   const leagueId = fixture.league_id;
   const homeId   = fixture.home_team_id;
   const awayId   = fixture.away_team_id;
-  const season   = new Date().getFullYear();
+  let saved = 0, reason = null;
 
   const save = async (dt, res) => {
-    if (res.status === 'fulfilled') {
+    if (res.status !== 'fulfilled') reason = res.reason?.message;
+    else {
+      saved++;
       await savePayload(id, stageNum, dt, res.value);
       await sleep(200);
     }
   };
 
   if (stageNum === 1) {
+    const season = await seasonForLeague(leagueId);   // sezonul ligii, nu anul curent (din ianuarie ieșea greșit)
     const results = await Promise.allSettled([
       apiFetch(`/fixtures?id=${id}`),
-      apiFetch(`/venues?league=${leagueId}&season=${season}`),
       apiFetch(`/coaches?team=${homeId}`),
       apiFetch(`/coaches?team=${awayId}`),
       apiFetch(`/fixtures/headtohead?h2h=${homeId}-${awayId}`),
@@ -99,7 +94,7 @@ async function runStage(fixture, stageNum) {
       apiFetch(`/players/squads?team=${awayId}`),
       apiFetch(`/standings?league=${leagueId}&season=${season}`),
     ]);
-    const types = ['fixture', 'venues', 'coach_home', 'coach_away', 'h2h', 'injuries', 'squads_home', 'squads_away', 'standings'];
+    const types = ['fixture', 'coach_home', 'coach_away', 'h2h', 'injuries', 'squads_home', 'squads_away', 'standings'];
     for (let i = 0; i < types.length; i++) await save(types[i], results[i]);
 
   } else if (stageNum === 2) {
@@ -148,6 +143,9 @@ async function runStage(fixture, stageNum) {
     for (let i = 0; i < types.length; i++) await save(types[i], results[i]);
   }
 
+  // Toate cererile refuzate: etapa rămâne nefăcută și se reia la rularea următoare, cât e fereastra ei.
+  if (!saved) throw new Error(reason || 'fără date');
+
   // Re-captură ARBITRU aproape de kickoff (stage 6: 0.75-1.5h, stage 7: 0-0.5h).
   // La stage 1 (23-25h) arbitrul de obicei nu e încă desemnat → re-fetch /fixtures?id
   // și persistă fixtures.referee + prematch_data['referee_late'] pentru modal/enrich.
@@ -168,7 +166,15 @@ async function runStage(fixture, stageNum) {
   await markDone(id, stageNum);
 }
 
+// O singură rulare odată: una lungă nu se mai suprapune cu cea de peste 5 minute.
+let active = false;
 export default async function handler(req, res) {
+  if (active) return res.status(200).json({ ok: true, skipped: 'deja în rulare' });
+  active = true;
+  try { return await run(req, res); } finally { active = false; }
+}
+
+async function run(req, res) {
   if (!FOOTBALL_KEY) {
     return res.status(200).json({ error: 'No API key' });
   }
@@ -196,28 +202,24 @@ export default async function handler(req, res) {
     let executed = 0;
     const results = [];
 
+    // Doar meciurile cu o etapă nefăcută: ce s-a făcut deja vine dintr-o singură citire (înainte: o citire și 200 ms
+    // de pauză pentru fiecare meci, la fiecare 5 minute).
+    const doneR = await query('SELECT fixture_id, stage FROM prematch_enrichment_log WHERE fixture_id = ANY($1)', [fixtures.map(f => f.fixture_id)]);
+    const doneSet = new Set(doneR.rows.map(r => `${r.fixture_id}:${r.stage}`));
+
     for (const fx of fixtures) {
-      const kickoff    = new Date(fx.match_date).getTime();
-      const hoursUntil = (kickoff - now.getTime()) / 3_600_000;
-
-      for (const s of STAGES) {
-        if (hoursUntil >= s.hoursMin && hoursUntil < s.hoursMax) {
-          const done = await stageIsDone(fx.fixture_id, s.stage);
-          if (!done) {
-            log(`fixture ${fx.fixture_id} stage ${s.stage} (${hoursUntil.toFixed(1)}h until kickoff)`);
-            try {
-              await runStage(fx, s.stage);
-              executed++;
-              results.push({ fixture_id: fx.fixture_id, stage: s.stage, ok: true });
-            } catch (e) {
-              log(`fixture ${fx.fixture_id} stage ${s.stage} error: ${e.message}`);
-              results.push({ fixture_id: fx.fixture_id, stage: s.stage, ok: false, error: e.message });
-            }
-          }
-          break; // un singur stage activ per meci per rulare
-        }
+      const hoursUntil = (new Date(fx.match_date).getTime() - Date.now()) / 3_600_000;
+      const s = STAGES.find(x => hoursUntil >= x.hoursMin && hoursUntil < x.hoursMax);
+      if (!s || doneSet.has(`${fx.fixture_id}:${s.stage}`)) continue;
+      log(`fixture ${fx.fixture_id} stage ${s.stage} (${hoursUntil.toFixed(1)}h until kickoff)`);
+      try {
+        await runStage(fx, s.stage);
+        executed++;
+        results.push({ fixture_id: fx.fixture_id, stage: s.stage, ok: true });
+      } catch (e) {
+        log(`fixture ${fx.fixture_id} stage ${s.stage} error: ${e.message}`);
+        results.push({ fixture_id: fx.fixture_id, stage: s.stage, ok: false, error: e.message });
       }
-
       await sleep(200);
     }
 
@@ -225,7 +227,8 @@ export default async function handler(req, res) {
 
     await Promise.resolve(/* cron_logs → dispecer */).catch(() => {});
 
-    return res.status(200).json({ fixtures: fixtures.length, executed, results });
+    const bad = results.filter(r => !r.ok);
+    return res.status(200).json({ fixtures: fixtures.length, executed, results, ...(bad.length ? { errors: [`${bad.length} din ${results.length} etape nefăcute: ${bad[0].error}`] } : {}) });
   } catch (e) {
     log(`ERROR: ${e.message}`);
     await Promise.resolve(/* cron_logs → dispecer */).catch(() => {});
