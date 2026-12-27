@@ -98,9 +98,10 @@ def main():
     def ctx(t):
         msk = yy == t; i, m = ri[msk], rm[msk]; g = np.unique(i, return_inverse=True)[1]; n = g.max() + 1; return i, m, [(g, n, 1000 + b) for b in range(300)]
     CX = {t: ctx(t) for t in (2025, 2026)}
-    def gain(t, f, f0): i, m, B = CX[t]; l = lambda h: -(y[i] * np.log(P(h(i, m))) + (1 - y[i]) * np.log(1 - P(h(i, m)))); g = l(f0) - l(f); gw = np.bincount(B[0][0], g * w[i]); ww = np.bincount(B[0][0], w[i]); bs = []
+    def gain(t, f, f0):
+        i, m, B = CX[t]; l = lambda h: -(y[i] * np.log(P(h(i, m))) + (1 - y[i]) * np.log(1 - P(h(i, m)))); g = l(f0) - l(f); gw = np.bincount(B[0][0], g * w[i]); ww = np.bincount(B[0][0], w[i]); bs = []
         for _, n, sd in B: q = np.bincount(np.random.default_rng(sd).integers(0, n, n), minlength=n); bs.append((gw * q).sum() / (ww * q).sum())
-       ; return 1000 * np.average(g, weights=w[i]), *(1000 * np.quantile(bs, [.05, .025, .975]))
+        return 1000 * np.average(g, weights=w[i]), *(1000 * np.quantile(bs, [.05, .025, .975]))
     print("\n=== 1. FIECARE STRAT NOU, peste λ dinamic ===\nCastig la mie pe meciuri nevazute (2025 = alegerea, 2026 = verificarea). La acelasi λ dinamic, 2026: 0-0 la cele mai bune / cele mai rele 20% din meciuri"); good = []; i6, m6, _ = CX[2026]; e0 = b0(i6, m6); m0 = pct(np.average(y0[i6], weights=w[i6]))
     for c in use:
         g5 = gain(2025, train(t24, [c]), a0); f = train(t45, [c]); g6 = gain(2026, f, b0); dd = f(i6, m6) - e0; q = lambda m: m0 * np.average(y0[i6][m], weights=w[i6][m]) / np.average(1 - P(e0)[m], weights=w[i6][m]); lo, hi = np.quantile(dd, .2), np.quantile(dd, .8)
