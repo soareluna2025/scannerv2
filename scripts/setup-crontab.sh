@@ -91,6 +91,8 @@ NEW_CRONTAB=$(cat <<EOF
 # RAPORT DE STARE (read-only) -> branch GitHub `reports` (nu declanseaza deploy). 07:10 (dupa lambda_v2 06:20 si cron-urile de dimineata) + 19:10.
 10 7,19 * * * cd ${APP_DIR} && bash scripts/publish-report.sh >> ${APP_DIR}/logs/publish-report.log 2>&1
 */30 * * * * cd ${APP_DIR} && /snap/bin/node --env-file=${APP_DIR}/.env api/cron/polymarket-sync.js >> ${APP_DIR}/logs/polymarket-sync.log 2>&1
+# PRETUL Over 0.5 pe Polymarket, minut cu minut, pentru meciurile terminate -> polymarket_price_history. DOAR pentru masurat regulile botului (niciodata in λ/ML).
+12 * * * * cd ${APP_DIR} && flock -n /tmp/polymarket-history.lock /snap/bin/node --env-file=${APP_DIR}/.env api/cron/polymarket-history.js >> ${APP_DIR}/logs/polymarket-history.log 2>&1
 # AUTO-DEPLOY pull-based (înlocuiește dependența de GitHub Actions SSH): la 1 min VPS-ul verifică origin/main
 # și se actualizează singur (rollback automat dacă /health pică). flock = fără rulări suprapuse.
 * * * * * flock -n /tmp/auto-deploy.lock bash ${APP_DIR}/scripts/auto-deploy.sh >> ${APP_DIR}/logs/auto-deploy.log 2>&1

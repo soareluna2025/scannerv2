@@ -1260,6 +1260,18 @@ CREATE TABLE IF NOT EXISTS polymarket_links (
     matched_at  TIMESTAMPTZ DEFAULT now()
 );
 
+-- Pretul Over 0.5 pe Polymarket: secs = secunde fata de ora de start, prices = 0..1. DOAR pentru masurat regulile botului, NICIODATA in λ/ML (zidul anti-cote). Scrie: cron/polymarket-history.js
+CREATE TABLE IF NOT EXISTS polymarket_price_history (
+    fixture_id  BIGINT PRIMARY KEY,
+    token       TEXT,
+    bucket_s    SMALLINT NOT NULL,
+    secs        INTEGER[] NOT NULL,
+    prices      REAL[] NOT NULL,
+    volume      REAL,
+    tries       SMALLINT NOT NULL DEFAULT 1,
+    saved_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- Echipele a caror sigla a fost verificata: fake = API-Football trimite poza „image not available”; logo = sigla de la Polymarket (null = initiale). Scrie: cron/polymarket-sync.js
 CREATE TABLE IF NOT EXISTS team_logo_check (
     team_id     INTEGER PRIMARY KEY,

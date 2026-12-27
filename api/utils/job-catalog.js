@@ -14,6 +14,7 @@ export const JOBS = [
   cron('prematch-enrichment', 'Date înainte de meci', 'la 5 minute', 1),
   { id: 'daily-picks', name: 'Ponturi', when: 'la 10 minute', max: 1, json: APP + '/public/daily_picks.json', cmd: 'ml/daily_picks.py' },
   { id: 'polymarket-sync', name: 'Legături Polymarket', when: 'la 30 de minute', max: 6, sql: 'SELECT max(matched_at) t FROM polymarket_links', cmd: 'polymarket-sync.js' },
+  { id: 'polymarket-history', name: 'Istoric prețuri Polymarket', when: 'la fiecare oră', max: 3, file: APP + '/logs/polymarket-history.log', cmd: 'polymarket-history.js' },
   { id: 'lambda-v2', name: 'λ', when: 'la 6 ore', max: 13, sql: 'SELECT max(updated_at) t FROM lambda_v2', cmd: 'ml/lambda_v2_daily.py' },
   { id: 'lambda-players', name: 'λ cu jucători', when: 'la 6 ore', max: 13, sql: 'SELECT max(updated_at) t FROM lambda_players', cmd: 'ml/lambda_players_daily.py' },
   cron('collect-finished', 'Meciuri terminate', 'zilnic 23:00', DAY),

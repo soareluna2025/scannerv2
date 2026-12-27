@@ -1,4 +1,5 @@
 import { query } from './db.js';
+import { overToken, fullMatchLine } from './utils/polymarket-over.js';
 
 // Pret live de CUMPARARE (best ask) pe piata Over a liniei CURENTE, per meci — doar CITIRE din datele publice Polymarket.
 // GET /api/polymarket-prices?ids=1,2,3            -> Over 0.5 (comportament vechi; il foloseste si overlay-ul de ponturi)
@@ -21,23 +22,6 @@ function keepAliveAgent() {
   return agent;
 }
 const j = async (u) => { const dispatcher = keepAliveAgent(); const r = await fetch(u, { signal: AbortSignal.timeout(6000), ...(dispatcher ? { dispatcher } : {}) }); if (!r.ok) throw new Error(r.status); return r.json(); };
-
-const parse = (v) => (typeof v === 'string' ? JSON.parse(v) : v);
-const overToken = (m) => {
-  const ids = parse(m.clobTokenIds), outs = parse(m.outcomes);
-  return ids?.[Math.max(0, (outs || []).findIndex(o => /over/i.test(o)))] || null;
-};
-// Linia O/U a unei piete pe MECI INTREG. Exclude reprizele ("1st Half O/U 0.5") si totalurile pe echipa ("<Echipa> O/U 0.5").
-function fullMatchLine(m) {
-  const label = String(m.question || m.groupItemTitle || '');
-  const x = /(.*?)O\/U\s+(\d+(?:\.\d+)?)\s*$/i.exec(label);
-  if (!x) return null;
-  const prefix = x[1];
-  if (/1st|2nd|first|second|half|\b[12]h\b/i.test(prefix)) return null;
-  const pre = prefix.replace(/[:\-–\s]+$/, '').trim();
-  if (pre && !/\bvs\.?\b/i.test(pre)) return null;   // prefix = nume de echipa -> total pe echipa
-  return Number(x[2]).toFixed(1);
-}
 
 async function ouTokens(slug) {
   const hit = linesCache.get(slug);
