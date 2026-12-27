@@ -15,7 +15,7 @@ import { logPrediction } from '../log-prediction.js';
 import { ALLOWED_LEAGUE_IDS } from '../leagues.js';
 import { isAllowedMatch } from '../utils/league-filter.js';
 import { guardUrl } from '../utils/blacklist.js';
-import { readAction } from '../utils/action-score.js';
+import { readAction, actionOf } from '../utils/action-score.js';
 import { calcFeatures, calcNextGoal, calcNextGoalWindow, calcGG, calcMarkets } from '../utils/live-score.js';
 import { calibrateNgp, isShadowFixture, calibrateNgpWithTimedecay, ngpFromTable } from '../utils/ngp-calibration.js';
 import { resolveThreshold } from '../adaptive-threshold.js';
@@ -844,6 +844,12 @@ async function scanLive10s() {
       return true;
     });
 
+    // Media de actiune, pentru cartonasele din Live si PolyMarket (aceeasi care pleaca la bot).
+    for (const m of visibleMatches) {
+      const st = m.fixture?.status || {};
+      m._act = actionOf({ status_short: st.short, minute: st.elapsed }, global.liveAction?.get(Number(m.fixture?.id)), _nowSeen);
+    }
+
     // ── Delta broadcast — full la fiecare 5min, delta când sunt schimbări ────
     if (typeof global.wsBroadcast === 'function') {
       const now = Date.now();
@@ -857,7 +863,7 @@ async function scanLive10s() {
         // + extra (45+3→45+4) și NGP (treaptă de 2 puncte, ca să nu inundăm clienții).
         const snap = [m.goals?.home, m.goals?.away,
                       m.fixture?.status?.elapsed, m.fixture?.status?.extra, m.fixture?.status?.short,
-                      typeof m._ng === 'number' ? Math.round(m._ng / 2) : ''].join('|');
+                      typeof m._ng === 'number' ? Math.round(m._ng / 2) : '', m._act?.points].join('|');
         if (_lastBroadcastSnap[fid] === snap) return false;
         _lastBroadcastSnap[fid] = snap;
         return true;

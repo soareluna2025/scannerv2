@@ -430,9 +430,23 @@ function buildLiveLeagueRow(group){
     +'<svg class="league-group-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>';
   return {html:h,collapsed:collapsed};
 }
+// Media de actiune (m._act, calculata de scanner): meciul pe care l-ar lua botul dupa medie, la medii egale dupa λ.
+// Doar dintre cele de pe Polymarket, 0-0, in joc si fara cartonas rosu. Pretul si minutul maxim le stie doar botul.
+var _actTop=null;
+function actTopId(ms){
+  var links=window._pmLinks||{},best=null;
+  (ms||[]).forEach(function(m){
+    var f=m.fixture||{},g=m.goals||{},s=f.status&&f.status.short;
+    if(!m._act||!links[f.id]||(g.home||0)+(g.away||0)>0||(s!=='1H'&&s!=='2H'))return;
+    if((m.events||[]).some(function(e){return e.type==='Card'&&/Red|Second Yellow/.test(e.detail||'');}))return;
+    var x={id:f.id,a:m._act.average,l:_lamV2Total(f.id)||0};
+    if(!best||x.a>best.a||(x.a===best.a&&x.l>best.l))best=x;
+  });
+  return best&&best.id;
+}
 function liveCard(m,bot){
   var f=m.fixture.id,on=isFav(f);
-  return lvCardHtml(m,'<button type="button" class="star-btn'+(on?' active':'')+'" aria-label="Preferate" onclick="event.stopPropagation();toggleFav('+f+',this)">'+(on?'⭐':'☆')+'</button>',bot);
+  return lvCardHtml(m,'<button type="button" class="star-btn'+(on?' active':'')+'" aria-label="Preferate" onclick="event.stopPropagation();toggleFav('+f+',this)">'+(on?'⭐':'☆')+'</button>',bot,true,f===_actTop);
 }
 
 // Toggle expand/collapse + persistă în localStorage ('0'=expanded, altfel colasat).
@@ -473,6 +487,7 @@ function matchStatusLabel(m){
 }
 
 function renderMatches(){
+  _actTop=actTopId(ST.ms);
   if(typeof wcRenderFeatured==='function')wcRenderFeatured();  // card featured WC sus pe LIVE
   if(typeof renderPoly==='function')renderPoly();               // tab PolyMarket (aceleași cartonașe, doar cu etichetă)
   var _tf=document.getElementById('tab-fav');
@@ -547,6 +562,7 @@ function renderPoly(){
       +'<button class="btn-connect" style="margin-top:14px" onclick="connect()">CONECTARE</button></div>';
     return;
   }
+  _actTop=actTopId(ST.ms);
   var links=window._pmLinks||{};
   var ms=ST.ms.filter(function(m){var f=m.fixture&&m.fixture.id;return f&&links[f];});
   if(!ms.length){
