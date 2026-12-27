@@ -163,7 +163,7 @@ router.get('/home', async (req, res) => {
     ok: true, ts: Date.now(), errors,
     server: { uptime_s: Math.round(process.uptime()), commit, db: !!db },
     api_on: !off,
-    scanner: { live: live?.matches?.length ?? null, age_s: live?.ts ? Math.round((Date.now() - live.ts) / 1000) : null },
+    scanner: { live: live?.matches?.length ?? null, age_s: live?.ts ? Math.round((Date.now() - (live.read_at || live.ts)) / 1000) : null, source: live?.source || null, at: live?.read_at || live?.ts || null },
     bot: { configured: !!(process.env.TRANSMIT_BASE_URL && process.env.TRANSMIT_TOKEN), known: !!(set && tr), auto: set?.[0]?.auto === true,
       min: Number(set?.[0]?.min_lambda ?? 2.9), no_cups: set?.[0]?.no_cups === true, no_risk: set?.[0]?.no_risk === true, ...(tr?.[0] || {}) },
     problems: err?.[0] || null, api, moviodds,

@@ -23,7 +23,8 @@ const transmitter = createTransmitter({
   readSlugs: async ids => new Map((await query('SELECT fixture_id, slug FROM polymarket_links WHERE fixture_id = ANY($1::bigint[])',
     ['{' + ids.join(',') + '}'])).rows.map(r => [Number(r.fixture_id), r.slug])),
   // fluxul live existent (cron/scanner.js); daca s-a oprit, verificam direct prin /fixtures
-  getLive: () => (Date.now() - (global.lastLiveData?.ts || 0) < 30_000 ? global.lastLiveData.matches || [] : []),
+  // scorul de rezerva (MoviOdds) nu pleaca la bot: poate intarzia peste un minut
+  getLive: () => (!global.lastLiveData?.source && Date.now() - (global.lastLiveData?.ts || 0) < 30_000 ? global.lastLiveData.matches || [] : []),
   // suturi si cornere, citite de scanner la 10 s (scanLiveStats)
   getAction: id => global.liveAction?.get(id) || null,
   fetchFixtures: async ids => {

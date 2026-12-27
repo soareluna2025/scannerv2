@@ -83,6 +83,7 @@ export default async function handler(req, res) {
   }
 
   for (const m of filtered) {
+    if (m._src) continue;   // scor de rezerva: fara NGP, cel salvat e de dinainte
     const fid = m.fixture?.id;
     // Prefer NGP din DB (scanner.js = singura sursa autoritara)
     if (fid && snapMap[fid] && typeof snapMap[fid].ng === 'number') {
