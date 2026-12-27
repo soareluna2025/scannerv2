@@ -62,3 +62,6 @@ i.error{background:#fff;box-shadow:0 0 0 3px #e0162d}.r small.e,.no.e{color:#ffd
 @media (min-width:560px){.h{background:linear-gradient(90deg,#000 calc(100% - 500px),transparent calc(100% - 260px)),#000 url(/img/antet-admin.jpg) right 42%/500px auto no-repeat}}
 .start .h{display:none}.start main{padding:env(safe-area-inset-top,0px) max(0px,calc(50vw - 260px)) 40px}.st{display:block;width:100%;height:auto;margin:4vh 0 3vh}.lo{padding:0 18px}
 @media (min-width:560px){.st{-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}}
+/* comutator: verde = pornit */
+.sw{flex-shrink:0;width:60px;height:44px;padding:6px 4px;border-radius:22px}.sw i{display:block;position:relative;width:52px;height:32px;border-radius:32px;background:#4a3a3f;transition:background .2s}.sw i:after{content:'';position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:26px;background:#fff;transition:transform .2s}
+.sw[aria-checked=true] i{background:#22a855}.sw[aria-checked=true] i:after{transform:translateX(20px)}.sw:disabled{opacity:.6}

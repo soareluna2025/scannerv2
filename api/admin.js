@@ -7,7 +7,7 @@ import { query }    from './db.js';
 import { execFile } from 'node:child_process';
 import { open, readFile, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { getScannerPaused, getScannerPausedUntil, setScannerPaused } from './cron/scanner.js';
+import { getScannerPaused, getScannerPausedUntil, setScannerPaused, getMoviodds, setMoviodds } from './cron/scanner.js';
 import { fetchApiFootball } from './utils/fetch-api.js';
 import { checkTableFreshness } from './utils/table-freshness.js';
 import { clientIp, blocked, fail, success } from './utils/scan-auth.js';
@@ -143,7 +143,7 @@ const COMMIT = new Promise(ok => execFile('git', ['rev-parse', '--short', 'HEAD'
 router.get('/home', async (req, res) => {
   const errors = [];
   const q = (sql, p) => query(sql, p).then(r => r.rows).catch(e => { errors.push(e.message); return null; });
-  const [db, set, tr, err, api, picks, commit] = await Promise.all([
+  const [db, set, tr, err, api, picks, commit, moviodds] = await Promise.all([
     q('SELECT 1 AS ok'),
     q('SELECT auto, min_lambda, no_cups, no_risk FROM transmit_settings WHERE id=1'),
     q(`SELECT COUNT(*) FILTER (WHERE (kickoff AT TIME ZONE 'Europe/Berlin')::date = (NOW() AT TIME ZONE 'Europe/Berlin')::date)::int AS today,
@@ -154,6 +154,7 @@ router.get('/home', async (req, res) => {
     refreshApiUsage(10 * 60_000),
     readFile(new URL('../public/daily_picks.json', import.meta.url), 'utf8').then(JSON.parse).catch(() => null),
     COMMIT,
+    getMoviodds().catch(e => { errors.push(e.message); return null; }),
   ]);
   const live = global.lastLiveData, day = d => new Date(d).toLocaleDateString('sv', { timeZone: 'Europe/Berlin' });
   res.json({
@@ -162,7 +163,7 @@ router.get('/home', async (req, res) => {
     scanner: { paused: getScannerPaused(), until: getScannerPausedUntil(), live: live?.matches?.length ?? null, age_s: live?.ts ? Math.round((Date.now() - live.ts) / 1000) : null },
     bot: { configured: !!(process.env.TRANSMIT_BASE_URL && process.env.TRANSMIT_TOKEN), known: !!(set && tr), auto: set?.[0]?.auto === true,
       min: Number(set?.[0]?.min_lambda ?? 2.9), no_cups: set?.[0]?.no_cups === true, no_risk: set?.[0]?.no_risk === true, ...(tr?.[0] || {}) },
-    problems: err?.[0] || null, api,
+    problems: err?.[0] || null, api, moviodds,
     today: { picks: picks ? picks.picks.filter(p => p.kickoff && day(p.kickoff) === day(Date.now())).length : null, bot: tr?.[0]?.today ?? null },
     stabilize: _stabilize.running ? { step: _stabilize.currentStep, total: _stabilize.total } : null,
   });
@@ -796,6 +797,13 @@ router.post('/scanner-toggle', async (req, res) => {
   const hours = Number(req.body?.hours);
   if (!(hours >= 0 && hours <= 12)) return res.status(400).json({ ok: false, error: 'hours: 0–12' });
   try { const until = await setScannerPaused(hours); res.json({ ok: true, paused: !!until, until }); }
+  catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
+// ── POST /api/admin/moviodds {on} — statisticile live de rezervă: pornit/oprit, rămâne așa până îl schimbi ──
+router.post('/moviodds', async (req, res) => {
+  if (typeof req.body?.on !== 'boolean') return res.status(400).json({ ok: false, error: 'on: true sau false' });
+  try { await setMoviodds(req.body.on); res.json({ ok: true, ...(await getMoviodds()) }); }
   catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 

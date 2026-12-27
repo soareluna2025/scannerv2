@@ -50,11 +50,12 @@ function ask(title, text, opts) {
 }
 
 // ── bucăți de pagină ──
-function row(o) {   // t titlu, s detaliu, v valoare, vc clasă valoare, d bulină, go pagină, b buton [text, acțiune, clasă, arg]
+function row(o) {   // t titlu, s detaliu, v valoare, vc clasă valoare, d bulină, go pagină, b buton [text, acțiune, clasă, arg], sw comutator [pornit, acțiune]
   var x = (o.d ? '<i class="' + o.d + '"></i>' : '') + '<div>' + esc(o.t) + (o.s ? '<small>' + esc(o.s) + '</small>' : '') + (o.e ? '<small class="' + (o.ec || 'e') + '">' + esc(o.e) + '</small>' : '') + '</div>' +
     (o.v != null ? '<em class="' + (o.vc || '') + '">' + esc(o.v) + '</em>' : '');
   if (o.go) return '<a class="r" href="#' + o.go + '">' + x + '<u>›</u></a>';
   if (o.b) x += '<button class="b ' + (o.b[2] || '') + '" data-a="' + o.b[1] + '" data-x="' + esc(o.b[3] || '') + '" aria-label="' + esc(o.b[0] + ' ' + o.t) + '">' + esc(o.b[0]) + '</button>';
+  if (o.sw) x += '<button class="sw" role="switch" aria-checked="' + !!o.sw[0] + '" data-a="' + o.sw[1] + '" data-x="' + (o.sw[0] ? '' : '1') + '" aria-label="' + esc(o.t) + '"><i></i></button>';
   return '<div class="r">' + x + '</div>';
 }
 var card = function (h) { return '<div class="c">' + h + '</div>'; }, sec = function (t, h) { return '<h2>' + esc(t) + '</h2>' + card(h); };
@@ -132,12 +133,13 @@ var PAGES = {
   unelte: { nav: 'unelte', load: function () { return Promise.all([api('/api/admin/cron-health'), api('/api/admin/home'), api('/api/admin/stabilize-status')]); },
     every: function (a) { return a[2].running || a[0].jobs.some(function (j) { return j.state === 'running'; }) ? 5 : 0; },
     view: function (a) {
-      var j = a[0].jobs, bad = j.filter(function (x) { return x.state === 'error'; }).length, w = j.filter(function (x) { return /late|never|warn/.test(x.state); }).length, s = a[1].scanner, st = a[2], op = j.filter(function (x) { return x.id === 'optimize-db'; })[0] || {};
+      var j = a[0].jobs, bad = j.filter(function (x) { return x.state === 'error'; }).length, w = j.filter(function (x) { return /late|never|warn/.test(x.state); }).length, s = a[1].scanner, mo = a[1].moviodds, st = a[2], op = j.filter(function (x) { return x.id === 'optimize-db'; })[0] || {};
       return title('Unelte', 'orice pornire cere confirmare') + sec('Programate', row({ t: 'Joburi', s: j.length + ' în total' + (w ? ' · ' + w + ' de verificat' : ''), v: bad ? bad + ' cu erori' : w ? 'De verificat' : 'Toate OK', vc: bad ? 'e' : w ? 'w' : '', d: bad ? 'error' : w ? 'warn' : 'ok', go: 'joburi' })) +
         sec('Întreținere', row({ t: 'Optimizare', s: op.state === 'running' ? 'rulează acum' : 'câteva minute · ultima ' + when(op.last), b: op.state === 'running' || st.running ? null : ['Rulează', 'run', '', 'optimize-db'], d: op.state === 'running' ? 'running' : null }) +
           (st.running ? row({ t: 'Stabilizare în curs', s: 'pasul ' + st.currentStep + ' din ' + st.total, d: 'running', go: 'stabilizare' }) : row({ t: 'Stabilizare rapidă', s: '8 pași, 30 de minute', b: ['Rulează', 'stab', '', 'rapid'] }) + row({ t: 'Stabilizare completă', s: '17 pași, 40–50 de minute', b: ['Rulează', 'stab', 'y', 'complet'] }) + (st.startedAt ? row({ t: 'Ultima stabilizare', s: when(st.startedAt) + (st.interrupted ? ' · întreruptă la pasul ' + st.currentStep : ''), go: 'stabilizare' }) : '')) +
           row({ t: 'Curățare jurnale', s: 'vezi întâi ce se șterge', go: 'curatare' })) +
         sec('Control', (s.paused ? row({ t: 'Scanner live', s: 'în pauză, se reia singur ' + when(s.until), b: ['Reia', 'resume'] }) : row({ t: 'Scanner live', s: 'pornit', b: ['Pauză', 'pause', 'y'] })) +
+          (!mo ? row({ t: 'MoviOdds', s: 'nu pot citi starea' }) : !mo.key ? row({ t: 'MoviOdds', s: 'cheia nu e pusă pe server' }) : row({ t: 'MoviOdds', s: (mo.on ? 'pornit, când API-Football nu are statistici' : 'oprit, niciun apel') + ' · ' + num(mo.used) + ' din ' + num(mo.limit) + ' apeluri luna asta', sw: [mo.on, 'movi'] })) +
           row({ t: 'Test complet', s: 'verifică tot sistemul', go: 'test' }) + row({ t: 'Iconița pe ecran', s: 'pune AlohaAdmin pe telefon, copiază cheia', go: 'ecran' }) + row({ t: 'Cheile serverului', s: 'care sunt puse', go: 'chei' }) + row({ t: 'Deconectare', b: ['Ieși', 'out', 'y'] }));
     } },
   joburi: { nav: 'unelte', up: 'unelte', load: function () { return api('/api/admin/cron-health'); }, every: function (d) { return d.jobs.some(function (j) { return j.state === 'running'; }) ? 4 : 0; },
@@ -290,6 +292,10 @@ var ACT = {
     });
   },
   resume: function () { api('/api/admin/scanner-toggle', 'POST', { hours: 0 }).then(function () { toast('Scannerul a pornit'); again(); }).catch(oops); },
+  movi: function (x, b) {
+    b.disabled = true; b.setAttribute('aria-checked', String(!!x));
+    api('/api/admin/moviodds', 'POST', { on: !!x }).then(function (d) { toast(d.on ? 'MoviOdds e pornit' : 'MoviOdds e oprit, nu mai pleacă niciun apel'); }).catch(oops).then(again);
+  },
   out: function () { ask('Te deconectezi?', 'Cheia se șterge din acest telefon. Va trebui s-o scrii din nou, și pentru trimiterea la bot din Ponturi.', [['Ieși', true, 'y']]).then(function (y) { if (y) { key = ''; try { localStorage.removeItem(KEY); localStorage.removeItem('aloha_cal_key'); } catch (e) {} fetch('/api/login', { method: 'DELETE' }).catch(function () {}); login(); } }); }
 };
 P.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-a]'); if (b && ACT[b.getAttribute('data-a')]) ACT[b.getAttribute('data-a')](b.getAttribute('data-x'), b); });

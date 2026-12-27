@@ -16,7 +16,7 @@ import { ALLOWED_LEAGUE_IDS } from '../leagues.js';
 import { isAllowedMatch } from '../utils/league-filter.js';
 import { guardUrl } from '../utils/blacklist.js';
 import { readAction, actionOf } from '../utils/action-score.js';
-import { createBackup, needsBackup } from '../utils/backup-stats.js';
+import { createBackup, needsBackup, MONTH_LIMIT } from '../utils/backup-stats.js';
 import { calcFeatures, calcNextGoal, calcNextGoalWindow, calcGG, calcMarkets } from '../utils/live-score.js';
 import { calibrateNgp, isShadowFixture, calibrateNgpWithTimedecay, ngpFromTable } from '../utils/ngp-calibration.js';
 import { resolveThreshold } from '../adaptive-threshold.js';
@@ -960,8 +960,30 @@ const readMissing = createBackup({
 });
 let _backupTable = false;
 
+// Comutatorul din admin (Unelte > Control). Se tine in app_settings, deci ramane cum l-a lasat Vlad si dupa o repornire.
+let moviOff = null;   // null = inca necitit; pana se citeste nu pleaca niciun apel
+async function moviSwitch() {
+  if (moviOff === null) {
+    const saved = (await query("SELECT value FROM app_settings WHERE key='moviodds_off'")).rows[0]?.value === '1';
+    if (moviOff === null) moviOff = saved;   // apasat intre timp? ramane ce a ales el
+  }
+  return moviOff;
+}
+export async function getMoviodds() {
+  const off = await moviSwitch();
+  let u = null; try { u = JSON.parse((await query("SELECT value FROM app_settings WHERE key='moviodds_usage'")).rows[0]?.value || 'null'); } catch { /* fara numaratoare */ }
+  return { on: !off, key: !!process.env.MOVIODDS_KEY, used: u?.month === new Date().toISOString().slice(0, 7) ? u.used : 0, limit: MONTH_LIMIT };
+}
+export async function setMoviodds(on) {
+  await query(`INSERT INTO app_settings (key, value) VALUES ('moviodds_off', $1)
+               ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=NOW()`, [on ? '0' : '1']);
+  moviOff = !on;
+  if (!on) for (const [id, a] of global.liveAction || []) if (a.source) global.liveAction.delete(id);   // media lor dispare imediat, nu dupa 3 minute
+  console.log(`[scanner] MoviOdds ${on ? 'pornit' : 'oprit'} din admin`);
+}
+
 async function fillMissingStats(actions) {
-  if (!process.env.MOVIODDS_KEY) return;
+  if (!process.env.MOVIODDS_KEY || await moviSwitch()) return;
   const t = Date.now();
   let need = (global.lastLiveData?.matches || []).filter(m => needsBackup(m, actions.get(Number(m.fixture?.id)), apiEmpty.has(Number(m.fixture?.id)), t));
   if (!need.length) return;
@@ -969,7 +991,7 @@ async function fillMissingStats(actions) {
     [need.map(m => m.fixture.id)])).rows.map(r => Number(r.fixture_id)));
   need = need.filter(m => linked.has(Number(m.fixture.id)));
   const reads = await readMissing(need);
-  if (!reads.size) return;
+  if (!reads.size || moviOff) return;   // oprit cat era cererea pe drum
   for (const [id, read] of reads) {
     const now = actions.get(id);
     if (!now || now.source || t - now.at > 120_000) actions.set(id, read);   // API-Football are mereu intaietate
