@@ -431,13 +431,13 @@ function buildLiveLeagueRow(group){
   return {html:h,collapsed:collapsed};
 }
 // Media de actiune (m._act, calculata de scanner): meciul pe care l-ar lua botul dupa medie, la medii egale dupa λ.
-// Doar dintre cele de pe Polymarket, 0-0, in joc si fara cartonas rosu. Pretul si minutul maxim le stie doar botul.
+// Doar dintre cele de pe Polymarket, 0-0, in joc sau la pauza (botul cumpara si la pauza din 27.12.2026) si fara cartonas rosu. Pretul si minutul maxim le stie doar botul.
 var _actTop=null;
 function actTopId(ms){
   var links=window._pmLinks||{},best=null;
   (ms||[]).forEach(function(m){
     var f=m.fixture||{},g=m.goals||{},s=f.status&&f.status.short;
-    if(!m._act||!links[f.id]||(g.home||0)+(g.away||0)>0||(s!=='1H'&&s!=='2H'))return;
+    if(!m._act||!links[f.id]||(g.home||0)+(g.away||0)>0||(s!=='1H'&&s!=='HT'&&s!=='2H'))return;
     if((m.events||[]).some(function(e){return e.type==='Card'&&/Red|Second Yellow/.test(e.detail||'');}))return;
     var x={id:f.id,a:m._act.average,l:_lamV2Total(f.id)||0};
     if(!best||x.a>best.a||(x.a===best.a&&x.l>best.l))best=x;
