@@ -19,9 +19,6 @@ const transmitter = createTransmitter({
     const v = Number(r?.lam);
     return v > 0 ? Math.round(v * 100) / 100 : null;   // λ v2, ca pe cartonaș
   },
-  // Pentru λ din minutul curent: λ v2 cu trei zecimale si partea din goluri ramasa dupa fiecare minut.
-  readLambdas: async ids => (await query('SELECT fixture_id AS id, (lambda_home + lambda_away)::float8 AS v FROM lambda_v2 WHERE fixture_id = ANY($1::bigint[])', ['{' + ids.join(',') + '}'])).rows,
-  readRest: async () => (await query("SELECT real_pct::float8[] AS r FROM calibration_live_exact WHERE score_state='toate' AND market='rest'")).rows[0]?.r || null,
   onPolymarket: async id => (await query('SELECT 1 FROM polymarket_links WHERE fixture_id=$1', [id])).rows.length > 0,
   // fluxul live existent (cron/scanner.js); daca s-a oprit, verificam direct prin /fixtures
   getLive: () => (Date.now() - (global.lastLiveData?.ts || 0) < 30_000 ? global.lastLiveData.matches || [] : []),

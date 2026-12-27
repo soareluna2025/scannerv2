@@ -55,8 +55,6 @@ const KEEPALIVE_MS = 60_000;     // fara meciuri live: botul declara API-ul deco
 const ASK_RETRY_MS = 15_000;     // dupa o verificare /fixtures esuata
 const ASK_FRESH_MS = 20_000;     // un raspuns /fixtures mai vechi nu se mai foloseste
 const SLOW_MS = 15_000;          // o etapa mai lunga apare in jurnal, ca o pauza sa aiba explicatie
-const LAMBDA_FRESH_MS = 10 * 60_000;   // λ v2 se scrie doar inainte de start, curba golurilor o data pe zi
-const LAMBDA_RETRY_MS = 10_000;        // cand lipseste ceva
 const TERMINAL = new Set(['FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO']);
 
 export function mapStatus(short) {
@@ -142,17 +140,6 @@ export function applyFixture(prev, m) {
   return next;
 }
 
-// λ din minutul acesta = λ v2 × partea din goluri care se da de obicei de acum incolo (calibration_live_exact, 'toate' / 'rest').
-// Aceleasi reguli de minut ca liveGoalP din public/js/app-state.js („Inca un gol”). Trei zecimale. Dupa ea alege botul (Vlad, 27.12.2026).
-// Inainte de start, la final, in prelungiri sau fara date: null. lambda_total ramane mereu λ v2 dinainte de meci.
-export function lambdaLive(data, v2, rest) {
-  const base = v2 > 0 ? v2 : data.lambda_total, short = data.status_short;
-  if (!(base > 0) || !Array.isArray(rest) || !['1H', 'HT', '2H', 'LIVE', 'INT'].includes(short) || data.minute == null) return null;
-  const m = short === 'HT' ? 45 : short === '1H' ? Math.min(44, data.minute) : data.minute;
-  const share = m < 1 ? 100 : rest[m - 1];
-  return share > 0 ? Math.round(base * share * 10) / 1000 : null;
-}
-
 // Ordinea cheilor din JSONB nu e stabila -> serializare sortata.
 const stable = v => Array.isArray(v) ? '[' + v.map(stable).join(',') + ']'
   : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}'
@@ -162,27 +149,11 @@ export const hashOf = data => {
   return createHash('sha1').update(stable(rest)).digest('hex');
 };
 
-export function createTransmitter({ query, fetchFixtures, getLive, readPicks, readRiskLeagues, readCups = async () => [], readLambda = async () => null, readLambdas = async () => [], readRest = async () => null, onPolymarket = async () => false, fetchFn = fetch, env = process.env, now = () => Date.now() }) {
+export function createTransmitter({ query, fetchFixtures, getLive, readPicks, readRiskLeagues, readCups = async () => [], readLambda = async () => null, onPolymarket = async () => false, fetchFn = fetch, env = process.env, now = () => Date.now() }) {
   let ready = null, running = null, again = false;
   let asking = null, askFailedAt = -Infinity, answers = new Map();   // verificarea /fixtures ruleaza separat de trimitere
   let confirmed = new Map(), pulsing = null, pulseAt = 0;   // ce a primit botul la meciurile live (doar in memorie)
   let tracked = new Map();   // id meci activ -> ultima semnatura vazuta in fluxul live
-
-  // λ v2 cu trei zecimale si curba golurilor, tinute in memorie: trimiterea de la 2 s nu asteapta baza.
-  let rest = null, restAt = -Infinity, exact = new Map(), exactAt = -Infinity;
-  async function loadLambda(ids) {
-    const t = now(), missing = ids.some(id => !exact.has(id));
-    try {
-      if (t - restAt >= (rest ? LAMBDA_FRESH_MS : LAMBDA_RETRY_MS)) { restAt = t; rest = (await readRest()) || rest; }
-      if (ids.length && (missing ? t - exactAt >= LAMBDA_RETRY_MS : t - exactAt >= LAMBDA_FRESH_MS)) {
-        exactAt = t;
-        const got = new Map((await readLambdas(ids)).filter(r => r.v > 0).map(r => [Number(r.id), Number(r.v)]));
-        exact = new Map(ids.filter(id => got.has(id) || exact.has(id)).map(id => [id, got.get(id) ?? exact.get(id)]));
-      }
-    } catch (e) { console.error('[transmit] lambda:', e.message); }   // meciurile pleaca oricum, cu ce avem in memorie
-  }
-  // Se adauga doar la plecare: nu intra in baza si nici in semnatura meciului.
-  const outgoing = data => ({ ...data, lambda_live: lambdaLive(data, exact.get(Number(data.source_match_id)), rest) });
 
   const ensureTable = () => (ready ||= (async () => {
     await query(TABLE_SQL);
@@ -418,7 +389,6 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
     tracked = new Map(rows.filter(r => !TERMINAL.has(r.data.status_short))
       .map(r => [Number(r.fixture_id), tracked.get(Number(r.fixture_id))]));
     for (const id of confirmed.keys()) if (!tracked.has(id)) confirmed.delete(id);
-    await loadLambda([...tracked.keys()]);
     const live = new Map();
     for (const m of (getLive() || [])) if (m.fixture?.id) live.set(Number(m.fixture.id), m);
     const t = now(), found = new Map(), seen = new Map(), ask = [];   // seen: cand a fost vazuta starea
@@ -498,7 +468,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
       const batch = rows.slice(i, i + 50), ids = batch.map(r => r.fixture_id);
       await query('UPDATE transmit_matches SET attempted=TRUE WHERE fixture_id = ANY($1::bigint[])', ['{' + ids.join(',') + '}']);
       try {
-        await call(cfg, 'POST', PATH, { schema_version: '1.0', generated_at_utc: new Date(now()).toISOString(), matches: batch.map(r => outgoing(r.data)) });
+        await call(cfg, 'POST', PATH, { schema_version: '1.0', generated_at_utc: new Date(now()).toISOString(), matches: batch.map(r => r.data) });
         for (const r of batch) {
           const u = await query('UPDATE transmit_matches SET sent_hash=$2, sent_at=$3, attempts=0, next_try_at=NULL, last_error=NULL WHERE fixture_id=$1 RETURNING state',
             [r.fixture_id, r.data_hash, at]);
@@ -546,7 +516,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
     pulsing = (async () => {
       try {
         for (let i = 0; i < out.length; i += 50) {
-          await call(cfg, 'POST', PATH, { schema_version: '1.0', generated_at_utc: new Date(now()).toISOString(), matches: out.slice(i, i + 50).map(outgoing) }, PULSE_TIMEOUT_MS);
+          await call(cfg, 'POST', PATH, { schema_version: '1.0', generated_at_utc: new Date(now()).toISOString(), matches: out.slice(i, i + 50) }, PULSE_TIMEOUT_MS);
         }
       } catch { /* trimiterea obisnuita raporteaza legatura cazuta */ }
       finally { pulsing = null; }
