@@ -8,13 +8,14 @@ const URL_LIVE = 'https://moviodds.com/odds?sport=soccer&in_play=1&groups=1777&s
 export const MONTH_LIMIT = 4900;          // planul gratuit = 5.000 pe luna
 const EVERY_MS = 60_000, SLOW_MS = 120_000;   // rar = tot sub cele 3 minute dupa care media expira
 const API_LATE_MS = 120_000;
+export const LAST_MINUTE = 70;            // cerut de Vlad: dupa minutul 70 niciun apel
 const PLAYING = new Set(['1H', 'HT', '2H']);
 const OTHER_TEAM = /\((w|women|r|res)\)|\b(women|ladies|reserves?|u ?-?\d{2}|esoccer)\b|\b(ii|b)$/i;
 
-// Meciul are nevoie de rezerva? Doar in joc, 0-0 (dupa gol nu mai conteaza la Over 0.5) si fara statistici de la API-Football.
+// Meciul are nevoie de rezerva? Doar in joc, pana in minutul 70, 0-0 (dupa gol nu mai conteaza la Over 0.5) si fara statistici de la API-Football.
 export function needsBackup(m, read, apiEmpty, t) {
   const st = m.fixture?.status || {}, g = m.goals || {};
-  if (!PLAYING.has(st.short) || !(st.elapsed >= 3) || (g.home || 0) + (g.away || 0) > 0) return false;
+  if (!PLAYING.has(st.short) || !(st.elapsed >= 3 && st.elapsed <= LAST_MINUTE) || (g.home || 0) + (g.away || 0) > 0) return false;
   if (read && !read.source) return t - read.at > API_LATE_MS;
   return apiEmpty || !!read;
 }

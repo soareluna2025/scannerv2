@@ -45,11 +45,12 @@ test('zero peste tot, cifre lipsa sau flux oprit = fara medie', () => {
 test('se cere doar pentru meciuri 0-0, in joc, fara statistici de la API-Football', () => {
   const ok = { at: T - 10_000 }, old = { at: T - 130_000 }, mine = { at: T - 10_000, source: 'MoviOdds' };
   assert.equal(needsBackup(persib, null, true, T), true);
+  assert.equal(needsBackup(api('a', 'b', { st: '2H', min: 70 }), null, true, T), true);
   assert.equal(needsBackup(persib, null, false, T), false);     // API inca n-a raspuns sau a dat eroare
   assert.equal(needsBackup(persib, ok, true, T), false);
   assert.equal(needsBackup(persib, old, false, T), true);
   assert.equal(needsBackup(persib, mine, true, T), true);       // tinem media la zi
-  for (const o of [{ h: 1 }, { min: 1 }, { st: 'FT', min: 90 }, { st: 'NS', min: null }]) assert.equal(needsBackup(api('a', 'b', o), null, true, T), false);
+  for (const o of [{ h: 1 }, { min: 1 }, { st: '2H', min: 71 }, { st: 'FT', min: 90 }, { st: 'NS', min: null }]) assert.equal(needsBackup(api('a', 'b', o), null, true, T), false);
 });
 
 const rig = (o = {}) => {
