@@ -1,33 +1,36 @@
-# TODO VIITOR — lucruri de urmărit și decis (AlohaScan V2)
+# TODO VIITOR — ce avem de făcut (AlohaScan + Aloha-Bot)
 
-> Ultima actualizare: 06.12.2026 (după-amiază). Fișierul e cu pointer din `CLAUDE.md`. Se actualizează la fiecare bifare/decizie.
-> Regulă: nimic de aici nu se aplică în producție fără „da, push" de la Vlad și fără discuție prealabilă.
+> Ultima actualizare: 27.12.2026, 17:45. Pointer în `CLAUDE.md`.
+> **Reguli (Vlad, 27.12.2026):** (1) la începutul fiecărei sesiuni Claude citește fișierul și îi amintește lui Vlad ce e scadent sau întârziat;
+> (2) ce propunem și rămâne de făcut se notează aici; (3) ce s-a făcut SE ȘTERGE de aici (istoricul rămâne în `SESSION_CONTEXT.txt`).
+> Nimic de aici nu intră în producție fără acordul lui Vlad.
 
 ---
 
-## ⭐ PRIORITĂȚI — în ordine cronologică (bifează când e făcut)
+## ⭐ ACUM — în ordinea datei
 
-1. [x] **06.12.2026 — `teams_stats`** (cron zilnic 07:00): verificat 06.12 la 15:11 — OK, vârstă 8,2h (= rulat la 07:00 CET), 283 rânduri în 24h, 24 tabele OK / 0 probleme. (Pragul „sub ~2h” era valabil doar imediat după 07:00.)
-2. [x] **06.12.2026 — `injuries`** (cron 07:30 și 16:30 CET): verificat 06.12 — 321 rânduri, 42 meciuri în 24h, `ultima` 06:30:49 UTC = 07:30:49 CET (baza afișează UTC, serverul e pe CET). Atenție: fereastra de 24h include și rularea de 16:30 din ziua precedentă.
-3. [x] **06.12.2026 — prima comparație NGP** (402 meciuri, 29.544 observații de la minutul 11): practic egalitate card vs tabel, vezi secțiunea 1. Comparația zilnică nu mai e necesară.
-4. [ ] **Decizia NGP — în curs:** de rulat pe VPS `cd /root/scannerv2 && git pull -q && python3 ml/ngp_raw_calibration.py` (calibrare izotonică brut→real, pe faze, test out-of-sample temporal cu IC95); apoi discuție. Fără „da, push” aplicația rămâne neschimbată.
-5. [ ] **~19–26.12.2026 (la 2–3 săptămâni) — testul pe viitor pentru λ v2:** `cd /root/scannerv2 && git pull -q && python3 ml/lambda_v2_forward.py` (refuză singur sub 300 de meciuri). Rezultatele de pornire sunt în secțiunea 2b. Doar după el discutăm λ v2 în backend/scoring.
-6. [ ] **~02.01.2027 — măsurătoarea `injuries`** (3–4 săptămâni de date): secțiunea 2.
+- **28.12, 09:30 și 16:00 (ora Germaniei) — MoviOdds:** verificăm că meciurile fără statistici la API-Football primesc media: Arema – Persita (09:30), apoi National League, North și South (16:00).
+- **29.12, după prânz — „măsoară regulile”:** pe `polymarket_price_history` (Over 0.5, minut cu minut), pe meciurile jucate: limita de 88¢, limita de minut, cumpărarea la pauză, un preț minim.
+  Atenție: prețul salvat e cel „observat”, nu sigur best ask (de comparat cu ce a plătit botul); piețele cu volum mic se scot; minutul real se ia din `live_stats`, nu din ora de start; doar meciuri 0–0 la momentul cumpărării, cu scorul final din `fixtures_history`.
+- **Înainte de alimentarea botului — de decis de Vlad:** limita de minut (80 la 27.12), miza (pe tot soldul), eventual un preț minim de cumpărare. Botul are doar preț maxim, deci la 0–0 poate cumpăra târziu un meci ieftin.
+- **λ v2, testul pe viitor — SCADENT (era 19–26.12):** `cd /root/scannerv2 && python3 ml/lambda_v2_forward.py` (refuză singur sub 300 de meciuri; secțiunea 2b).
+- **`fixtures` rămâne „NS” după final:** 2.760 de meciuri jucate, legate de Polymarket, sunt NS în `fixtures` și FT în `fixtures_history` (27.12). `freshenFixtureFinal` din `scanner.js` ar trebui să scrie finalul: de aflat ce îl oprește sau îl suprascrie.
+- **Siglele false la bot:** AlohaScan trimite botului sigla de la API-Football, deci o echipă ca Amal Tiznit apare acolo cu „image not available”. De trimis sigla din `team_logo_check`.
+- **De confirmat cu o poză de la Vlad:** sigla Amal Tiznit, steagul Irlandei de Nord (Pre-meci), cartonașele botului pe laptop.
+- **Nehotărâte, doar dacă vrea Vlad:** „fără medie, nu cumpără”; ce face botul când are un singur meci potrivit; potrivirea numelor pe care MoviOdds le scrie altfel.
+- **~02.01.2027 — măsurătoarea `injuries`** (secțiunea 2).
 
-7. [x] **Rezolvat 25.12 (ramura `claude/cartonas-1x2`)** — baza de date e corectă (suma 99–101 la 10.403 meciuri: `collect-daily` salvează formula simplă, `enrich.js` nu salvează 1/X/2); λ v2 bate cartonașul (Brier 0,601 vs 0,621), deci cartonașul arată λ v2. Rămâne pentru ML: antrenarea primește 1/X/2 din bază, predicția live (`predictAllMarkets`) pe cel ajustat cu ELO. Nota inițială: **1/X/2 nu dă 100% pe server** (notat 25.12 la cererea lui Vlad). Cauza: `api/enrich.js` ajustează după Poisson doar `homeWin` (amestec ELO, arbitru), fără `draw`/`awayWin` → suma 103–104.
-   Făcut 25.12: doar AFIȘAREA e corectată (`p1x2` în `app-state.js`: „1” rămâne, X și 2 împart restul). De decis: (a) corecția și pe server — schimbă intrările ML și datele salvate, deci întâi măsurătoare Brier before/after, out-of-sample;
-   (b) cartonașul (formula veche + ELO) și detaliile meciului (λ v2) arată 1/X/2 diferite — alegem o singură sursă; (c) de verificat dacă asta explică observația din 2b, că λ clasic brut bate 1X2 din aplicație.
-8. [ ] **26.12.2026 — ISTORIC / calibrare** (notat 25.12 la cererea lui Vlad, din capturile lui și ieșirile de pe server).
-   (a) [x — instalat 25.12, 23f83cd] **`api/cron/calibrate-live.js` numără greșit 0–0**: un meci fără evenimente în `match_events` are 0 goluri la orice minut, deci intră la „0–0” chiar dacă s-a terminat 3–1. Semn: 0–0 la 61–75' → Over 1.5 „76%” (N=14.723 din max. 20.000), egal cu 0–15' (77%).
-   Reparația: se sar meciurile la care numărul golurilor din evenimente ≠ scorul final; scorul la minut după `team_id`, nu împărțit proporțional; `ORDER BY match_date DESC` înainte de `LIMIT`; de adăugat over05.
-   Unde se vede acum: ecranul meciului LIVE (`liveCalibrate`, `calcPatternAdjusted`) la scor 0–0. Doar afișare, NU scoring. De verificat și cine mai citește tabela (`api/ml-predict.js`, `ml/calibrate.py`).
-   (b) [x — măsurat 25.12 pe 2.443 de meciuri: tabela copiată nu e folosită de nicio pagină, iar procentul afișat, din λ v2, e corect; nu schimbăm nimic] **Over 0.5 e copia lui Over 1.5** (`recalibrate-tables.js`: `goals_total_0.5` pe `over15_prob`/`over15`) → calibrare reală pe Over 0.5.
+## Mai vechi, încă deschise
+
+- **Decizia NGP — în curs:** de rulat pe VPS `cd /root/scannerv2 && git pull -q && python3 ml/ngp_raw_calibration.py` (calibrare izotonică brut→real, pe faze, test out-of-sample temporal cu IC95); apoi discuție. Fără „da, push” aplicația rămâne neschimbată.
+- **1/X/2 în ML:** antrenarea primește 1/X/2 din bază (formula simplă), iar predicția live (`predictAllMarkets`) pe cel ajustat cu ELO. De măsurat Brier before/after, out-of-sample.
+- **ISTORIC / calibrare** (cifre notate 25.12 la cererea lui Vlad).
    (c) Calibrare 24.12 (12.040 predicții), model → real: Over 1.5 (Brier 0,182): 60–70→71, 70–80→76, 80–90→81 = bun. Over 2.5 (0,246): 60–70→59, 70–80→65, 80–90→72 = exagerează. GG (0,253): 60–70→57, 70–80→58 = nu separă meciurile.
    Pe ligi, Over 1.5: goluri multe 0,136 / medii 0,182 / puține 0,240 (acolo 80–90 → 68).
    (d) λ v2 vs Over 0.5, meciuri din 01.12 (total/0–0): <2.0 202/22; 2.0–2.49 644/58; 2.5–2.89 696/58; 2.9–3.29 497/22; 3.3+ 402/8. Adică λ≥2.9: 899/30 (3,3%), sub 2.9: 1.542/138 (8,9%). Pragul 2.9 rămâne.
-   (e) De rulat: șansa de gol când e încă 0–0 la minutul 15…60, pe λ (prag ~89% pentru cumpărat la 88c și vândut la 99c).
+   (e) Intră în „măsoară regulile” de sus: șansa de gol când e încă 0–0 la minutul 15…60, pe λ (prag ~89% pentru cumpărat la 88c și vândut la 99c).
 
-9. [ ] **Autogolurile în modelele ML** (găsit 25.12.2026, `scripts/measure-live-history.mjs`): în `match_events`, autogolul e scris la echipa care PRIMEȘTE golul (5.342 meciuri din 5.342). `ml/train_live_v2.py` (`_goal_side`) și `ml/train_model.py` (golurile din repriza 1) îl trec la adversar, deci scorul la minut e greșit la meciurile cu autogol.
+- **Autogolurile în modelele ML** (găsit 25.12.2026, `scripts/measure-live-history.mjs`): în `match_events`, autogolul e scris la echipa care PRIMEȘTE golul (5.342 meciuri din 5.342). `ml/train_live_v2.py` (`_goal_side`) și `ml/train_model.py` (golurile din repriza 1) îl trec la adversar, deci scorul la minut e greșit la meciurile cu autogol.
    De verificat și în `ml/build-ml-features` / alte scripturi. Întâi măsurătoare Brier before/after, out-of-sample, apoi acordul lui Vlad.
 
 Mai târziu, fără dată: dispecerul cron → `items_processed` (secțiunea 4), cele 2 rânduri false din `fixtures_history` (doar dacă se repetă), probabilitățile 1X2 din aplicație (λ clasic brut le bate — de investigat), verificatorul de tabele zilnic din cron.
@@ -89,7 +92,6 @@ Egalitate practică (tabelul −0,0025 Brier total, în zona zgomotului; ~75 de 
 **Doar colectare** — scoringul principal NU o folosește (`getInjuries` direct din API, cache 30 min). `generator.js`/`simulate.js` o citesc pentru numărul de accidentați.
 
 **De făcut:**
-- Zilnic (câteva zile): `injuries` primește rânduri noi după 07:30/16:30 (vezi comanda de la „Verificări rapide").
 - **~02.01.2027** (3–4 săptămâni de date): măsurăm — la meciurile cu mulți indisponibili la o echipă, scad golurile / Over 1.5 / GG? Comparat pe același tip de meci fără indisponibili, pe ligi comparabile.
 - Dacă efectul e real: discuție dacă intră ca factor (nu înainte de măsurătoare). Dacă nu: rămâne doar informativ.
 - Înainte de orice intrare în scoring: citit exact ce fac `generator.js:109` și `simulate.js:155` cu numărul.
@@ -114,8 +116,8 @@ orice atingere doar după decizie explicită. Rămase pe λ clasic (nu cartonaș
 ---
 
 ## 3. Verificări rapide (VPS)
-- `teams_stats` zilnic automat (cron 07:00): `cd /root/scannerv2 && bash scripts/table-freshness.sh | grep -E "teams_stats|REZUMAT"` — vârstă sub ~2h după 07:00. De confirmat prima dată pe 06.12.
-- `injuries`: `sudo -u postgres psql -X -P pager=off -d elefant -c "SELECT count(*) AS randuri, count(DISTINCT fixture_id) AS meciuri, max(created_at)::timestamp(0) AS ultima FROM injuries WHERE created_at > now() - interval '24 hours'"` — `ultima` de după 07:30. De confirmat pe 06.12.
+- `teams_stats` zilnic automat (cron 07:00): `cd /root/scannerv2 && bash scripts/table-freshness.sh | grep -E "teams_stats|REZUMAT"` — vârstă sub ~2h după 07:00.
+- `injuries`: `sudo -u postgres psql -X -P pager=off -d elefant -c "SELECT count(*) AS randuri, count(DISTINCT fixture_id) AS meciuri, max(created_at)::timestamp(0) AS ultima FROM injuries WHERE created_at > now() - interval '24 hours'"` — `ultima` de după 07:30.
 - Erori de scriere: `pm2 logs alohascan --lines 2000 --nostream | grep WRITE-FAIL | tail -30` (05.12: zero linii).
 - Toate tabelele: Admin → cardul „Tabele" → VERIFICĂ ACUM (05.12: 24 OK, 0 probleme).
 
