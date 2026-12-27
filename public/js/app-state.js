@@ -191,6 +191,7 @@ function dpMatch(fid){
 // Datele pontului sunt convertite în formatul API-Football cerut de renderFavs.
 function toggleFavDp(fid,btn){
   var p=null; for(var i=0;i<_dpPicks.length;i++){ if(_dpPicks[i].fixture_id==fid){p=_dpPicks[i];break;} }
+  if(!p&&window.txm)p=txm.sentPick(fid);   // la bot, dar nu mai e în ponturi
   if(!p)return;
   var http=function(u){return (u && /^https?:/i.test(u))?u:null;};
   var m={
@@ -254,7 +255,9 @@ function _dpWsConnect(){
 }
 function _dpWsStop(){var w=_dpWs;_dpWs=null;if(w){try{w.onclose=null;w.onerror=null;w.close();}catch(e){}}}
 function _dpRestFetch(){
-  var all=_dpPolyOnly().map(function(p){return p.fixture_id;});if(!all.length)return;
+  var all=_dpPolyOnly().map(function(p){return p.fixture_id;});
+  if(window.txm)txm.ids().forEach(function(i){if(all.indexOf(i)<0)all.push(i);});
+  if(!all.length)return;
   _dpRest=Date.now();
   for(var n=0;n<all.length;n+=40)_dpRestChunk(all.slice(n,n+40));   // endpointul accepta max 40 id-uri pe cerere
 }
@@ -290,14 +293,10 @@ function _dpKo(p){return p.kickoff?Date.parse(p.kickoff):NaN;}
 function _dpCd(d){var s=Math.max(0,Math.floor(d/1000));var h=Math.floor(s/3600);var m=Math.floor(s%3600/60);s=s%60;var f=function(n){return (n<10?"0":"")+n;};return f(h)+":"+f(m)+":"+f(s);}
 function _dpTimeHtml(p){var t=_dpKo(p);if(isNaN(t))return "";var d=t-Date.now();var st="font-size:22px;font-weight:800;line-height:1;text-align:center;width:100%;";if(d<=0)return "<div style="+st+"color:#ef4444>LIVE</div>";var c=d<1800000?"#ef4444":"#3b82f6";return "<div class=dp-cd data-ko="+t+" style="+st+"color:"+c+">"+_dpCd(d)+"</div>";}
 function _dpPolyOnly(){var m=window._pmLinks||{};return _dpPicks.filter(function(q){return m[q.fixture_id];}).sort(function(a,b){return (_dpKo(a)||9e15)-(_dpKo(b)||9e15);});}   // ordine cronologica: cele care incep mai repede sunt primele
-function dpRenderPage(){
-  var body=document.getElementById('dp-page-body'); if(!body)return;
-  if(!_dpPolyOnly().length){
-    if(window.txm)txm.head();
-    body.innerHTML=(window.txm?txm.tabs():'')+(window.txm&&txm.tab()==='bot'?txm.list():'<div class="empty"><div class="empty-icon">🎯</div>'
-      +'<div class="empty-t">Niciun pont de încredere azi</div></div>');
-    return;
-  }
+// Cartonașul din Ponturi, folosit și la „Toate”/„Netrimise”, și la „La bot” (transmit.js trimite în o ce diferă: scor, stare, buton).
+// Sus ligă + steluță; mijloc echipe | procent + piață + λ; jos countdown + Polymarket | transmitere | preț live (public/css/ponturi.css).
+function dpCardHtml(p,o){
+  o=o||{};var open=o.open!=null?o.open:_dpCanOpen(p)?'dpMatch('+p.fixture_id+')':'';
   // Logo (img doar dacă URL http; lipsă → nimic). onerror ascunde img-ul stricat.
   var logo=function(u){
     return (u && /^https?:/i.test(u))
@@ -318,24 +317,29 @@ function dpRenderPage(){
     return '';
   };
   var team=function(u,n){return '<div class="pk-team"><span class="pk-ico">'+logo(u)+'</span><span>'+_dpEsc(n)+'</span></div>';};
-  var out='';
-  // Cartonaș aerisit (25.12.2026, public/css/ponturi.css): sus ligă + steluță; mijloc echipe | procent + piață + λ;
-  // jos countdown + Polymarket | transmitere | preț live. Bifa pentru calendarul Compus a fost scoasă (decizie Vlad).
-  _dpPolyOnly().filter(function(p){return !window.txm||txm.show(p);}).forEach(function(p){
-    var conf=(p.confidence!=null?Math.round(p.confidence)+'%':'—');
-    var lam=typeof _lamV2Span==='function'?_lamV2Span(p.fixture_id,'','\u00a0 λ ',''):'';
-    var lg=p.league_name?('<div class="dp-league">'+flagHtml(p.flag,p.country)+'<span class="pk-lg">'+_dpEsc(p.league_name)+(p.country?' · '+_dpEsc(p.country):'')+'</span></div>'):'';
-    var fv=(typeof isFav==='function')&&isFav(p.fixture_id);
-    out+='<div class="wc-pont pk"'+(_dpCanOpen(p)?' onclick="dpMatch('+p.fixture_id+')" style="cursor:pointer"':'')+'>'
-      +'<div class="pk-top">'+lg+(typeof risk00Badge==='function'?risk00Badge(p.league_id):'')
-        +'<button class="star-btn'+(fv?' active':'')+'" onclick="event.stopPropagation();toggleFavDp('+p.fixture_id+',this)">'+(fv?'⭐':'☆')+'</button></div>'
-      +'<div class="pk-mid"><div class="pk-teams">'+team(p.home_logo,p.home)+team(p.away_logo,p.away)+'</div>'
-        +'<div class="pk-pr"><b>'+conf+'</b><small>'+_dpEsc(p.market)+lam+'</small></div></div>'
-      +'<div class="pk-bot"><div class="pk-time">'+_dpTimeHtml(p)+(typeof _pmInline==='function'?_pmInline(p.fixture_id):'')+'</div>'
-        +(window.txm?txm.btn(p.fixture_id):'<span></span>')   // selecție pentru transmitere
-        +'<div class="pk-px">'+_dpWsDotHtml()+_dpPxHtml(p.fixture_id)+'</div></div>'
-      +'</div>';
-  });
+  var conf=(p.confidence!=null?Math.round(p.confidence)+'%':'—');
+  var lam=typeof _lamV2Span==='function'?_lamV2Span(p.fixture_id,'','\u00a0 λ ',p.lambda_total!=null?'\u00a0 λ '+Number(p.lambda_total).toFixed(2):''):'';
+  var lg=p.league_name?('<div class="dp-league">'+flagHtml(p.flag,p.country)+'<span class="pk-lg">'+_dpEsc(p.league_name)+(p.country?' · '+_dpEsc(p.country):'')+'</span></div>'):'';
+  var fv=(typeof isFav==='function')&&isFav(p.fixture_id);
+  return '<div class="wc-pont pk'+(o.cls||'')+'"'+(open?' onclick="'+open+'" style="cursor:pointer"':'')+'>'
+    +'<div class="pk-top">'+lg+(typeof risk00Badge==='function'?risk00Badge(p.league_id):'')
+      +'<button class="star-btn'+(fv?' active':'')+'" onclick="event.stopPropagation();toggleFavDp('+p.fixture_id+',this)">'+(fv?'⭐':'☆')+'</button></div>'
+    +'<div class="pk-mid"><div class="pk-teams">'+team(p.home_logo,p.home)+team(p.away_logo,p.away)+'</div>'
+      +'<div class="pk-pr">'+(o.big||'<b>'+conf+'</b>')+'<small>'+_dpEsc(p.market)+lam+'</small></div></div>'
+    +'<div class="pk-bot"><div class="pk-time">'+(o.time||_dpTimeHtml(p))+(o.pm!=null?o.pm:typeof _pmInline==='function'?_pmInline(p.fixture_id):'')+'</div>'
+      +(o.btn||(window.txm?txm.btn(p.fixture_id):'<span></span>'))   // selecție pentru transmitere
+      +'<div class="pk-px">'+(o.px||_dpWsDotHtml()+_dpPxHtml(p.fixture_id))+'</div></div>'
+    +'</div>';
+}
+function dpRenderPage(){
+  var body=document.getElementById('dp-page-body'); if(!body)return;
+  if(!_dpPolyOnly().length){
+    if(window.txm)txm.head();
+    body.innerHTML=(window.txm?txm.tabs():'')+(window.txm&&txm.tab()==='bot'?txm.list():'<div class="empty"><div class="empty-icon">🎯</div>'
+      +'<div class="empty-t">Niciun pont de încredere azi</div></div>');
+    return;
+  }
+  var out=_dpPolyOnly().filter(function(p){return !window.txm||txm.show(p);}).map(function(p){return dpCardHtml(p);}).join('');
   body.innerHTML=window.txm?txm.head()+txm.tabs()+(txm.tab()==='bot'?txm.list():out||'<div class="empty"><div class="empty-t">Toate meciurile sunt la bot</div></div>'):out;
 }
 loadDailyPicks();

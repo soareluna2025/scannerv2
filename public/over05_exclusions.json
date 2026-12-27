@@ -1,7 +1,7 @@
 {
  "enabled": false,
  "version": "2026-12-27",
- "regula": "Doar ETICHETA „risc 0–0”: ligile din risk_leagues și toate cupele. Automatul trimite ligile cu risc dacă respectă λ; cupele le oprește „Fără cupe” din Ponturi. Ligile care n-au fost niciodată pe Polymarket sunt în blacklist (api/leagues.js). Cerut de Vlad, 27.12.2026.",
+ "regula": "Doar ETICHETA „risc 0–0”: ligile din risk_leagues și toate cupele. Automatul le trimite dacă respectă λ; din Ponturi, „Fără risc 0–0” oprește risk_leagues, iar „Fără cupe” oprește cups. Ligile care n-au fost niciodată pe Polymarket sunt în blacklist (api/leagues.js). Cerut de Vlad, 27.12.2026.",
  "risk_leagues": [
   5,
   12,
@@ -28,7 +28,6 @@
   333,
   339,
   357,
-  378,
   383,
   418,
   460

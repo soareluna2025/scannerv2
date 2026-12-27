@@ -1242,7 +1242,7 @@ CREATE TABLE IF NOT EXISTS transmit_matches (
 -- Setarile automatului (pragul se alege din Ponturi)
 CREATE TABLE IF NOT EXISTS transmit_settings (
   id INTEGER PRIMARY KEY CHECK (id = 1), auto BOOLEAN NOT NULL DEFAULT FALSE,
-  min_lambda NUMERIC NOT NULL DEFAULT 2.9, no_cups BOOLEAN NOT NULL DEFAULT FALSE);
+  min_lambda NUMERIC NOT NULL DEFAULT 2.9, no_cups BOOLEAN NOT NULL DEFAULT FALSE, no_risk BOOLEAN NOT NULL DEFAULT FALSE);
 
 -- ================================================================
 --  VERIFICARE

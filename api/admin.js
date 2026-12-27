@@ -145,7 +145,7 @@ router.get('/home', async (req, res) => {
   const q = (sql, p) => query(sql, p).then(r => r.rows).catch(e => { errors.push(e.message); return null; });
   const [db, set, tr, err, api, picks, commit] = await Promise.all([
     q('SELECT 1 AS ok'),
-    q('SELECT auto, min_lambda, no_cups FROM transmit_settings WHERE id=1'),
+    q('SELECT auto, min_lambda, no_cups, no_risk FROM transmit_settings WHERE id=1'),
     q(`SELECT COUNT(*) FILTER (WHERE (kickoff AT TIME ZONE 'Europe/Berlin')::date = (NOW() AT TIME ZONE 'Europe/Berlin')::date)::int AS today,
               COUNT(*) FILTER (WHERE last_error IS NOT NULL)::int AS failing, MAX(last_error) AS last_error, MAX(sent_at) AS last_sent
          FROM transmit_matches WHERE state='active' AND kickoff > NOW() - INTERVAL '2 days'`),
@@ -161,7 +161,7 @@ router.get('/home', async (req, res) => {
     server: { uptime_s: Math.round(process.uptime()), commit, db: !!db },
     scanner: { paused: getScannerPaused(), until: getScannerPausedUntil(), live: live?.matches?.length ?? null, age_s: live?.ts ? Math.round((Date.now() - live.ts) / 1000) : null },
     bot: { configured: !!(process.env.TRANSMIT_BASE_URL && process.env.TRANSMIT_TOKEN), known: !!(set && tr), auto: set?.[0]?.auto === true,
-      min: Number(set?.[0]?.min_lambda ?? 2.9), no_cups: set?.[0]?.no_cups === true, ...(tr?.[0] || {}) },
+      min: Number(set?.[0]?.min_lambda ?? 2.9), no_cups: set?.[0]?.no_cups === true, no_risk: set?.[0]?.no_risk === true, ...(tr?.[0] || {}) },
     problems: err?.[0] || null, api,
     today: { picks: picks ? picks.picks.filter(p => p.kickoff && day(p.kickoff) === day(Date.now())).length : null, bot: tr?.[0]?.today ?? null },
     stabilize: _stabilize.running ? { step: _stabilize.currentStep, total: _stabilize.total } : null,

@@ -122,13 +122,12 @@
 .tx-tabs b{margin-left:3px;font-weight:800;color:#c3cde0}
 .tx-tabs .on{border-color:rgba(var(--pk-a),.6);background:linear-gradient(135deg,rgba(var(--pk-a),.24),rgba(var(--pk-b),.12))}
 .tx-tabs .on,.tx-tabs .on b{color:var(--pk)}
-.tl-0{display:flex;gap:8px}
-.tl-0>div{flex:1;padding:9px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03)}
-.tl-0 small{font-size:12px;font-weight:700;color:var(--mu2)}
-.tl-0 p{margin-top:2px;font-size:12px;color:var(--mu2)}
-.tl-0 b{margin-right:3px;font-size:22px;font-weight:900;color:var(--tx)}
-.tl-0 .z{border-color:rgba(255,77,94,.35);background:rgba(255,77,94,.08)}
-.tl-0 .z small{color:#ff8a95}.tl-0 .z b{color:#ff4d5e}
+.tl-0{display:flex;align-items:center;height:40px;padding:0 14px;border-radius:14px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03);font-size:13px;color:var(--mu2)}
+.tl-0 strong{font-size:14px;font-weight:800;color:var(--tx)}
+.tl-0 div{flex:1;display:flex;align-items:baseline;justify-content:center;gap:5px}
+.tl-0 div+div{border-left:1px solid rgba(255,255,255,.1)}
+.tl-0 b{font-size:18px;font-weight:900;color:var(--tx)}.tl-0 small{font-size:12px}
+.tl-0 .z b,.tl-0 .z span{color:#ff4d5e}
 .tl-h{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:6px;padding:0 4px;font-size:12px;color:var(--mu2)}
 .tl-h.dd{cursor:pointer}
 .tl-h b{font-size:15px;font-weight:800;color:var(--tx)}
@@ -140,32 +139,36 @@
 .tl-dx{position:relative;display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 9px 0 7px;border-radius:9px;border:1px solid rgba(255,255,255,.14);background:none;color:#a3b1cb;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer}
 .tl-dx::after{content:"";position:absolute;inset:-7px -3px}
 .tl-dx svg{width:12px;height:12px}
-.tl-g{border-radius:16px;border:1px solid rgba(var(--pk-a),.28);background:linear-gradient(135deg,rgba(var(--pk-a),.1),rgba(var(--pk-b),.03));overflow:hidden}
-.tl-r{position:relative;display:flex;align-items:center;gap:8px;min-height:48px;padding:5px 2px 5px 14px;cursor:pointer}
-.tl-r+.tl-r::before{content:"";position:absolute;left:66px;right:0;top:0;height:1px;background:rgba(255,255,255,.07)}
-.tl-t{flex-shrink:0;width:44px;font-size:14px;font-weight:800;color:#4c8df8;font-variant-numeric:tabular-nums}
-.tl-t.lv{font-size:13px;color:#ff4d5e}
-.tl-n{flex:1;min-width:0;font-size:14px;font-weight:700;line-height:18px;color:var(--tx);overflow-wrap:anywhere}
-.tl-n i{font-style:normal;color:#5f7092}
-.tl-sc{flex-shrink:0;font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}
-.tl-sc.z{padding:1px 8px;border-radius:8px;border:1px solid rgba(255,77,94,.45);background:rgba(255,77,94,.13);color:#ff4d5e}
-.tl-p{flex-shrink:0;padding:3px 7px;border-radius:7px;border:1px solid rgba(245,158,11,.45);background:rgba(245,158,11,.12);color:#f59e0b;font-size:11px;font-weight:800}
-.tl-x{flex-shrink:0;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:0;background:none;color:#66779a;cursor:pointer}
-/* Pragul automatului: un rand strans, deschis la apasare */
-.pg{margin:0 0 12px;border-radius:14px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03)}
+/* Cartonasele din „La bot": starea meciului */
+.bk-t{color:#4c8df8;font-weight:800;line-height:1;white-space:nowrap}.bk-t.lv{color:#ff4d5e}
+.bk-n{font-size:12px;font-weight:600;color:var(--mu2)}
+.pk-pr b.bk-sc{color:var(--tx);white-space:nowrap}.pk-pr b.bk-sc.z{color:#ff4d5e}
+.wc-pont.pk.bk-lv{border-color:rgba(255,77,94,.4)}
+.wc-pont.pk.bk-z{border-color:rgba(255,77,94,.55);background:linear-gradient(135deg,rgba(255,77,94,.13),rgba(255,77,94,.03))}
+.pk .tx-b.bk-d,.pk .tx-b.bk-w{border-color:rgba(255,255,255,.16);color:#a3b1cb}
+.pk .tx-b.bk-w{display:flex;align-items:center;justify-content:center}
+.bk-r{font-size:14px;font-weight:800;color:#22c55e;white-space:nowrap}.bk-r.z{font-size:18px;color:#ff4d5e}.bk-r.n{color:#f59e0b}
+.pk.off{opacity:.45}
+/* Regulile automatului: etichete cand e strans; λ + comutatoare la apasare */
+.pg{margin:0 0 8px;border-radius:14px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03)}
+.pg-t{display:flex;gap:6px;min-width:0}
+.pg-t em{height:28px;display:inline-flex;align-items:center;padding:0 10px;border-radius:9px;border:1px solid rgba(255,255,255,.1);font-style:normal;font-size:13px;font-weight:700;white-space:nowrap;color:#a3b1cb}
+.pg-t em.on{border-color:rgba(var(--pk-a),.5);background:rgba(var(--pk-a),.12);color:var(--pk)}
+.pg-b{padding:4px 10px 10px}
+.pg-l{display:flex;align-items:center;padding:2px;border-radius:13px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+.pg-l span{flex:1.35;padding-left:10px;font-size:13px;font-weight:700;color:var(--mu2);white-space:nowrap}
+.pg-l button{flex:1;height:44px;border:0;border-radius:10px;background:none;color:#c3cde0;font-size:15px;font-weight:800}
+.pg-l button.on{background:rgba(var(--pk-a),.16);color:var(--pk);box-shadow:inset 0 0 0 1px rgba(var(--pk-a),.55)}
+.pg-w{display:flex;gap:8px;margin-top:8px}
+.pg-s{flex:1;min-width:0;height:48px;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 9px 0 11px;border-radius:13px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03);color:var(--tx);font-size:13px;font-weight:700;white-space:nowrap}
+.pg-s i{position:relative;flex-shrink:0;width:44px;height:26px;border-radius:13px;background:rgba(255,255,255,.16);transition:background .15s}
+.pg-s i::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .15s}
+.pg-s i.on{background:#00f0cc}.pg-s i.on::after{transform:translateX(18px)}
+@media (max-width:374px){.pg-t{gap:4px}.pg-t em{padding:0 6px;font-size:12px}.pg-s{padding:0 6px 0 8px;font-size:12px}.pg-s i{width:38px;height:24px}.pg-s i::after{width:18px;height:18px}.pg-s i.on::after{transform:translateX(14px)}.pg-l span{flex:1.1;padding-left:6px;font-size:12px}}
 .pg button{font-family:inherit;cursor:pointer}
-.pg-h{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:0 14px;border:0;background:none;color:#c3cde0;font-size:14px;font-weight:600}
-.pg-h b{font-weight:800;color:var(--pk)}
+.pg-h{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:0 12px 0 10px;border:0;background:none;color:#c3cde0}
 .pg-h svg{color:#5f7092;transition:transform .2s}.pg-h svg.o{transform:rotate(180deg)}
-.pg-b{display:flex;gap:7px;padding:2px 12px 0}
-.pg-b button{flex:1;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:none;color:#c3cde0;font-size:15px;font-weight:800}
-.pg-b .on{border-color:rgba(var(--pk-a),.65);background:linear-gradient(135deg,rgba(var(--pk-a),.26),rgba(var(--pk-b),.12));color:var(--pk)}
-.pg-c{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:58px;padding:6px 14px;border:0;background:none;color:var(--tx);font-size:14px;font-weight:700;text-align:left}
-.pg-c small{display:block;margin-top:1px;font-size:12px;font-weight:500;color:var(--mu2)}
-.pg-c i{position:relative;flex-shrink:0;width:48px;height:28px;border-radius:14px;background:rgba(255,255,255,.16);transition:background .15s}
-.pg-c i::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
-.pg-c i.on{background:#00f0cc}.pg-c i.on::after{transform:translateX(20px)}
-.pg-q{margin:0 12px 12px;padding:11px 12px 12px;border-radius:13px;border:1px solid rgba(245,158,11,.45);background:rgba(245,158,11,.09)}
+.pg-q{margin:0 10px 10px;padding:11px 12px 12px;border-radius:13px;border:1px solid rgba(245,158,11,.45);background:rgba(245,158,11,.09)}
 .pg-q p{font-size:14px;line-height:20px;font-weight:600;color:var(--tx)}
 .pg-q p b{color:var(--pk)}.pg-q p b.w{color:#f59e0b}
 .pg-q small{display:block;margin-top:2px;font-size:12px;color:var(--mu2)}
@@ -173,8 +176,6 @@
 .pg-q button{flex:1;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:none;color:var(--tx);font-size:14px;font-weight:800}
 .pg-q .ok{border:0;background:linear-gradient(135deg,var(--pk),#00c8aa);color:#00241f}
 .pg-q button:disabled{opacity:.5}
-.tl-l{flex-shrink:0;min-width:36px;text-align:right;font-size:14px;font-weight:800;color:var(--pk);font-variant-numeric:tabular-nums}
-.tl-r.off .tl-n,.tl-r.off .tl-t{opacity:.42}.tl-r.off .tl-l{color:#f59e0b}
 @media (max-width:374px){.tx-tabs button{font-size:12px}.tl-h>span:not(.tl-z){overflow:hidden;text-overflow:ellipsis}}
 
 /* Antetul cu banner (valuri + AlohaScan), ca in Aloha-Bot. Stratul intunecat din dreapta tine starea si ora citibile. */

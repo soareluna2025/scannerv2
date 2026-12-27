@@ -43,11 +43,16 @@ test('meciurile live din blacklist sunt aruncate', () => {
   assert.equal(isAllowedMatch(m(180), A), false);
   assert.equal(isAllowedMatch(m(40), A), true);
 });
-test('automatul: riscul nu mai oprește, λ și „Fără cupe” da', () => {
+test('automatul: λ, „Fără cupe” și „Fără risc 0–0” opresc fiecare doar ce le ține de nume', () => {
   const p = (league_id, lambda_total) => ({ league_id, lambda_total, kickoff: '2030-01-01T00:00:00Z' }), t = Date.now(), cups = new Set(ex.cups);
   assert.equal(autoEligible(p(141, 3.4), t, 3.3, cups), true);    // Spania 2, risc 0-0
   assert.equal(autoEligible(p(141, 3.2), t, 3.3, cups), false);   // λ sub prag
   for (const c of ex.cups) assert.equal(autoEligible(p(c, 4), t, 3.3, cups), false);
+  const risk = new Set(ex.risk_leagues);
+  assert.ok(ex.risk_leagues.every(id => !cups.has(id)), 'o ligă nu e și cupă: comutatoarele rămân separate');
+  for (const l of ex.risk_leagues) assert.deepEqual([autoEligible(p(l, 4), t, 3.3, cups, null), autoEligible(p(l, 4), t, 3.3, null, risk)], [true, false]);
+  assert.equal(autoEligible(p(45, 4), t, 3.3, null, risk), true);   // cupa trece dacă doar riscul e oprit
+  assert.equal(autoEligible(p(39, 3.4), t, 3.3, cups, risk), true);
 });
 test('orice cerere directă spre API trece și ea pe la paznic', () => {
   const walk = d => readdirSync(new URL(d, import.meta.url), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + e.name + '/') : [d + e.name]);

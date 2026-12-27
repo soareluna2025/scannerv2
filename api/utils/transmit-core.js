@@ -27,18 +27,20 @@ export const SETTINGS_SQL = `CREATE TABLE IF NOT EXISTS transmit_settings (
   id INTEGER PRIMARY KEY CHECK (id = 1), auto BOOLEAN NOT NULL DEFAULT FALSE)`;
 export const BLOCKED_SQL = `CREATE TABLE IF NOT EXISTS transmit_blocked (
   fixture_id BIGINT PRIMARY KEY, blocked_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
-// Pragul automatului, ales din Ponturi (26.12.2026): λ minim si „fara cupe". Implicit 2.9, cu cupe (ca inainte).
+// Pragul automatului, ales din Ponturi: λ minim, „fara cupe" (26.12.2026) si „fara risc 0-0" (27.12.2026). Implicit 2.9, cu cupe, cu risc.
 // manual = trimis de mana (NULL la meciurile de dinainte de aceasta coloana): pragul nu il atinge.
 export const AUTO_MIN_LAMBDA = 2.9;
 export const MIN_LAMBDAS = [2.9, 3.0, 3.1, 3.3];
 export const FILTER_SQL = `ALTER TABLE transmit_settings ADD COLUMN IF NOT EXISTS min_lambda NUMERIC NOT NULL DEFAULT ${AUTO_MIN_LAMBDA},
-  ADD COLUMN IF NOT EXISTS no_cups BOOLEAN NOT NULL DEFAULT FALSE`;
+  ADD COLUMN IF NOT EXISTS no_cups BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS no_risk BOOLEAN NOT NULL DEFAULT FALSE`;
 export const MANUAL_SQL = 'ALTER TABLE transmit_matches ADD COLUMN IF NOT EXISTS manual BOOLEAN';
 
-// Regulile automatului: neinceput, lambda >= prag, liga cunoscuta (fara cupe, daca se cere). Riscul 0-0 e doar eticheta (Vlad, 27.12.2026).
-export function autoEligible(p, t, min = AUTO_MIN_LAMBDA, cups = null) {
+// Regulile automatului: neinceput, lambda >= prag, liga cunoscuta. Cupele si ligile cu risc 0-0 se opresc
+// doar daca se cere, fiecare cu comutatorul ei (cups / risk = listele de oprit, null = trec).
+export function autoEligible(p, t, min = AUTO_MIN_LAMBDA, cups = null, risk = null) {
   return typeof p.lambda_total === 'number' && p.lambda_total >= min
-    && Number.isInteger(p.league_id) && !cups?.has(p.league_id)
+    && Number.isInteger(p.league_id) && !cups?.has(p.league_id) && !risk?.has(p.league_id)
     && Date.parse(p.kickoff) > t;
 }
 
@@ -188,19 +190,20 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
 
   async function getFilter() {
     await ensureTable();
-    const r = (await query('SELECT min_lambda, no_cups FROM transmit_settings WHERE id=1')).rows[0];
-    return { min: r ? Number(r.min_lambda) : AUTO_MIN_LAMBDA, noCups: r?.no_cups === true };
+    const r = (await query('SELECT min_lambda, no_cups, no_risk FROM transmit_settings WHERE id=1')).rows[0];
+    return { min: r ? Number(r.min_lambda) : AUTO_MIN_LAMBDA, noCups: r?.no_cups === true, noRisk: r?.no_risk === true };
   }
 
-  function checkFilter(f) {
-    const min = Number(f?.min);
-    if (!MIN_LAMBDAS.includes(min) || typeof f?.noCups !== 'boolean') throw new Error('prag necunoscut');
-    return { min, noCups: f.noCups };
+  // noRisk lipsa (pagina veche, ramasa in memoria telefonului) -> ramane cum e salvat.
+  async function checkFilter(f) {
+    const min = Number(f?.min), noRisk = f?.noRisk ?? (await getFilter()).noRisk;
+    if (!MIN_LAMBDAS.includes(min) || typeof f?.noCups !== 'boolean' || typeof noRisk !== 'boolean') throw new Error('prag necunoscut');
+    return { min, noCups: f.noCups, noRisk };
   }
 
   // Ce s-ar schimba la bot cu un prag: doar meciuri neincepute, trimise de automat. Nu modifica nimic.
   async function planFilter(f) {
-    const { min, noCups } = checkFilter(f);
+    const { min, noCups, noRisk } = await checkFilter(f);
     await ensureTable();
     const risk = new Set(await readRiskLeagues()), cups = new Set(await readCups()), t = now();
     const rows = (await query("SELECT fixture_id, state, manual, data FROM transmit_matches WHERE state='active'")).rows;
@@ -211,28 +214,28 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
       if (TERMINAL.has(d.status_short)) continue;
       const hand = r.manual ?? !(lam >= AUTO_MIN_LAMBDA && !risk.has(league));   // vechi, fara origine: automatul nu l-ar fi trimis
       const waiting = d.status === 'scheduled' && Date.parse(d.kickoff_utc) > t;
-      if (waiting && !hand && (!(lam >= min) || (noCups && cups.has(league)))) remove.push(Number(r.fixture_id)); else keep++;
+      if (waiting && !hand && (!(lam >= min) || (noCups && cups.has(league)) || (noRisk && risk.has(league)))) remove.push(Number(r.fixture_id)); else keep++;
     }
     const have = new Set(rows.map(r => Number(r.fixture_id)));
     const blocked = new Set((await query('SELECT fixture_id FROM transmit_blocked')).rows.map(r => Number(r.fixture_id)));
-    const add = (await readPicks()).filter(p => autoEligible(p, t, min, noCups ? cups : null)
+    const add = (await readPicks()).filter(p => autoEligible(p, t, min, noCups ? cups : null, noRisk ? risk : null)
       && !have.has(Number(p.fixture_id)) && !blocked.has(Number(p.fixture_id))).length;
-    return { min, noCups, keep, add, remove };
+    return { min, noCups, noRisk, keep, add, remove };
   }
 
   // Aplica pragul. Meciurile scoase de prag NU se blocheaza (spre deosebire de ✕): la un prag mai mic, automatul le trimite din nou.
   // Pragul se salveaza primul, ca automatul sa nu le readauge intre timp.
   async function setFilter(f) {
-    const { min, noCups } = checkFilter(f);
+    const { min, noCups, noRisk } = await checkFilter(f);
     if (!(await getAuto())) throw new Error('pragul se schimba doar pe Automat');
-    await query('UPDATE transmit_settings SET min_lambda=$1::numeric, no_cups=$2 WHERE id=1', [min, noCups]);
-    const plan = await planFilter({ min, noCups });
+    await query('UPDATE transmit_settings SET min_lambda=$1::numeric, no_cups=$2, no_risk=$3 WHERE id=1', [min, noCups, noRisk]);
+    const plan = await planFilter({ min, noCups, noRisk });
     if (plan.remove.length) {
       const ids = '{' + plan.remove.join(',') + '}';
       await query("DELETE FROM transmit_matches WHERE state='active' AND attempted=FALSE AND fixture_id = ANY($1::bigint[])", [ids]);
       await query("UPDATE transmit_matches SET state='removing', attempts=0, next_try_at=NULL, last_error=NULL WHERE state='active' AND fixture_id = ANY($1::bigint[])", [ids]);
     }
-    return { min, noCups, removed: plan.remove.length, kept: plan.keep };
+    return { min, noCups, noRisk, removed: plan.remove.length, kept: plan.keep };
   }
 
   // Trecerea intre automat si manual nu retrage nimic.
@@ -245,16 +248,17 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
   // Adauga doar meciuri noi; cele deja trimise (manual sau automat) raman neatinse.
   async function autoSelect() {
     if (!readPicks || !(await getAuto())) return 0;
-    let picks, cups = null, min;
+    let picks, cups = null, risk = null, min;
     try {
       const f = await getFilter();
       [picks, min] = [await readPicks(), f.min];
       if (f.noCups && !(cups = new Set(await readCups())).size) throw new Error('lista de cupe este goala');
-    } catch (e) {   // fara ponturi sau fara lista de cupe nu trimitem nimic automat
+      if (f.noRisk && !(risk = new Set(await readRiskLeagues())).size) throw new Error('lista de ligi cu risc 0-0 este goala');
+    } catch (e) {   // fara ponturi sau fara listele cerute nu trimitem nimic automat
       console.error('[transmit] auto:', e.message);
       return 0;
     }
-    return insert(picks.filter(p => autoEligible(p, now(), min, cups)), true, { min, noCups: !!cups });
+    return insert(picks.filter(p => autoEligible(p, now(), min, cups, risk)), true, { min, noCups: !!cups, noRisk: !!risk });
   }
 
   async function insert(picks, auto, rule = null) {
@@ -268,11 +272,11 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
         `INSERT INTO transmit_matches (fixture_id, kickoff, data, data_hash, manual)
          SELECT $1::bigint, $2::timestamptz, $3::jsonb, $4::text, $5::boolean
          ${auto ? `WHERE NOT EXISTS (SELECT 1 FROM transmit_blocked WHERE fixture_id=$1::bigint)
-                     AND EXISTS (SELECT 1 FROM transmit_settings WHERE id=1 AND auto AND min_lambda=$6::numeric AND no_cups=$7::boolean)` : ''}
+                     AND EXISTS (SELECT 1 FROM transmit_settings WHERE id=1 AND auto AND min_lambda=$6::numeric AND no_cups=$7::boolean AND no_risk=$8::boolean)` : ''}
          ON CONFLICT (fixture_id) DO UPDATE SET state='active', manual=EXCLUDED.manual, sent_hash=NULL, attempts=0, next_try_at=NULL, last_error=NULL
            WHERE transmit_matches.state='removing'
          RETURNING fixture_id`,
-        [p.fixture_id, data.kickoff_utc, JSON.stringify(data), hashOf(data), !auto, ...(auto ? [rule.min, rule.noCups] : [])]);
+        [p.fixture_id, data.kickoff_utc, JSON.stringify(data), hashOf(data), !auto, ...(auto ? [rule.min, rule.noCups, rule.noRisk] : [])]);
       added += r.rows.length;
     }
     return added;
@@ -349,7 +353,10 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
     return r.rows.map(x => ({
       fixture_id: Number(x.fixture_id), home: x.data.home_team.name, away: x.data.away_team.name,
       home_id: x.data.home_team.id ?? null, away_id: x.data.away_team.id ?? null,
-      kickoff: x.data.kickoff_utc, status: x.data.status, score: x.data.score, lambda: x.data.lambda_total ?? null,
+      kickoff: x.data.kickoff_utc, status: x.data.status, score: x.data.score, minute: x.data.minute ?? null,
+      lambda: x.data.lambda_total ?? null, prob: x.data.pick?.probability ?? null, market: x.data.pick?.market ?? null,
+      league_id: x.data.competition?.id ?? null, league_name: x.data.competition?.name ?? null, country: x.data.competition?.country ?? null,
+      home_logo: x.data.home_team.logo ?? null, away_logo: x.data.away_team.logo ?? null,
       over: TERMINAL.has(x.data.status_short), hidden: x.hidden === true,
       sync: x.state === 'removing' ? 'removing' : (x.sent_hash && x.sent_hash === x.data_hash ? 'sent' : (x.last_error ? 'error' : 'pending')),
       sent_at: x.sent_at, error: x.last_error,

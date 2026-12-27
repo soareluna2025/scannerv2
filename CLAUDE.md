@@ -107,8 +107,9 @@ propriul shell nu sunt afectate de regulă.
   Polymarket. ZERO cereri API pentru ele, pentru echipele și meciurile lor: paznicul `api/utils/blacklist.js` stă în `fetchApiFootball()`
   și în orice apel direct. O ligă se redeschide DOAR la cererea explicită a lui Vlad. Istoricul lor rămâne în λ/ELO/ML (`HISTORY_LEAGUE_IDS`,
   din care se generează `ml/allowed_leagues.json`). Test: `node --test scripts/test-blacklist.mjs`.
-- **Risc 0–0** (`public/over05_exclusions.json`) = doar etichetă, pe ligile cu risc și pe toate cupele. Automatul trimite ligile cu risc dacă
-  respectă λ; cupele le oprește „Fără cupe” din Ponturi.
+- **Risc 0–0** (`public/over05_exclusions.json`) = etichetă pe ligile cu risc și pe toate cupele. Automatul le trimite dacă respectă λ, afară de
+  ce opresc comutatoarele din Ponturi: „Fără risc 0–0” (doar `risk_leagues`, implicit oprit) și „Fără cupe” (doar `cups`). Trimiterea manuală merge oricând.
+- **Cartonașul din Ponturi** e unul singur: `dpCardHtml()` din `public/js/app-state.js`, folosit la „Toate”, „Netrimise” și „La bot”.
 - **Apeluri API-Football**: DOAR prin `fetchApiFootball()` din `api/utils/fetch-api.js`
   (retry 429 cu backoff 30s/60s/120s + autentificare). NU folosi `fetch()` direct pentru
   `v3.football.api-sports.io`.

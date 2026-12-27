@@ -5,7 +5,7 @@ import { createTransmitter } from './utils/transmit-core.js';
 
 // GET (public) -> starea transmisiilor; POST {fixture_ids} / DELETE ?fixture_id -> protejate in server.js (x-api-key).
 const PICKS = new URL('../public/daily_picks.json', import.meta.url);
-// Aceeasi lista "risc 0-0" pe care o citeste frontend-ul; riscul e doar eticheta; cupele le opreste „Fara cupe”.
+// Aceeasi lista "risc 0-0" pe care o citeste frontend-ul; ligile cu risc le opreste „Fara risc 0-0”, cupele „Fara cupe”.
 const RISK = new URL('../public/over05_exclusions.json', import.meta.url);
 const readJson = async url => JSON.parse(await readFile(url, 'utf8'));
 
@@ -42,10 +42,10 @@ export default async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       res.setHeader('Cache-Control', 'no-store');
-      // ?min=3.1&no_cups=0 -> ce s-ar schimba cu acest prag (nu modifica nimic)
-      if (req.query?.min) return res.status(200).json({ ok: true, plan: await transmitter.planFilter({ min: req.query.min, noCups: req.query.no_cups === '1' }) });
+      // ?min=3.1&no_cups=0&no_risk=1 -> ce s-ar schimba cu acest prag (nu modifica nimic)
+      if (req.query?.min) return res.status(200).json({ ok: true, plan: await transmitter.planFilter({ min: req.query.min, noCups: req.query.no_cups === '1', noRisk: req.query.no_risk == null ? undefined : req.query.no_risk === '1' }) });
       const filter = await transmitter.getFilter();
-      return res.status(200).json({ configured: transmitter.configured(), auto: await transmitter.getAuto(), min_lambda: filter.min, no_cups: filter.noCups, matches: await transmitter.list() });
+      return res.status(200).json({ configured: transmitter.configured(), auto: await transmitter.getAuto(), min_lambda: filter.min, no_cups: filter.noCups, no_risk: filter.noRisk, matches: await transmitter.list() });
     }
     if (req.method === 'POST' && typeof req.body?.auto === 'boolean') {
       const auto = await transmitter.setAuto(req.body.auto);
@@ -53,7 +53,7 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, auto });
     }
     if (req.method === 'POST' && req.body?.filter) {
-      const out = await transmitter.setFilter({ min: req.body.filter.min, noCups: req.body.filter.no_cups });
+      const out = await transmitter.setFilter({ min: req.body.filter.min, noCups: req.body.filter.no_cups, noRisk: req.body.filter.no_risk });
       transmitter.sync();
       return res.status(200).json({ ok: true, ...out });
     }
