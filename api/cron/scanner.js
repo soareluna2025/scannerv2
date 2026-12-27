@@ -16,6 +16,7 @@ import { ALLOWED_LEAGUE_IDS } from '../leagues.js';
 import { isAllowedMatch } from '../utils/league-filter.js';
 import { guardUrl } from '../utils/blacklist.js';
 import { readAction, actionOf } from '../utils/action-score.js';
+import { createBackup, needsBackup } from '../utils/backup-stats.js';
 import { calcFeatures, calcNextGoal, calcNextGoalWindow, calcGG, calcMarkets } from '../utils/live-score.js';
 import { calibrateNgp, isShadowFixture, calibrateNgpWithTimedecay, ngpFromTable } from '../utils/ngp-calibration.js';
 import { resolveThreshold } from '../adaptive-threshold.js';
@@ -847,7 +848,9 @@ async function scanLive10s() {
     // Media de actiune, pentru cartonasele din Live si PolyMarket (aceeasi care pleaca la bot).
     for (const m of visibleMatches) {
       const st = m.fixture?.status || {};
-      m._act = actionOf({ status_short: st.short, minute: st.elapsed }, global.liveAction?.get(Number(m.fixture?.id)), _nowSeen);
+      const read = global.liveAction?.get(Number(m.fixture?.id));
+      m._act = actionOf({ status_short: st.short, minute: st.elapsed }, read, _nowSeen);
+      if (m._act && read.source) m._act.source = read.source;   // doar pe cartonas; la bot pleaca aceleasi campuri ca inainte
     }
 
     // ── Delta broadcast — full la fiecare 5min, delta când sunt schimbări ────
@@ -920,9 +923,10 @@ async function scanLiveStats() {
   async function processOne(id) {
     try {
       const stats = await fetchWithRetry(`/fixtures/statistics?fixture=${id}`);
-      if (!stats.length || !liveCache[id]) return;
       const action = readAction(stats, Date.now());
-      if (action) actions.set(Number(id), action);
+      if (action) { actions.set(Number(id), action); apiEmpty.delete(Number(id)); }
+      else apiEmpty.add(Number(id));   // API-Football a raspuns, dar fara suturi si cornere
+      if (!stats.length || !liveCache[id]) return;
       const cached = liveCache[id];
       const fakeMatch = {
         fixture:    { id: Number(id), status: { elapsed: cached.minute } },
@@ -941,6 +945,46 @@ async function scanLiveStats() {
   for (let i = 0; i < activeIds.length; i += BATCH) {
     const slice = activeIds.slice(i, i + BATCH);
     await Promise.all(slice.map(processOne));
+  }
+  for (const id of apiEmpty) if (!liveCache[id]) apiEmpty.delete(id);
+  fillMissingStats(actions).catch(e => log(`fillMissingStats: ${e.message}`));   // fara await: nu tine pe loc statisticile celorlalte meciuri
+}
+
+// ── Al doilea strat: meciurile de pe Polymarket ramase fara statistici (MoviOdds, utils/backup-stats.js) ──
+const apiEmpty = new Set();
+const readMissing = createBackup({
+  key: process.env.MOVIODDS_KEY, log,
+  load: async () => JSON.parse((await query("SELECT value FROM app_settings WHERE key='moviodds_usage'")).rows[0]?.value || 'null'),
+  save: u => query(`INSERT INTO app_settings (key, value) VALUES ('moviodds_usage', $1)
+                    ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=NOW()`, [JSON.stringify(u)]),
+});
+let _backupTable = false;
+
+async function fillMissingStats(actions) {
+  if (!process.env.MOVIODDS_KEY) return;
+  const t = Date.now();
+  let need = (global.lastLiveData?.matches || []).filter(m => needsBackup(m, actions.get(Number(m.fixture?.id)), apiEmpty.has(Number(m.fixture?.id)), t));
+  if (!need.length) return;
+  const linked = new Set((await query('SELECT fixture_id FROM polymarket_links WHERE fixture_id = ANY($1::bigint[])',
+    [need.map(m => m.fixture.id)])).rows.map(r => Number(r.fixture_id)));
+  need = need.filter(m => linked.has(Number(m.fixture.id)));
+  const reads = await readMissing(need);
+  if (!reads.size) return;
+  for (const [id, read] of reads) {
+    const now = actions.get(id);
+    if (!now || now.source || t - now.at > 120_000) actions.set(id, read);   // API-Football are mereu intaietate
+  }
+  if (!_backupTable) {
+    await query(`CREATE TABLE IF NOT EXISTS live_stats_backup (
+      fixture_id BIGINT NOT NULL, minute INTEGER, shots_on_target INTEGER, shots INTEGER, corners INTEGER,
+      source TEXT, recorded_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+    _backupTable = true;
+  }
+  // Tabel separat: live_stats ramane doar API-Football (intra in scoruri si ML).
+  for (const m of need) {
+    const r = reads.get(Number(m.fixture.id));
+    if (r) await query('INSERT INTO live_stats_backup (fixture_id, minute, shots_on_target, shots, corners, source) VALUES ($1,$2,$3,$4,$5,$6)',
+      [m.fixture.id, m.fixture.status?.elapsed ?? null, r.onTarget, r.shots, r.corners, r.source]);
   }
 }
 

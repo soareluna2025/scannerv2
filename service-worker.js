@@ -1,4 +1,4 @@
-const CACHE_NAME = 'alohascan-v90'; // bump (media de actiune pe Live si PolyMarket, 27.12.2026): SW network-first pt HTML/JS/CSS + rezilienta live
+const CACHE_NAME = 'alohascan-v91'; // bump (statistici de rezerva MoviOdds, 27.12.2026): SW network-first pt HTML/JS/CSS + rezilienta live
 
 // External API hostnames — never intercept these
 const BYPASS_HOSTS = [

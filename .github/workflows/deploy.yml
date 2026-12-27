@@ -70,6 +70,7 @@ jobs:
             # Păstrează configurația de transmitere dacă GitHub Secrets sunt goale.
             EXISTING_TRANSMIT_BASE_URL=$(grep '^TRANSMIT_BASE_URL=' /root/scannerv2/.env 2>/dev/null | cut -d= -f2-)
             EXISTING_TRANSMIT_TOKEN=$(grep '^TRANSMIT_TOKEN=' /root/scannerv2/.env 2>/dev/null | cut -d= -f2-)
+            EXISTING_MOVIODDS_KEY=$(grep '^MOVIODDS_KEY=' /root/scannerv2/.env 2>/dev/null | tail -1 | cut -d= -f2-)
             TRANSMIT_BASE_URL_VAL="${TRANSMIT_BASE_URL:-$EXISTING_TRANSMIT_BASE_URL}"
             TRANSMIT_TOKEN_VAL="${TRANSMIT_TOKEN:-$EXISTING_TRANSMIT_TOKEN}"
             printf 'API_FOOTBALL_KEY=%s\nPOSTGRES_URL=%s\nANTHROPIC_API_KEY=%s\nXAI_API_KEY=%s\nADMIN_API_KEY=%s\nCRON_SECRET=%s\nFEATURE_NGP_TIMEDECAY=%s\nNGP_SHADOW_PCT=%s\nFEATURE_NGP_TABLE_LOG=true\n' \
@@ -77,6 +78,7 @@ jobs:
               > /root/scannerv2/.env
             echo "ENV scris: 9 chei (inclusiv FEATURE_NGP_TABLE_LOG=true), ADMIN_API_KEY: $KEY_STATUS, CRON_SECRET: $CRON_STATUS, NGP_TIMEDECAY: ${FEATURE_NGP_TIMEDECAY:-false}, NGP_SHADOW_PCT: ${NGP_SHADOW_PCT:-10}"
             printf 'TRANSMIT_BASE_URL=%s\nTRANSMIT_TOKEN=%s\n' "$TRANSMIT_BASE_URL_VAL" "$TRANSMIT_TOKEN_VAL" >> /root/scannerv2/.env
+            printf 'MOVIODDS_KEY=%s\n' "$EXISTING_MOVIODDS_KEY" >> /root/scannerv2/.env
             chmod 600 /root/scannerv2/.env
             echo "ENV OK: $(wc -l < /root/scannerv2/.env) chei"
 
