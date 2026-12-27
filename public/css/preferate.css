@@ -12,7 +12,7 @@
 .lv-sc{padding-top:3px}.lv-sc strong{display:block;font-size:34px;font-weight:800;line-height:38px;letter-spacing:-.8px;white-space:nowrap}
 .lv-sc small{display:block;margin-top:3px;font-size:13px;font-weight:700;white-space:nowrap}
 /* Cartonașul roșu atârnă lângă scor: lățime + margini = 0, deci scorul rămâne pe mijloc oricare echipă îl are (.a = oaspeții) */
-.lv-red{display:inline-grid;place-items:center;width:11px;height:15px;margin:0 6px 0 -17px;border-radius:2px;background:#ff4d5e;color:#fff;font-size:10px;font-style:normal;letter-spacing:0;vertical-align:middle}
+.lv-red{display:inline-grid;place-items:center;width:11px;height:15px;margin:0 6px 0 -17px;border-radius:2px;background:#ff4d5e;color:#fff;font-size:11px;font-weight:800;font-style:normal;line-height:15px;letter-spacing:0;vertical-align:middle}
 .lv-red.a{margin:0 -17px 0 6px}
 .lv-f{display:flex;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.09)}
 .lv-f small{display:block;font-size:12px;color:#8fa0c4}
