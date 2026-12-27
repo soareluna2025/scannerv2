@@ -1,0 +1,46 @@
+// Evenimentul Polymarket trimis botului. Rulare: node --test scripts/test-transmit-slug.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createTransmitter, fromPick, hashOf } from '../api/utils/transmit-core.js';
+
+const KO = '2026-12-27T14:00:00Z';
+function rig(status) {
+  let clock = Date.parse('2026-12-27T14:18:00Z');
+  const s = { posts: [], slugs: new Map(), fail: false };
+  const pick = { fixture_id: 7, home: 'Arezzo', away: 'Vicenza Virtus', kickoff: KO, lambda_total: 2.73 };
+  const data = { ...fromPick(pick), updated_at_utc: '2026-12-27T13:00:00.000Z' };
+  const row = s.row = { fixture_id: 7, state: 'active', data, data_hash: hashOf(data), sent_hash: null, sent_at: null, checked_at: new Date(clock) };
+  const query = async (sql, p = []) => {
+    if (/^SELECT fixture_id, data, checked_at/.test(sql)) return { rows: [structuredClone(row)] };
+    if (/^SELECT fixture_id, data, data_hash/.test(sql)) return { rows: row.sent_hash === row.data_hash ? [] : [structuredClone(row)] };
+    if (/SET data=\$2, data_hash/.test(sql)) Object.assign(row, { data: JSON.parse(p[1]), data_hash: p[2] });
+    else if (/SET data=\$2, sent_hash=NULL/.test(sql)) Object.assign(row, { data: JSON.parse(p[1]), sent_hash: null });
+    else if (/SET sent_hash=\$2/.test(sql)) { Object.assign(row, { sent_hash: p[1], sent_at: p[2] }); return { rows: [{ state: 'active' }] }; }
+    return { rows: [] };
+  };
+  const live = status ? [{ fixture: { id: 7, date: KO, status: { short: status, elapsed: 18 } }, goals: { home: 0, away: 0 }, teams: {}, events: [] }] : [];
+  s.tr = createTransmitter({ query, getLive: () => live, fetchFixtures: async () => [], readPicks: async () => [], readRiskLeagues: async () => [], now: () => clock,
+    readSlugs: async () => { if (s.fail) throw new Error('baza'); return s.slugs; },
+    env: { TRANSMIT_BASE_URL: 'https://bot.test', TRANSMIT_TOKEN: 't' }, fetchFn: async (_, o) => { s.posts.push(JSON.parse(o.body).matches[0]); return { ok: true }; } });
+  s.beat = async () => { clock += 2000; s.tr.onLive(live, clock); await s.tr.sync(); await new Promise(r => setTimeout(r, 5)); return s.posts.at(-1); };
+  return s;
+}
+for (const status of [null, '1H']) test(`meci ${status ? 'live' : 'neinceput'}: legatura pleaca cu el, se retrimite cand apare, se pastreaza cand baza cade`, async () => {
+  const s = rig(status);
+  assert.equal((await s.beat()).polymarket_slug ?? null, null);
+  s.slugs.set(7, 'itsb-are-vic-2026-12-27');
+  const n = s.posts.length;
+  assert.equal((await s.beat()).polymarket_slug, 'itsb-are-vic-2026-12-27');
+  assert.ok(s.posts.length > n);
+  if (!status) { const k = s.posts.length; await s.beat(); assert.equal(s.posts.length, k); }     // neschimbat = nu se retrimite
+  s.fail = true;
+  await s.beat(); assert.equal(s.row.data.polymarket_slug, 'itsb-are-vic-2026-12-27');
+  s.fail = false; s.slugs.clear();
+  await s.beat(); assert.equal(s.row.data.polymarket_slug, null);
+  if (status) assert.equal(s.posts.at(-1).minute, 18);
+});
+test('prima trimitere are deja legatura', async () => {
+  const s = rig('1H'); s.slugs.set(7, 'x-2026-12-27');
+  await s.beat();
+  assert.equal(s.posts[0].polymarket_slug, 'x-2026-12-27');
+});

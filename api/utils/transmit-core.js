@@ -150,7 +150,7 @@ export const hashOf = data => {
   return createHash('sha1').update(stable(rest)).digest('hex');
 };
 
-export function createTransmitter({ query, fetchFixtures, getLive, getAction = () => null, readPicks, readRiskLeagues, readCups = async () => [], readLambda = async () => null, onPolymarket = async () => false, fetchFn = fetch, env = process.env, now = () => Date.now() }) {
+export function createTransmitter({ query, fetchFixtures, getLive, getAction = () => null, readPicks, readRiskLeagues, readCups = async () => [], readLambda = async () => null, onPolymarket = async () => false, readSlugs = async () => null, fetchFn = fetch, env = process.env, now = () => Date.now() }) {
   // Starea meciului + media de actiune la minutul ei.
   const applyLive = (prev, m) => {
     const next = applyFixture(prev, m);
@@ -388,6 +388,21 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     })();
   }
 
+  // Evenimentul Polymarket gasit de AlohaScan pleaca la bot, ca el sa nu il mai caute dupa nume (27.12.2026: „Vicenza Virtus" = „L.R. Vicenza").
+  // Legatura apare sau se schimba dupa trimitere -> meciul pleaca din nou. Baza nu raspunde -> ramane ce era.
+  async function addSlugs(rows) {
+    const open = rows.filter(r => !TERMINAL.has(r.data.status_short));
+    const slugs = open.length ? await readSlugs(open.map(r => Number(r.fixture_id))).catch(e => { console.error('[transmit] legaturi:', e.message); return null; }) : null;
+    if (!slugs) return;
+    for (const r of open) {
+      const slug = slugs.get(Number(r.fixture_id)) || null;
+      if ((r.data.polymarket_slug || null) === slug) continue;
+      r.data = { ...r.data, polymarket_slug: slug };
+      await query('UPDATE transmit_matches SET data=$2, data_hash=$3, kickoff=$4 WHERE fixture_id=$1',
+        [r.fixture_id, JSON.stringify(r.data), hashOf(r.data), r.data.kickoff_utc]);
+    }
+  }
+
   // Actualizeaza starea meciurilor: intai din fluxul live existent; ce lipseste de acolo
   // (final, amanare, meci ascuns din live) se verifica tintit prin /fixtures?ids=.
   async function refresh() {
@@ -395,6 +410,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     tracked = new Map(rows.filter(r => !TERMINAL.has(r.data.status_short))
       .map(r => [Number(r.fixture_id), tracked.get(Number(r.fixture_id))]));
     for (const id of confirmed.keys()) if (!tracked.has(id)) confirmed.delete(id);
+    await addSlugs(rows);
     const live = new Map();
     for (const m of (getLive() || [])) if (m.fixture?.id) live.set(Number(m.fixture.id), m);
     const t = now(), found = new Map(), seen = new Map(), ask = [];   // seen: cand a fost vazuta starea
