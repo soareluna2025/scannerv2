@@ -14,7 +14,12 @@ function teamInitials(name){
   var p=name.split(/\s+/); var s=(p.length>1?(p[0].charAt(0)+p[1].charAt(0)):name.slice(0,2));
   return s.toUpperCase();
 }
+// Echipele fără siglă la API-Football (trimit poza „image not available”): {team_id: sigla de la Polymarket sau '' = inițiale}, din /api/polymarket-links.
+var _logoFix={};try{_logoFix=JSON.parse(localStorage.getItem('logo_fix'))||{};}catch(e){}
+function setLogoFix(m){if(!m)return;_logoFix=m;try{localStorage.setItem('logo_fix',JSON.stringify(m));}catch(e){}}
+function fixLogo(u){var m=/\/teams\/(\d+)\.png/.exec(u||'');return m&&_logoFix[m[1]]!=null?_logoFix[m[1]]:u;}
 function teamLogo(logo,name,id,sz){
+  logo=fixLogo(logo);
   sz=sz||24; var fs=Math.max(8,Math.round(sz*0.42));
   // Logo LIBER — forma naturală (scut=scut), fără cerc/ramă/fundal/crop.
   if(logo){
@@ -135,7 +140,7 @@ function _dpEsc(s){return String(s==null?'':s)
   .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function loadDailyPicks(){
   try{
-    (window._pmLinks?Promise.resolve():fetch('/api/polymarket-links').then(function(r){return r.json();}).then(function(d){if(d&&d.links)window._pmLinks=d.links;}).catch(function(){})).then(function(){return fetch('/daily_picks.json?ts='+Date.now());})
+    (window._pmLinks?Promise.resolve():fetch('/api/polymarket-links').then(function(r){return r.json();}).then(function(d){if(d&&d.links){window._pmLinks=d.links;setLogoFix(d.logos);}}).catch(function(){})).then(function(){return fetch('/daily_picks.json?ts='+Date.now());})
       .then(function(r){return r.ok?r.json():null;}).then(function(d){
         _dpPicks=(d&&d.picks)||[];
         dpRenderTicker();
@@ -298,7 +303,8 @@ function _dpPolyOnly(){var m=window._pmLinks||{};return _dpPicks.filter(function
 function dpCardHtml(p,o){
   o=o||{};var open=o.open!=null?o.open:_dpCanOpen(p)?'dpMatch('+p.fixture_id+')':'';
   // Logo (img doar dacă URL http; lipsă → nimic). onerror ascunde img-ul stricat.
-  var logo=function(u){
+  var logo=function(u,n){
+    var fx=fixLogo(u);if(u&&!fx)return teamLogo(null,n,0,28);u=fx;
     return (u && /^https?:/i.test(u))
       ? '<img class="dp-logo" src="'+_dpEsc(u)+'" onerror="this.style.display=\'none\'">' : '';
   };
@@ -316,7 +322,7 @@ function dpCardHtml(p,o){
     }
     return '';
   };
-  var team=function(u,n){return '<div class="pk-team"><span class="pk-ico">'+logo(u)+'</span><span>'+_dpEsc(n)+'</span></div>';};
+  var team=function(u,n){return '<div class="pk-team"><span class="pk-ico">'+logo(u,n)+'</span><span>'+_dpEsc(n)+'</span></div>';};
   var conf=(p.confidence!=null?Math.round(p.confidence)+'%':'—');
   var lam=typeof _lamV2Span==='function'?_lamV2Span(p.fixture_id,'','\u00a0 λ ',p.lambda_total!=null?'\u00a0 λ '+Number(p.lambda_total).toFixed(2):''):'';
   var lg=p.league_name?('<div class="dp-league">'+flagHtml(p.flag,p.country)+'<span class="pk-lg">'+_dpEsc(p.league_name)+(p.country?' · '+_dpEsc(p.country):'')+'</span></div>'):'';

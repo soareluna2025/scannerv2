@@ -8,8 +8,11 @@ export default async function handler(req, res) {
     );
     const links = {};
     r.rows.forEach(x => { links[x.fixture_id] = x.slug; });
+    // Echipele fara sigla la API-Football: {team_id: sigla de la Polymarket sau '' = initiale}
+    const logos = {};
+    (await query('SELECT team_id, logo FROM team_logo_check WHERE fake').catch(() => ({ rows: [] }))).rows.forEach(x => { logos[x.team_id] = x.logo || ''; });
     res.setHeader('Cache-Control', 'public, max-age=60');
-    return res.status(200).json({ links });
+    return res.status(200).json({ links, logos });
   } catch (e) {
     return res.status(500).json({ error: e.message });
   }

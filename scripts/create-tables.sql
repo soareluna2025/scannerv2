@@ -1260,6 +1260,14 @@ CREATE TABLE IF NOT EXISTS polymarket_links (
     matched_at  TIMESTAMPTZ DEFAULT now()
 );
 
+-- Echipele a caror sigla a fost verificata: fake = API-Football trimite poza „image not available”; logo = sigla de la Polymarket (null = initiale). Scrie: cron/polymarket-sync.js
+CREATE TABLE IF NOT EXISTS team_logo_check (
+    team_id     INTEGER PRIMARY KEY,
+    fake        BOOLEAN NOT NULL,
+    logo        TEXT,
+    checked_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- ── Camera (Aloha executa DOAR intrarile puse de utilizator; moduri: paper/alert; live oprit) ──
 CREATE TABLE IF NOT EXISTS camera_settings (
     k TEXT PRIMARY KEY,

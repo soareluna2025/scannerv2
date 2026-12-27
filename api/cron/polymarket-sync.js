@@ -1,6 +1,8 @@
 import pool from '../db.js';
 import { dropClosedLinks } from '../utils/polymarket-stale.js';
 import { sim } from '../utils/team-match.js';
+import { createLogoFix } from '../utils/logo-fix.js';
+import { ALLOWED_LEAGUE_IDS } from '../leagues.js';
 const GAMMA = 'https://gamma-api.polymarket.com';
 const STRONG_MS = 3 * 3600 * 1000;   // fereastra pentru potrivire sigura
 const WEAK_MS = 1 * 3600 * 1000;     // ora aproape exacta pentru potrivire "slaba"
@@ -131,4 +133,6 @@ for (const f of fx) {
   if (best && best.tot >= 0.5 && miss < 25) { miss++; console.log('FARA-LEGATURA', f.fixture_id, f.home_team_name, 'vs', f.away_team_name, '| cel mai apropiat Polymarket:', best.e.title, 'sc', best.tot.toFixed(2)); }
 }
 console.log('acoperire: fixtures in fereastra', fx.length, '| legate acum', fx.filter(f => linkedIds.has(f.fixture_id)).length, '| fara legatura dar cu candidat', miss);
+try { console.log('sigle:', JSON.stringify(await createLogoFix({ query: (t, p) => pool.query(t, p), leagues: ALLOWED_LEAGUE_IDS })())); }
+catch (err) { console.log('sigle, eroare:', err.message); }
 await pool.end();

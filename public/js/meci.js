@@ -375,7 +375,7 @@ function mdRenderStatistici(d){
 function mdxTable(rows,ids){
   return '<div class="mdx-sc"><table class="standings-tbl"><thead><tr><th>#</th><th class="tn">Echipă</th><th>J</th><th>V</th><th>E</th><th>Î</th><th>Gol</th><th>Pct</th></tr></thead><tbody>'+rows.map(function(r){
     var me=ids.indexOf(Number(r.team_id))>=0;
-    return '<tr'+(me?' class="me"':'')+'><td>'+r.rank+'</td><td class="tn"><span>'+(r.team_logo?'<img src="'+htmlEsc(r.team_logo)+'" width="20" height="20" alt="" onerror="this.style.visibility=\'hidden\'">':'')+'<em>'+htmlEsc(r.team_name||'')+'</em></span></td><td>'+r.played+'</td><td>'+r.win+'</td><td>'+r.draw+'</td><td>'+r.lose+'</td><td>'+r.goals_for+':'+r.goals_against+'</td><td class="pt">'+r.points+'</td></tr>';
+    return '<tr'+(me?' class="me"':'')+'><td>'+r.rank+'</td><td class="tn"><span>'+(r.team_logo&&!fixLogo(r.team_logo)?teamLogo(null,r.team_name,0,20):r.team_logo?'<img src="'+htmlEsc(fixLogo(r.team_logo))+'" width="20" height="20" alt="" onerror="this.style.visibility=\'hidden\'">':'')+'<em>'+htmlEsc(r.team_name||'')+'</em></span></td><td>'+r.played+'</td><td>'+r.win+'</td><td>'+r.draw+'</td><td>'+r.lose+'</td><td>'+r.goals_for+':'+r.goals_against+'</td><td class="pt">'+r.points+'</td></tr>';
   }).join('')+'</tbody></table></div>';
 }
 async function mdRenderClasament(d){

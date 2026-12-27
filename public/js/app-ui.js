@@ -2847,7 +2847,7 @@ function _pmInline(fid,goals){
   return '<span style="display:inline-flex;flex-direction:column;align-items:center;gap:3px;margin-right:8px">'+_pmLivePx(fid,goals)+_a.replace('margin-right:8px;','position:relative;top:3px;margin-right:0;')+'</span>';
 }
 function _pmLoadLinks(){
-  try{fetch('/api/polymarket-links').then(function(r){return r.json();}).then(function(d){if(d&&d.links){window._pmLinks=d.links;if(typeof renderPoly==='function')renderPoly();}}).catch(function(){});}catch(e){}
+  try{fetch('/api/polymarket-links').then(function(r){return r.json();}).then(function(d){if(d&&d.links){window._pmLinks=d.links;setLogoFix(d.logos);if(typeof renderPoly==='function')renderPoly();}}).catch(function(){});}catch(e){}
 }
 _pmLoadLinks();
 setInterval(_pmLoadLinks,10*60*1000);
