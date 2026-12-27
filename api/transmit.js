@@ -22,6 +22,8 @@ const transmitter = createTransmitter({
   onPolymarket: async id => (await query('SELECT 1 FROM polymarket_links WHERE fixture_id=$1', [id])).rows.length > 0,
   // fluxul live existent (cron/scanner.js); daca s-a oprit, verificam direct prin /fixtures
   getLive: () => (Date.now() - (global.lastLiveData?.ts || 0) < 30_000 ? global.lastLiveData.matches || [] : []),
+  // suturi si cornere, citite de scanner la 10 s (scanLiveStats)
+  getAction: id => global.liveAction?.get(id) || null,
   fetchFixtures: async ids => {
     // Cel mult 10 s, cu tot cu reincercarile din fetchApiFootball: fara limita, o cerere agatata astepta pana la 5 minute.
     const signal = AbortSignal.timeout(10_000);

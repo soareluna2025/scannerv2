@@ -15,6 +15,7 @@ import { logPrediction } from '../log-prediction.js';
 import { ALLOWED_LEAGUE_IDS } from '../leagues.js';
 import { isAllowedMatch } from '../utils/league-filter.js';
 import { guardUrl } from '../utils/blacklist.js';
+import { readAction } from '../utils/action-score.js';
 import { calcFeatures, calcNextGoal, calcNextGoalWindow, calcGG, calcMarkets } from '../utils/live-score.js';
 import { calibrateNgp, isShadowFixture, calibrateNgpWithTimedecay, ngpFromTable } from '../utils/ngp-calibration.js';
 import { resolveThreshold } from '../adaptive-threshold.js';
@@ -901,6 +902,9 @@ async function scanLive10s() {
 
 async function scanLiveStats() {
   if (!FOOTBALL_KEY) return;
+  // Suturile si cornerele pentru media trimisa la bot (api/transmit.js); cele vechi de 10 minute se sterg.
+  const actions = (global.liveAction ||= new Map());
+  for (const [id, a] of actions) if (Date.now() - a.at > 600_000) actions.delete(id);
   const activeIds = Object.keys(liveCache);
   if (!activeIds.length) return;
   log(`liveStats: ${activeIds.length} active matches`);
@@ -911,6 +915,8 @@ async function scanLiveStats() {
     try {
       const stats = await fetchWithRetry(`/fixtures/statistics?fixture=${id}`);
       if (!stats.length || !liveCache[id]) return;
+      const action = readAction(stats, Date.now());
+      if (action) actions.set(Number(id), action);
       const cached = liveCache[id];
       const fakeMatch = {
         fixture:    { id: Number(id), status: { elapsed: cached.minute } },

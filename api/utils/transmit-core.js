@@ -3,6 +3,7 @@
 //   POST   {TRANSMIT_BASE_URL}/api/v1/integration/aloha/matches
 //   DELETE {TRANSMIT_BASE_URL}/api/v1/integration/aloha/matches/{source_match_id}
 import { createHash } from 'crypto';
+import { actionOf } from './action-score.js';
 
 export const TABLE_SQL = `CREATE TABLE IF NOT EXISTS transmit_matches (
   fixture_id  BIGINT PRIMARY KEY,
@@ -149,7 +150,12 @@ export const hashOf = data => {
   return createHash('sha1').update(stable(rest)).digest('hex');
 };
 
-export function createTransmitter({ query, fetchFixtures, getLive, readPicks, readRiskLeagues, readCups = async () => [], readLambda = async () => null, onPolymarket = async () => false, fetchFn = fetch, env = process.env, now = () => Date.now() }) {
+export function createTransmitter({ query, fetchFixtures, getLive, getAction = () => null, readPicks, readRiskLeagues, readCups = async () => [], readLambda = async () => null, onPolymarket = async () => false, fetchFn = fetch, env = process.env, now = () => Date.now() }) {
+  // Starea meciului + media de actiune la minutul ei.
+  const applyLive = (prev, m) => {
+    const next = applyFixture(prev, m);
+    return { ...next, action: actionOf(next, getAction(Number(m.fixture?.id)), now()) };
+  };
   let ready = null, running = null, again = false;
   let asking = null, askFailedAt = -Infinity, answers = new Map();   // verificarea /fixtures ruleaza separat de trimitere
   let confirmed = new Map(), pulsing = null, pulseAt = 0;   // ce a primit botul la meciurile live (doar in memorie)
@@ -298,7 +304,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
       home_id: m.teams?.home?.id, home: m.teams?.home?.name, home_logo: m.teams?.home?.logo,
       away_id: m.teams?.away?.id, away: m.teams?.away?.name, away_logo: m.teams?.away?.logo,
     });
-    const data = { ...applyFixture(base, m), updated_at_utc: new Date(now()).toISOString() };
+    const data = { ...applyLive(base, m), updated_at_utc: new Date(now()).toISOString() };
     if (data.cards.home_red + data.cards.away_red > 0) throw new Error('are cartonas rosu, botul nu cumpara');
     await query('DELETE FROM transmit_blocked WHERE fixture_id=$1', [fid]);
     await query(
@@ -408,7 +414,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
       const m = found.get(Number(r.fixture_id));
       if (!m) continue;
       const at = seen.get(Number(r.fixture_id));
-      const next = applyFixture(r.data, m);
+      const next = applyLive(r.data, m);
       if (hashOf(next) === hashOf(r.data)) {
         // Doar pentru meciuri confirmate in aceasta trecere: ora nu se improspateaza pe date vechi.
         if (LIVE.has(next.status) && !(at - Date.parse(r.data.updated_at_utc) < HEARTBEAT_MS)) {
@@ -509,7 +515,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, readPicks, re
     for (const m of matches || []) {
       const c = confirmed.get(Number(m.fixture?.id));
       if (!c) continue;
-      if (hashOf(applyFixture(c.data, m)) === c.hash) out.push({ ...c.data, updated_at_utc: at }); else changed = true;
+      if (hashOf(applyLive(c.data, m)) === c.hash) out.push({ ...c.data, updated_at_utc: at }); else changed = true;
     }
     if (!out.length || pulsing) return changed;
     pulseAt = readAt;
