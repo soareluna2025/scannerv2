@@ -36,6 +36,21 @@ def report(name, wins, price, days=None):
     print(f"{name:40s} {n:6d} {int(round(w * n)):7d} {int(round((1 - w) * n)):8d}   {100 * w:5.1f}% [{lo:.1f}..{hi:.1f}]   {100 * p:5.1f}c   {100 * p / SELL:5.1f}%   {100 * (w * SELL - p):+5.1f}c" + (f"   {n / days:4.1f}/zi" if days else ""))
 
 
+START = 100.
+STAKES = (("tot soldul la fiecare pariu", lambda b: b), ("10% din sold", lambda b: .10 * b), ("5% din sold", lambda b: .05 * b), ("fix 10$", lambda b: min(10., b)), ("fix 5$", lambda b: min(5., b)))
+
+
+def bank(bets, stake):
+    """bets = (ora, castigat, pret) in ordinea lor. Se opreste cand nu mai are 5 actiuni, minimul Polymarket. Intoarce sold final, varf, pariuri jucate, ora varfului, ora opririi."""
+    b = top = START; tt = te = None; n = 0
+    for t, w, p in bets:
+        x = max(stake(b), 5 * p)
+        if b < x: te = t; break
+        b += x * (SELL / p - 1) if w else -x; n += 1
+        if b > top: top, tt = b, t
+    return b, top, n, tt, te
+
+
 HEAD = f"{'':40s} pariuri castigate pierdute   castig [95%]           pret mediu   prag    pe share"
 
 
@@ -105,6 +120,11 @@ def main():
         report("fiecare meci care ajunge la pret", [M[f]["y"] for f in hit], [first[f][2] for f in hit], days)
         q = seq([(M[f]["t"] + t, f, mn, p) for f, s in S.items() for t, mn, p, b in s if not b and .3 <= p <= BUY + .004])
         report("botul: un pariu o data", [M[f]["y"] for f, _, _ in q], [p for _, _, p in q], days)
+        zi = lambda t: datetime.fromtimestamp(t, timezone.utc).strftime("%d.%m") if t else "-"
+        print(f"\nCU {START:.0f}$ LA PRIMUL PARIU, exact meciurile si preturile reale, in ordinea lor ({len(q)} pariuri):\n{'miza':32s} sold final   cel mai mult        pariuri jucate   ramas fara bani")
+        qb = [(M[f]["t"], M[f]["y"], p) for f, _, p in q]
+        for nm, st_ in STAKES: r = bank(qb, st_); print(f"{nm:32s} {r[0]:9.2f}$ {r[1]:10.2f}$ ({zi(r[3])}) {r[2]:12d}        {zi(r[4])}")
+        print("Rezultatele la rand (V = castigat, x = pierdut): " + "".join("V" if w else "x" for _, w, _ in qb) + "\n")
         for lo, hi in ((0, 20), (20, 35), (35, 46), (46, 60), (60, 90)):
             k = [f for f in hit if lo <= first[f][1] < hi]
             if len(k) >= 10: report(f"  ajunge la pret in minutele {lo}-{hi - 1}", [M[f]["y"] for f in k], [first[f][2] for f in k])
@@ -139,21 +159,27 @@ def main():
     for buy, mx in dict.fromkeys([(BUY, MAXM), (BUY, 60), (BUY, 45), (BUY, 30), (BUY, 20), (.91, 30), (.91, MAXM)]):
         N, w, p = year(buy, mx); print(f"{f'  cel mult {100 * buy:.0f}c, pana la minutul {mx}':40s} {N:6.0f} {N * w:7.0f} {N * (1 - w):9.0f}    {100 * w:5.1f}%   {100 * p:7.1f}c   {100 * p / SELL:5.1f}%   {100 * (w * SELL - p):+5.1f}c")
     print("Botul, un pariu o data (din meciurile deschise ia unul la intamplare; anul intreg, 10 rulari):")
-    T0 = np.array([M[f]["t"] for f in ids])
+    T0 = np.array([M[f]["t"] for f in ids]); BANK = {}
     for mx in dict.fromkeys([MAXM, 60, 45, 30]):
-        N, W, PR, MN = [], [], [], []
-        for _ in range(10):
+        N, W, PR, MN, BK = [], [], [], [], []
+        for _ in range(60 if mx in (MAXM, 45) else 10):
             c = curve(draw()); m, b = touch(c, BUY, mx); o = np.where(b & keep)[0]; op = T0[o] + np.array([clock(x) for x in m[o]]); en = T0[o] + np.array([clock(min(mx, g[i], red[i]) - 1) for i in o]); s = np.argsort(op); o, op, en = o[s], op[s], en[s]
-            t, i, pool, win, pr, mi = 0., 0, [], [], [], []
+            t, i, pool, win, pr, mi, tb = 0., 0, [], [], [], [], []
             while True:
                 while i < len(o) and op[i] <= t: pool.append(i); i += 1
                 pool = [x for x in pool if en[x] > t]
                 if not pool:
                     if i >= len(o): break
                     t = op[i]; continue
-                x = pool.pop(RNG.integers(len(pool))); f = o[x]; mn = max(minute(t - T0[f]), int(m[f])); win.append(yy[f]); pr.append(min(c[f, min(mn, 89)], BUY)); mi.append(mn); t = T0[f] + clock(g[f] if yy[f] else 94) + 180
-            N.append(len(win)); W.append(np.mean(win)); PR.append(np.mean(pr)); MN.append(np.mean(mi))
+                x = pool.pop(RNG.integers(len(pool))); f = o[x]; mn = max(minute(t - T0[f]), int(m[f])); win.append(yy[f]); pr.append(min(c[f, min(mn, 89)], BUY)); mi.append(mn); tb.append(t); t = T0[f] + clock(g[f] if yy[f] else 94) + 180
+            N.append(len(win)); W.append(np.mean(win)); PR.append(np.mean(pr)); MN.append(np.mean(mi)); BK.append(list(zip(tb, win, pr)))
         N, w, p = np.mean(N), np.mean(W), np.mean(PR); print(f"{f'  cel mult {100 * BUY:.0f}c, pana la minutul {mx}':40s} {N:6.0f} {N * w:7.0f} {N * (1 - w):9.0f}    {100 * w:5.1f}%   {100 * p:7.1f}c   {100 * p / SELL:5.1f}%   {100 * (w * SELL - p):+5.1f}c   minut mediu {np.mean(MN):.0f}")
+        if mx in (MAXM, 45): BANK[mx] = BK
+    print(f"\n=== 4. {START:.0f}$ DE LA PRIMUL PANA LA ULTIMUL MECI DIN 2026 (60 de rulari ale anului; pret estimat) ===")
+    for mx, BK in BANK.items():
+        print(f"Limita de minut {mx}:\n{'miza':32s} sold final la mijloc   1 din 10 sub / peste        ani ramasi fara bani   pe plus la final   pariuri pana la final")
+        for nm, st_ in STAKES:
+            r = [bank(k, st_) for k in BK]; e = np.array([x[0] for x in r]); print(f"{nm:32s} {np.median(e):12.2f}$ {np.quantile(e, .1):14.2f}$ / {np.quantile(e, .9):.2f}$ {100 * np.mean([x[4] is not None for x in r]):20.0f}% {100 * np.mean(e > START):17.0f}% {np.median([x[2] for x in r]):18.0f}")
     print(f"\nprag = cat la suta trebuie sa castigi ca sa fii pe zero la pretul acela. Durata {time.time() - t0:.0f}s")
 
 
