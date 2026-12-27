@@ -9,6 +9,13 @@ export const BEFORE_S = 15 * 60, AFTER_S = 150 * 60;      // 15 minute inainte d
 export const PER_RUN = 60;
 const FINE_MS = 6.5 * 864e5;                              // sub 6,5 zile exista pretul pe minut
 
+// Meciurile jucate de pe Polymarket. Data din fixtures sau, daca lipseste, din arhiva fixtures_history (in fixtures finalul ajunge doar cand il prinde scannerul).
+// Nu cerem status FT: cu 3 ore dupa start meciul e gata; se sar doar cele amanate sau anulate.
+export const PLAYED = `(SELECT l.fixture_id, l.slug, COALESCE(f.match_date, a.match_date) AS match_date, COALESCE(f.home_team_name, a.home_team_name) AS home_team_name,
+    COALESCE(f.away_team_name, a.away_team_name) AS away_team_name, COALESCE(a.home_goals, f.home_goals) AS home_goals, COALESCE(a.away_goals, f.away_goals) AS away_goals
+  FROM polymarket_links l LEFT JOIN fixtures f ON f.fixture_id = l.fixture_id LEFT JOIN fixtures_history a ON a.fixture_id = l.fixture_id
+ WHERE COALESCE(a.status_short, f.status_short, '') NOT IN ('PST','CANC','ABD','WO','AWD','TBD'))`;
+
 export function over05Of(event) {
   const m = (event?.markets || []).find(x => fullMatchLine(x) === '0.5');
   const token = m && overToken(m);
@@ -44,9 +51,9 @@ export function createPriceHistory({ query, fetchFn = fetch, now = () => Date.no
   }
   async function pending(limit = PER_RUN) {
     // Intai meciurile la care pretul pe minut e aproape de expirare, apoi cele vechi, la 5 minute.
-    return (await query(`SELECT f.fixture_id, f.match_date, f.home_team_name, f.away_team_name, l.slug
-        FROM polymarket_links l JOIN fixtures f ON f.fixture_id = l.fixture_id LEFT JOIN polymarket_price_history h ON h.fixture_id = l.fixture_id
-       WHERE f.status_short IN ('FT','AET','PEN') AND f.match_date BETWEEN now() - interval '58 days' AND now() - interval '3 hours'
+    return (await query(`SELECT f.fixture_id, f.match_date, f.home_team_name, f.away_team_name, f.slug
+        FROM ${PLAYED} f LEFT JOIN polymarket_price_history h ON h.fixture_id = f.fixture_id
+       WHERE f.match_date BETWEEN now() - interval '58 days' AND now() - interval '3 hours'
          AND (h.fixture_id IS NULL OR (cardinality(h.secs) = 0 AND h.tries < 3 AND h.saved_at < now() - interval '3 hours'))
        ORDER BY (f.match_date < now() - interval '156 hours'), f.match_date LIMIT ${Number(limit)}`)).rows;
   }
