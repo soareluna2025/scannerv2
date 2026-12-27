@@ -7,7 +7,7 @@ import { cronHealth } from './admin.js';
 import { refreshApiUsage } from './utils/api-usage.js';
 import { checkTableFreshness } from './utils/table-freshness.js';
 import { NOT_JOBS } from './utils/job-catalog.js';
-import { getScannerPausedUntil } from './cron/scanner.js';
+import { apiOffNow } from './utils/api-switch.js';
 
 const ROOT = new URL('../', import.meta.url);
 const src = f => readFile(new URL(f, ROOT), 'utf8');
@@ -55,8 +55,8 @@ const TESTS = {
     return /simCount\s*=\s*10000\b/.test(await src('api/monte-carlo.js')) ? ok('greutăți 30/25/25/15/5 și 10.000 de simulări, neschimbate') : bad('numărul de simulări s-a schimbat');
   },
   'Scanner live': async () => {
-    const until = getScannerPausedUntil(), d = global.lastLiveData;
-    if (until) return warn('în pauză până la ' + new Date(until).toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }));
+    const d = global.lastLiveData;
+    if (apiOffNow()) return warn('API-Football e oprit din admin (Unelte)');
     if (!d?.ts) return warn('încă nu a citit nimic de la pornire');
     const s = Math.round((Date.now() - d.ts) / 1000);
     return s > 60 ? bad(`ultima citire acum ${s} s`) : ok(`${d.matches.length} meciuri · citit acum ${s} s`);

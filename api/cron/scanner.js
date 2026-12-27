@@ -15,6 +15,7 @@ import { logPrediction } from '../log-prediction.js';
 import { ALLOWED_LEAGUE_IDS } from '../leagues.js';
 import { isAllowedMatch } from '../utils/league-filter.js';
 import { guardUrl } from '../utils/blacklist.js';
+import { apiOff } from '../utils/api-switch.js';
 import { readAction, actionOf } from '../utils/action-score.js';
 import { createBackup, needsBackup, localDay, MONTH_LIMIT } from '../utils/backup-stats.js';
 import { calcFeatures, calcNextGoal, calcNextGoalWindow, calcGG, calcMarkets } from '../utils/live-score.js';
@@ -1103,28 +1104,6 @@ async function ensureTables() {
   }
 }
 
-// Flag pauza scanner (accesibil din admin endpoint)
-// Pauza are mereu o oră de sfârșit și se ține în app_settings: supraviețuiește repornirii (deploy, watchdog),
-// dar scannerul nu poate rămâne oprit din greșeală.
-let pausedUntil = 0;
-export function getScannerPaused() { return Date.now() < pausedUntil; }
-export function getScannerPausedUntil() { return getScannerPaused() ? pausedUntil : null; }
-export async function setScannerPaused(hours) {
-  const until = hours > 0 ? Date.now() + hours * 3_600_000 : 0;
-  await query(`INSERT INTO app_settings (key, value) VALUES ('scanner_paused_until', $1)
-               ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=NOW()`, [String(Math.round(until))]);
-  pausedUntil = until;
-  console.log(`[scanner] ${until ? `⏸ PAUSED ${hours}h` : '▶ RESUMED'} via admin`);
-  return until || null;
-}
-async function loadPause() {
-  try {
-    const { rows } = await query("SELECT value FROM app_settings WHERE key='scanner_paused_until'");
-    pausedUntil = Number(rows[0]?.value) || 0;
-    if (getScannerPaused()) console.log(`[scanner] ⏸ pauză încă activă până la ${new Date(pausedUntil).toISOString()}`);
-  } catch (e) { console.error('[scanner] loadPause:', e.message); }
-}
-
 export function startScanner() {
   if (!FOOTBALL_KEY) {
     console.log('[scanner] No FOOTBALL_API_KEY — scanner disabled');
@@ -1134,23 +1113,21 @@ export function startScanner() {
   ensureTables();
   loadFreezeState();   // [P03] reîncarcă starea de îngheț salvată → restart-proof
 
-  // Wrappers care respecta scannerPaused
+  // Cât API-Football e oprit din admin, scannerul stă (nu adună erori la 2 s)
   // max = câte treceri pot fi în lucru odată: când serverul e încet, trecerile nu se mai adună una peste alta.
   function runIfActive(fn, name, max = 1) {
     let active = 0;
     return async function() {
-      if (getScannerPaused() || active >= max) return;
+      if (active >= max) return;
       active++;
-      try { await fn(); } catch (e) { console.error(`[scanner/${name}]`, e.message); }
+      try { if (!await apiOff()) await fn(); } catch (e) { console.error(`[scanner/${name}]`, e.message); }
       finally { active--; }
     };
   }
 
   // Rulare imediată la startup
-  loadPause().finally(() => {
-    runIfActive(scanLive10s, 'live10s')();
-    runIfActive(scanPreMatch, 'preMatch')();
-  });
+  runIfActive(scanLive10s, 'live10s')();
+  runIfActive(scanPreMatch, 'preMatch')();
 
   // FIX 1: scanLive10s la 2s (paritate sub-FlashScore, ~5s la ei).
   //        Cost: 1 call/2s = 1800/h = 43.2k/zi pentru /live=all.

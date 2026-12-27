@@ -7,7 +7,8 @@ import { query }    from './db.js';
 import { execFile } from 'node:child_process';
 import { open, readFile, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { getScannerPaused, getScannerPausedUntil, setScannerPaused, getMoviodds, setMoviodds } from './cron/scanner.js';
+import { getMoviodds, setMoviodds } from './cron/scanner.js';
+import { apiOff, setApiOn } from './utils/api-switch.js';
 import { fetchApiFootball } from './utils/fetch-api.js';
 import { checkTableFreshness } from './utils/table-freshness.js';
 import { clientIp, blocked, fail, success } from './utils/scan-auth.js';
@@ -143,7 +144,7 @@ const COMMIT = new Promise(ok => execFile('git', ['rev-parse', '--short', 'HEAD'
 router.get('/home', async (req, res) => {
   const errors = [];
   const q = (sql, p) => query(sql, p).then(r => r.rows).catch(e => { errors.push(e.message); return null; });
-  const [db, set, tr, err, api, picks, commit, moviodds] = await Promise.all([
+  const [db, set, tr, err, api, picks, commit, moviodds, off] = await Promise.all([
     q('SELECT 1 AS ok'),
     q('SELECT auto, min_lambda, no_cups, no_risk FROM transmit_settings WHERE id=1'),
     q(`SELECT COUNT(*) FILTER (WHERE (kickoff AT TIME ZONE 'Europe/Berlin')::date = (NOW() AT TIME ZONE 'Europe/Berlin')::date)::int AS today,
@@ -155,12 +156,14 @@ router.get('/home', async (req, res) => {
     readFile(new URL('../public/daily_picks.json', import.meta.url), 'utf8').then(JSON.parse).catch(() => null),
     COMMIT,
     getMoviodds().catch(e => { errors.push(e.message); return null; }),
+    apiOff(),
   ]);
   const live = global.lastLiveData, day = d => new Date(d).toLocaleDateString('sv', { timeZone: 'Europe/Berlin' });
   res.json({
     ok: true, ts: Date.now(), errors,
     server: { uptime_s: Math.round(process.uptime()), commit, db: !!db },
-    scanner: { paused: getScannerPaused(), until: getScannerPausedUntil(), live: live?.matches?.length ?? null, age_s: live?.ts ? Math.round((Date.now() - live.ts) / 1000) : null },
+    api_on: !off,
+    scanner: { live: live?.matches?.length ?? null, age_s: live?.ts ? Math.round((Date.now() - live.ts) / 1000) : null },
     bot: { configured: !!(process.env.TRANSMIT_BASE_URL && process.env.TRANSMIT_TOKEN), known: !!(set && tr), auto: set?.[0]?.auto === true,
       min: Number(set?.[0]?.min_lambda ?? 2.9), no_cups: set?.[0]?.no_cups === true, no_risk: set?.[0]?.no_risk === true, ...(tr?.[0] || {}) },
     problems: err?.[0] || null, api, moviodds,
@@ -792,11 +795,10 @@ router.get('/leagues-insights', async (req, res) => {
   }
 });
 
-// ── POST /api/admin/scanner-toggle {hours} — 0 = reia; 1–12 = pauză care se încheie singură ──
-router.post('/scanner-toggle', async (req, res) => {
-  const hours = Number(req.body?.hours);
-  if (!(hours >= 0 && hours <= 12)) return res.status(400).json({ ok: false, error: 'hours: 0–12' });
-  try { const until = await setScannerPaused(hours); res.json({ ok: true, paused: !!until, until }); }
+// ── POST /api/admin/api-football {on} — oprește sau pornește TOATE cererile spre API-Football; rămâne așa până îl schimbi ──
+router.post('/api-football', async (req, res) => {
+  if (typeof req.body?.on !== 'boolean') return res.status(400).json({ ok: false, error: 'on: true sau false' });
+  try { await setApiOn(req.body.on); res.json({ ok: true, on: req.body.on }); }
   catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
@@ -807,18 +809,13 @@ router.post('/moviodds', async (req, res) => {
   catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
-// ── GET /api/admin/api-trend — cereri REALE pe zi (api_usage_daily) + rulări și probleme ──
+// ── GET /api/admin/api-trend — cereri REALE pe zi (api_usage_daily; ziua API e UTC) ──
 router.get('/api-trend', async (req, res) => {
   try {
-    const days = Math.min(Math.max(parseInt(req.query?.days || '14', 10) || 14, 1), 60);
-    const { rows } = await query(`
-      SELECT to_char(d.day, 'YYYY-MM-DD') AS day, u.used, u.limit_day, COALESCE(c.runs, 0)::int AS runs, COALESCE(c.errors, 0)::int AS errors
-        FROM generate_series((NOW() AT TIME ZONE 'UTC')::date - ($1::int - 1), (NOW() AT TIME ZONE 'UTC')::date, INTERVAL '1 day') AS d(day)
-        LEFT JOIN api_usage_daily u ON u.day = d.day::date
-        LEFT JOIN (SELECT (ran_at AT TIME ZONE 'UTC')::date AS day, COUNT(*) AS runs, COUNT(*) FILTER (WHERE status='error') AS errors
-                     FROM cron_logs WHERE ran_at > NOW() - make_interval(days => $1::int + 1) GROUP BY 1) c ON c.day = d.day::date
-       ORDER BY 1 DESC`, [days]);
-    res.json({ ok: true, days, limit: getApiUsage().limit_day, data: rows });
+    const now = await refreshApiUsage(60_000);   // /status nu consumă din cotă
+    const { rows } = await query(`SELECT to_char(day, 'YYYY-MM-DD') AS day, used, limit_day FROM api_usage_daily
+                                   WHERE day > (NOW() AT TIME ZONE 'UTC')::date - 62 ORDER BY day`);
+    res.json({ ok: true, on: !await apiOff(), today: new Date().toISOString().slice(0, 10), used: now.requests_today, limit: now.limit_day, data: rows });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
   }

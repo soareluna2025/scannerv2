@@ -52,6 +52,7 @@ export async function seasonForLeague(leagueId) {
     }
   } catch (e) {
     season = fallbackSeason();
+    if (e.switchedOff) return season;   // oprit din admin: nu ținem minte sezonul ghicit
     console.warn(`[season] liga ${key}: API eroare (${e.message}) → fallback ${season}`);
   }
   _leagueSeasonCache.set(key, season);

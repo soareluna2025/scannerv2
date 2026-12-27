@@ -72,6 +72,13 @@ function todayCount() {
   if (Date.now() - tc.at < 6e5) return Promise.resolve(tc.n);
   return fetch('/api/today', { headers: { 'X-Api-Key': key } }).then(function (r) { return r.json(); }).then(function (d) { tc = { at: Date.now(), n: (d.response || []).filter(function (m) { return m.fixture && dayKey(m.fixture.date) === dayKey(Date.now()); }).length }; return tc.n; }).catch(function () { return tc.n; });
 }
+// Apelurile unui API: totalul față de limită, apoi fiecare zi (aceeași pagină la API-Football și la MoviOdds).
+function calls(name, on, what, used, limit, days, today) {
+  var ks = Object.keys(days).sort(), list = [], end = Date.parse(today), max = 1;
+  for (var t = ks.length ? Date.parse(ks[0]) : end + 1; t <= end; t += 864e5) { var n = days[new Date(t).toISOString().slice(0, 10)] || 0; max = Math.max(max, n); list.unshift([t, n]); }
+  return title(name, on ? 'pornit' : 'oprit') + card(row({ t: what, s: 'din ' + num(limit), v: num(used), vc: used >= limit ? 'e' : used > limit * .8 ? 'w' : 'n' }) + bar(used / limit * 100)) +
+    '<h2>Pe zile</h2>' + card(list.length ? list.slice(0, 31).map(function (x) { return '<div class="v"><span>' + (x[0] === end ? 'azi, ' : '') + new Date(x[0]).toLocaleDateString('ro-RO', { weekday: 'long', day: '2-digit', month: '2-digit', timeZone: 'UTC' }) + '</span><span>' + num(x[1]) + '</span>' + bar(x[1] / max * 100) + '</div>'; }).join('') : note('Încă niciun apel.'));
+}
 // ── pagini: load() cere datele, view(d) le desenează, every = la câte secunde se reîmprospătează ──
 var PAGES = {
   acasa: { nav: 'acasa', every: function () { return 30; },
@@ -81,11 +88,12 @@ var PAGES = {
       if (u.expired) h += alarm('Planul API a expirat', 'Nu mai vin meciuri și scoruri. Prelungește-l pe api-football.com.', 1);
       else if (u.days_left != null && u.days_left < 5) h += alarm('Planul API expiră ' + (u.days_left < 1 && dayKey(u.plan_end) === dayKey(Date.now()) ? 'azi, ' + hour(u.plan_end) : when(u.plan_end)), 'Fără el nu mai vin meciuri și scoruri.', u.days_left < 1);
       if (!u.ok && !u.expired) h += alarm('API-Football nu răspunde', u.error || '', 1);
+      if (!d.api_on) h += alarm('API-Football e oprit', 'Nu mai vin meciuri, scoruri și statistici. Îl pornești din Unelte.');
       if (d.stabilize) h += card(row({ t: 'Stabilizare în curs', s: 'pasul ' + d.stabilize.step + ' din ' + d.stabilize.total, d: 'running', go: 'stabilizare' }));
       var live = s.age_s != null && s.age_s < 60, n = p.errors || 0, w = p.warns || 0;
       h += sec('Stare acum',
         row({ t: 'Server', s: 'pornit de ' + dur(d.server.uptime_s * 1000) + (d.server.commit ? ' · versiunea ' + d.server.commit : ''), v: d.server.db ? 'Merge' : 'Fără bază', vc: d.server.db ? '' : 'e', d: d.server.db ? 'ok' : 'error' }) +
-        row({ t: 'Scanner live', s: s.paused ? 'se reia singur ' + when(s.until) : live ? s.live + (s.live === 1 ? ' meci' : ' meciuri') + ' în desfășurare' : 'nu a mai citit de ' + (s.age_s == null ? 'la pornire' : dur(s.age_s * 1000)), v: s.paused ? 'Pauză' : live ? 'Pornit' : 'Blocat', vc: s.paused ? 'w' : live ? '' : 'e', d: s.paused ? 'warn' : live ? 'ok' : 'error', go: 'unelte' }) +
+        row({ t: 'Scanner live', s: !d.api_on ? 'API-Football e oprit din Unelte' : live ? s.live + (s.live === 1 ? ' meci' : ' meciuri') + ' în desfășurare' : 'nu a mai citit de ' + (s.age_s == null ? 'la pornire' : dur(s.age_s * 1000)), v: !d.api_on ? 'Oprit' : live ? 'Pornit' : 'Blocat', vc: !d.api_on ? 'w' : live ? '' : 'e', d: !d.api_on ? 'warn' : live ? 'ok' : 'error', go: 'unelte' }) +
         row({ t: 'Trimitere la bot', s: !b.known ? 'nu pot citi starea' : (b.auto ? 'automat, λ minim ' + b.min.toFixed(1).replace('.', ',') + (b.no_cups ? ', fără cupe' : '') + (b.no_risk ? ', fără risc 0–0' : '') : 'manual, alegi tu meciurile'), e: b.failing ? b.failing + ' meciuri nu ajung: ' + b.last_error : '', v: !b.configured || !b.known ? 'Nelegat' : b.failing ? 'Eroare' : 'Merge', vc: b.failing || !b.configured || !b.known ? 'e' : '', d: b.failing || !b.configured || !b.known ? 'error' : 'ok' }) +
         row({ t: 'Joburi cu probleme', s: 'în ultimele 24 de ore' + (w ? ' · ' + w + ' reușite parțial' : ''), v: d.problems ? n : '—', vc: n ? 'e' : '', d: n ? 'error' : w ? 'warn' : 'ok', go: 'erori' }));
       h += sec('API-Football azi', row({ t: num(u.requests_today) + ' cereri', s: 'din ' + num(u.limit_day), v: pct(u.pct_used), vc: u.pct_used > 90 ? 'e' : '', go: 'trend' }) + bar(u.pct_used));
@@ -133,12 +141,13 @@ var PAGES = {
   unelte: { nav: 'unelte', load: function () { return Promise.all([api('/api/admin/cron-health'), api('/api/admin/home'), api('/api/admin/stabilize-status')]); },
     every: function (a) { return a[2].running || a[0].jobs.some(function (j) { return j.state === 'running'; }) ? 5 : 0; },
     view: function (a) {
-      var j = a[0].jobs, bad = j.filter(function (x) { return x.state === 'error'; }).length, w = j.filter(function (x) { return /late|never|warn/.test(x.state); }).length, s = a[1].scanner, mo = a[1].moviodds, st = a[2], op = j.filter(function (x) { return x.id === 'optimize-db'; })[0] || {};
+      var j = a[0].jobs, bad = j.filter(function (x) { return x.state === 'error'; }).length, w = j.filter(function (x) { return /late|never|warn/.test(x.state); }).length, on = a[1].api_on, u = a[1].api || {}, mo = a[1].moviodds, st = a[2], op = j.filter(function (x) { return x.id === 'optimize-db'; })[0] || {};
       return title('Unelte', 'orice pornire cere confirmare') + sec('Programate', row({ t: 'Joburi', s: j.length + ' în total' + (w ? ' · ' + w + ' de verificat' : ''), v: bad ? bad + ' cu erori' : w ? 'De verificat' : 'Toate OK', vc: bad ? 'e' : w ? 'w' : '', d: bad ? 'error' : w ? 'warn' : 'ok', go: 'joburi' })) +
         sec('Întreținere', row({ t: 'Optimizare', s: op.state === 'running' ? 'rulează acum' : 'câteva minute · ultima ' + when(op.last), b: op.state === 'running' || st.running ? null : ['Rulează', 'run', '', 'optimize-db'], d: op.state === 'running' ? 'running' : null }) +
           (st.running ? row({ t: 'Stabilizare în curs', s: 'pasul ' + st.currentStep + ' din ' + st.total, d: 'running', go: 'stabilizare' }) : row({ t: 'Stabilizare rapidă', s: '8 pași, 30 de minute', b: ['Rulează', 'stab', '', 'rapid'] }) + row({ t: 'Stabilizare completă', s: '17 pași, 40–50 de minute', b: ['Rulează', 'stab', 'y', 'complet'] }) + (st.startedAt ? row({ t: 'Ultima stabilizare', s: when(st.startedAt) + (st.interrupted ? ' · întreruptă la pasul ' + st.currentStep : ''), go: 'stabilizare' }) : '')) +
           row({ t: 'Curățare jurnale', s: 'vezi întâi ce se șterge', go: 'curatare' })) +
-        sec('Control', (s.paused ? row({ t: 'Scanner live', s: 'în pauză, se reia singur ' + when(s.until), b: ['Reia', 'resume'] }) : row({ t: 'Scanner live', s: 'pornit', b: ['Pauză', 'pause', 'y'] })) +
+        sec('Control', row({ t: 'API-Football', s: on ? 'pornit: meciuri, scoruri live, statistici' : 'oprit, niciun apel', sw: [on, 'apisw'] }) +
+          row({ t: 'Apeluri API-Football', s: 'azi ' + num(u.requests_today) + ' din ' + num(u.limit_day), go: 'trend' }) +
           (!mo ? row({ t: 'MoviOdds', s: 'nu pot citi starea' }) : !mo.key ? row({ t: 'MoviOdds', s: 'cheia nu e pusă pe server' }) : row({ t: 'MoviOdds', s: mo.on ? 'pornit, când API-Football nu are statistici' : 'oprit, niciun apel', sw: [mo.on, 'movi'] }) + row({ t: 'Apeluri MoviOdds', s: 'azi ' + num(mo.today) + ' · luna asta ' + num(mo.used) + ' din ' + num(mo.limit), go: 'moviodds' })) +
           row({ t: 'Test complet', s: 'verifică tot sistemul', go: 'test' }) + row({ t: 'Iconița pe ecran', s: 'pune AlohaAdmin pe telefon, copiază cheia', go: 'ecran' }) + row({ t: 'Cheile serverului', s: 'care sunt puse', go: 'chei' }) + row({ t: 'Deconectare', b: ['Ieși', 'out', 'y'] }));
     } },
@@ -146,10 +155,13 @@ var PAGES = {
     load: function () { return api('/api/admin/home'); },
     view: function (d) {
       var m = d.moviodds; if (!m) return title('Apeluri MoviOdds') + card(note('Nu pot citi numărătoarea.', 1));
-      var ks = Object.keys(m.days).sort(), list = [], t = ks.length ? Date.parse(ks[0]) : 0, end = Date.parse(dayKey(d.ts)), max = 1;
-      for (; ks.length && t <= end; t += 864e5) { var k = new Date(t).toISOString().slice(0, 10), n = m.days[k] || 0; max = Math.max(max, n); list.unshift([t, n]); }
-      return title('Apeluri MoviOdds', m.on ? 'pornit' : 'oprit') + card(row({ t: 'Luna asta', s: 'din ' + num(m.limit), v: num(m.used), vc: m.used >= m.limit ? 'e' : m.used > m.limit * .8 ? 'w' : 'n' }) + bar(m.used / m.limit * 100)) +
-        '<h2>Pe zile</h2>' + card(list.length ? list.slice(0, 31).map(function (x) { return '<div class="v"><span>' + (x[0] === end ? 'azi, ' : '') + new Date(x[0]).toLocaleDateString('ro-RO', { weekday: 'long', day: '2-digit', month: '2-digit', timeZone: 'UTC' }) + '</span><span>' + num(x[1]) + '</span>' + bar(x[1] / max * 100) + '</div>'; }).join('') : note('Încă niciun apel.'));
+      return calls('Apeluri MoviOdds', m.on, 'Luna asta', m.used, m.limit, m.days, dayKey(d.ts));
+    } },
+  trend: { nav: 'unelte', up: 'unelte', every: function () { return 60; },
+    load: function () { return api('/api/admin/api-trend'); },
+    view: function (d) {
+      var days = {}; d.data.forEach(function (r) { days[r.day] = r.used; }); if (d.used != null) days[d.today] = Math.max(d.used, days[d.today] || 0);
+      return calls('Apeluri API-Football', d.on, 'Azi', d.used, d.limit, days, d.today) + note('Măsurat de pe 26.12.2026. Ziua API începe la 01:00, ora Germaniei (02:00 vara).');
     } },
   joburi: { nav: 'unelte', up: 'unelte', load: function () { return api('/api/admin/cron-health'); }, every: function (d) { return d.jobs.some(function (j) { return j.state === 'running'; }) ? 4 : 0; },
     view: function (d) {
@@ -183,7 +195,7 @@ var PAGES = {
   chei: { nav: 'unelte', up: 'unelte', load: function () { return api('/api/admin/status'); },
     view: function (d) { return title('Cheile serverului', 'valorile nu se afișează') + card(d.env_keys.map(function (k) { return row({ t: k.key, v: k.set ? 'Pusă' : 'Lipsă', vc: k.set ? '' : 'e', d: k.set ? 'ok' : 'error' }); }).join('')) + sec('Server', row({ t: 'Node', v: d.node, vc: 'n' }) + row({ t: 'Memorie folosită', v: d.memory_mb + ' MB', vc: 'n' })); } },
   analize: { nav: 'analize', load: function () { return Promise.resolve(); },
-    view: function () { return title('Analize') + sec('Predicții', row({ t: 'Rata de reușită', s: 'Over 1.5, pe procent, încredere și ligă', go: 'reusita' }) + row({ t: 'Calibrare', s: 'când s-au refăcut tabelele și cât de exacte sunt', go: 'calibrare' }) + row({ t: 'Noi și API-Football', s: 'fiecare față de reperul lui', go: 'vs' }) + row({ t: 'Ligi', s: 'cât am prezis și cât a ieșit', go: 'ligi' })) + sec('Sistem', row({ t: 'Consum API', s: 'cereri reale pe zi', go: 'trend' })); } },
+    view: function () { return title('Analize') + sec('Predicții', row({ t: 'Rata de reușită', s: 'Over 1.5, pe procent, încredere și ligă', go: 'reusita' }) + row({ t: 'Calibrare', s: 'când s-au refăcut tabelele și cât de exacte sunt', go: 'calibrare' }) + row({ t: 'Noi și API-Football', s: 'fiecare față de reperul lui', go: 'vs' }) + row({ t: 'Ligi', s: 'cât am prezis și cât a ieșit', go: 'ligi' })); } },
   reusita: { nav: 'analize', up: 'analize', days: [7, 30, 90], def: 30, load: function (n) { return api('/api/admin/win-rate-patterns?minSamples=5&days=' + n); },
     view: function (d, n) {
       var o = d.overall, V = function (l, f) { return l && l.length ? l.map(function (b) { return '<div class="v"><span>' + esc(f(b)) + '</span><span>' + pct(b.winRate) + '</span><small>' + b.wins + ' din ' + b.n + (b.n < 30 ? ' · puține meciuri' : '') + '</small>' + bar(b.winRate) + '</div>'; }).join('') : note('Nu sunt destule meciuri.'); };
@@ -202,9 +214,7 @@ var PAGES = {
         (d.self_corrections.length ? sec('Corecții automate pe ligi', d.self_corrections.map(function (r) { return row({ t: 'Liga ' + r.league_id, s: num(r.samples) + ' meciuri', v: (r.pct_change > 0 ? '+' : '') + r.pct_change + '%', vc: 'n' }); }).join('')) : '');
     } },
   ligi: { nav: 'analize', up: 'analize', load: function () { return api('/api/admin/leagues-insights'); },
-    view: function (d) { return title('Ligi', 'Over 1.5, 180 de zile') + (d.leagues.length ? card(d.leagues.map(function (l) { var g = +(l.winRate - l.avgPredicted).toFixed(1); return '<div class="v"><span>' + esc(l.league) + '</span><span>' + pct(l.winRate) + '</span><small>' + esc(l.country) + ' · ' + l.total + ' meciuri' + (l.total < 100 ? ' · puține' : '') + '</small><small>prezis ' + pct(l.avgPredicted) + ' (' + (g > 0 ? '+' : '') + String(g).replace('.', ',') + ')</small></div>'; }).join('')) : card(note('Nu sunt destule meciuri.'))) + note('Doar meciurile la care am prezis cel puțin 70%. Sub 100 de meciuri, diferența e mai mult noroc.'); } },
-  trend: { nav: 'analize', up: 'analize', days: [7, 14, 30], def: 14, load: function (n) { return api('/api/admin/api-trend?days=' + n); },
-    view: function (d, n) { return title('Consum API', 'cereri reale pe zi') + seg([7, 14, 30], n) + card(d.data.map(function (r) { return '<div class="v"><span>' + r.day.slice(8) + '.' + r.day.slice(5, 7) + '</span><span>' + (r.used == null ? 'nemăsurat' : num(r.used)) + '</span><small>' + num(r.runs) + (r.runs === 1 ? ' rulare' : ' rulări') + (r.errors ? ' · ' + r.errors + ' cu erori' : '') + '</small><small>' + (r.used == null ? '' : pct(Math.round(r.used / (r.limit_day || d.limit) * 1000) / 10)) + '</small>' + (r.used == null ? '' : bar(r.used / (r.limit_day || d.limit) * 100)) + '</div>'; }).join('')) + note('Măsurat de pe 26.12.2026. Ziua API începe la 01:00, ora Germaniei (02:00 vara).'); } }
+    view: function (d) { return title('Ligi', 'Over 1.5, 180 de zile') + (d.leagues.length ? card(d.leagues.map(function (l) { var g = +(l.winRate - l.avgPredicted).toFixed(1); return '<div class="v"><span>' + esc(l.league) + '</span><span>' + pct(l.winRate) + '</span><small>' + esc(l.country) + ' · ' + l.total + ' meciuri' + (l.total < 100 ? ' · puține' : '') + '</small><small>prezis ' + pct(l.avgPredicted) + ' (' + (g > 0 ? '+' : '') + String(g).replace('.', ',') + ')</small></div>'; }).join('')) : card(note('Nu sunt destule meciuri.'))) + note('Doar meciurile la care am prezis cel puțin 70%. Sub 100 de meciuri, diferența e mai mult noroc.'); } }
 };
 function alarm(t, s, er) { return '<div class="c al' + (er ? ' er' : '') + '"><svg viewBox="0 0 24 24"><path d="M12 4 21 20H3z"/><path d="M12 10v4M12 17v.5"/></svg><div><b>' + esc(t) + '</b><small>' + esc(s) + '</small></div></div>'; }
 
@@ -295,12 +305,12 @@ var ACT = {
   stab: function (x) { cmd(['Pornești stabilizarea ' + (x === 'rapid' ? 'rapidă' : 'completă') + '?', x === 'rapid' ? '8 pași, cam 30 de minute. Poți închide pagina, continuă singură.' : '17 pași cu antrenarea modelelor, 40–50 de minute. Serverul va merge mai greu.', 'Pornește', x === 'rapid' ? '' : 'y'], post('/api/admin/stabilize?mode=' + x), function () { location.hash = 'stabilizare'; return 'Stabilizarea a pornit'; }); },
   stabstop: function () { cmd(['Oprești stabilizarea?', 'Termină pasul curent, apoi se oprește.', 'Oprește', 'y'], post('/api/admin/stabilize-stop'), 'Se oprește după pasul curent'); },
   clean: function (x, b) { cmd([b.getAttribute('aria-label') + '?', 'Rândurile mai vechi de 90 de zile se șterg definitiv.', 'Șterge', 'd'], post('/api/admin/db-cleanup', { table: x, days: 90 }), function (d) { return num(d.deleted) + ' rânduri șterse'; }); },
-  pause: function () {
-    ask('Cât timp oprești scannerul?', 'Nu mai vin scoruri live în aplicație și alerte. Botul primește în continuare meciurile lui, verificate mai rar. Scannerul se reia singur.', [['1 oră', 1, 'y'], ['3 ore', 3, 'y'], ['8 ore', 8, 'y']]).then(function (h) {
-      if (h) api('/api/admin/scanner-toggle', 'POST', { hours: h }).then(function (d) { toast('În pauză până ' + when(d.until)); again(); }).catch(oops);
+  apisw: function (x, b) {
+    (x ? Promise.resolve(true) : ask('Oprești API-Football?', 'Nu mai vin meciuri, scoruri live și statistici, iar joburile programate vor da eroare. Botul nu mai primește scoruri: dacă are un pariu deschis, așteaptă să se închidă. Rămâne oprit până îl pornești tu.', [['Oprește', true, 'd']])).then(function (y) {
+      if (!y) return; b.disabled = true; b.setAttribute('aria-checked', String(!!x));
+      api('/api/admin/api-football', 'POST', { on: !!x }).then(function (d) { toast(d.on ? 'API-Football e pornit' : 'API-Football e oprit, nu mai pleacă niciun apel'); }).catch(oops).then(again);
     });
   },
-  resume: function () { api('/api/admin/scanner-toggle', 'POST', { hours: 0 }).then(function () { toast('Scannerul a pornit'); again(); }).catch(oops); },
   movi: function (x, b) {
     b.disabled = true; b.setAttribute('aria-checked', String(!!x));
     api('/api/admin/moviodds', 'POST', { on: !!x }).then(function (d) { toast(d.on ? 'MoviOdds e pornit' : 'MoviOdds e oprit, nu mai pleacă niciun apel'); }).catch(oops).then(again);

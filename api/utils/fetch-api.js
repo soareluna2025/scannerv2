@@ -22,7 +22,8 @@ export const hasErrors = e => !!e && (Array.isArray(e) ? e.length > 0 : typeof e
  * la joburi ca „nu există date”.
  */
 export async function fetchApiFootball(url, options = {}) {
-  const fullUrl = await guardUrl(url.startsWith('http') ? url : `${BASE}${url}`);   // blacklist: aruncă înainte de orice consum
+  const fullUrl = await guardUrl(url.startsWith('http') ? url : `${BASE}${url}`)   // blacklist sau oprit din admin: aruncă înainte de orice consum
+    .catch(e => { if (e.switchedOff) { noteCall(); noteFail(e.message, true); } throw e; });   // jobul apare „eroare”, nu „ok” fără să fi făcut ceva
   const { prio = /[?&](live|ids)=/.test(fullUrl) ? 0 : 1, stop, ...opt } = options;
   const headers = { 'x-apisports-key': apiKey(), ...(opt.headers || {}) };
   const waits = prio === 0 ? [1_000, 2_000] : [5_000, 20_000, 60_000];

@@ -175,7 +175,7 @@ async function fetchWithBackoff(endpoint, maxRetries = 4) {
   await _semAcquire();
   try {
     for (let i = 0; i < maxRetries; i++) {
-      const res = await fetchApiFootball(endpoint, { prio: 2, stop: stopping });
+      const res = await fetchApiFootball(endpoint, { prio: 2, stop: stopping }).catch(e => { if (e.switchedOff) halt = e.message; throw e; });
       apiUsedToday++;
 
       if (apiUsedToday % 20 === 0) {
