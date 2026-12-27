@@ -18,7 +18,7 @@ import { guardUrl } from '../utils/blacklist.js';
 import { apiOff } from '../utils/api-switch.js';
 import { readAction, actionOf } from '../utils/action-score.js';
 import { createBackup, needsBackup, localDay, MONTH_LIMIT, SOURCE } from '../utils/backup-stats.js';
-import { buildLive, API_DOWN_MS, KEEP_MS } from '../utils/live-backup.js';
+import { buildLive, API_DOWN_MS, KEEP_MS, BOT_AGE_MS } from '../utils/live-backup.js';
 import { getApiUsage } from '../utils/api-usage.js';
 import { calcFeatures, calcNextGoal, calcNextGoalWindow, calcGG, calcMarkets } from '../utils/live-score.js';
 import { calibrateNgp, isShadowFixture, calibrateNgpWithTimedecay, ngpFromTable } from '../utils/ngp-calibration.js';
@@ -1016,7 +1016,7 @@ async function fillMissingStats(actions) {
 }
 
 // ── Scorul live de rezerva: API-Football tace de un minut -> scor si minut din MoviOdds (utils/live-backup.js) ──
-// Doar pentru ecran: nu scrie predictii, scoruri finale sau statistici in baza si NU trimite nimic la bot (scorul poate intarzia peste un minut).
+// Nu scrie predictii, scoruri finale sau statistici in baza. La bot ajunge prin acelasi canal (api/transmit.js), marcat ca mai vechi: afisat, nu cumparat.
 let _apiLiveAt = Date.now(), _movi = null, _fxCache = { at: 0, rows: [] };
 
 // Meciurile din baza care pot fi in joc acum, in forma API-Football.
@@ -1053,7 +1053,7 @@ async function scanBackupLive() {
   if (!_movi || Date.now() - _movi.at > KEEP_MS) return;     // fara date proaspete nu atingem ecranul: antetul spune singur „Scoruri vechi"
   if (Date.now() - _apiLiveAt < API_DOWN_MS || moviOff) return;   // API-Football si-a revenit (sau MoviOdds a fost oprit) cat asteptam
 
-  const now = Date.now(), { matches, finished, reads } = buildLive(fixtures, _movi.list, now);
+  const now = Date.now(), { matches, ended, finished, reads } = buildLive(fixtures, _movi.list, now);
   const actions = (global.liveAction ||= new Map());
   for (const m of matches) {
     const st = m.fixture.status, id = m.fixture.id;
@@ -1067,7 +1067,9 @@ async function scanBackupLive() {
   const active = new Set(visible.map(m => m.fixture.id)), prev = global._prevLiveIds instanceof Set ? global._prevLiveIds : new Set();
   const removed = [...prev].filter(id => !active.has(id)).map(id => ({ id, final: finished[id] || null }));
   global._prevLiveIds = active;
+  for (const m of [...visible, ...ended]) m._at = _movi.at - BOT_AGE_MS;
   global.lastLiveData = { matches: visible, removed, ts: now, source: SOURCE, read_at: _movi.at };
+  global.backupEnded = ended;                                // finalul pleaca la bot, din lista live a iesit
   global._lastFullBroadcast = 0;                             // cand revine API-Football, primul mesaj e lista completa
   if (typeof global.wsBroadcast === 'function') global.wsBroadcast('LIVE_UPDATE', global.lastLiveData);
   log(`rezerva MoviOdds: ${visible.length} din ${fixtures.length} meciuri posibile, date de acum ${Math.round((now - _movi.at) / 1000)} s`);

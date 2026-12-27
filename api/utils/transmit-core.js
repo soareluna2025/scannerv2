@@ -304,7 +304,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
       home_id: m.teams?.home?.id, home: m.teams?.home?.name, home_logo: m.teams?.home?.logo,
       away_id: m.teams?.away?.id, away: m.teams?.away?.name, away_logo: m.teams?.away?.logo,
     });
-    const data = { ...applyLive(base, m), updated_at_utc: new Date(now()).toISOString() };
+    const data = { ...applyLive(base, m), updated_at_utc: new Date(m._at ? Math.max(m._at, Date.parse(old?.updated_at_utc) || 0) : now()).toISOString() };
     if (data.cards.home_red + data.cards.away_red > 0) throw new Error('are cartonas rosu, botul nu cumpara');
     await query('DELETE FROM transmit_blocked WHERE fixture_id=$1', [fid]);
     await query(
@@ -418,7 +418,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     for (const r of rows) {
       const id = Number(r.fixture_id), d = r.data;
       if (TERMINAL.has(d.status_short)) continue;
-      if (live.has(id)) { found.set(id, live.get(id)); seen.set(id, t); continue; }
+      if (live.has(id)) { const m = live.get(id); found.set(id, m); seen.set(id, m._at ? Math.max(m._at, Date.parse(d.updated_at_utc) || 0) : t); continue; }   // niciodata inapoi: botul refuza ore mai vechi decat ultima
       const got = fresh.get(id);
       if (got && t - got.at < ASK_FRESH_MS) { found.set(id, got.m); seen.set(id, got.at); continue; }
       const age = r.checked_at ? t - new Date(r.checked_at).getTime() : Infinity;
@@ -433,7 +433,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
       const next = applyLive(r.data, m);
       if (hashOf(next) === hashOf(r.data)) {
         // Doar pentru meciuri confirmate in aceasta trecere: ora nu se improspateaza pe date vechi.
-        if (LIVE.has(next.status) && !(at - Date.parse(r.data.updated_at_utc) < HEARTBEAT_MS)) {
+        if (LIVE.has(next.status) && !(at - Date.parse(r.data.updated_at_utc) < (m._at ? 1 : HEARTBEAT_MS))) {
           await query('UPDATE transmit_matches SET data=$2, sent_hash=NULL WHERE fixture_id=$1',
             [r.fixture_id, JSON.stringify({ ...r.data, updated_at_utc: new Date(at).toISOString() })]);
         }

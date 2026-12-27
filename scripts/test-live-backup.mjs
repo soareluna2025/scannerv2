@@ -1,7 +1,8 @@
 // Scorul live de rezerva (MoviOdds). Rulare: node --test --experimental-test-module-mocks scripts/test-live-backup.mjs
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { readScore, readStatus, buildLive } from '../api/utils/live-backup.js';
+import { readScore, readStatus, buildLive, BOT_AGE_MS } from '../api/utils/live-backup.js';
+import { createTransmitter, fromPick, hashOf } from '../api/utils/transmit-core.js';
 
 const T = Date.parse('2026-12-28T15:30:00Z'), iso = ms => new Date(ms).toISOString();
 const clock = (o, at = T) => ({ clock: { minute: 30, second: 0, ticking: true, period: 1, phase: 'first_half', ref: iso(at), ref_minute: 30, ref_second: 0, ...o }, updated_at: iso(at) });
@@ -32,7 +33,35 @@ test('meci negasit sau fara scor nu apare; meci terminat pleaca cu scorul final;
   assert.ok(!JSON.stringify(r.matches).includes('odds'));
 });
 
-test('scannerul: trece pe rezerva dupa un minut, nu trimite la bot, revine singur', async () => {
+test('la bot: scorul de rezerva pleaca cu ora mai veche de 10 s, ora nu merge inapoi, finalul ajunge si el', async () => {
+  let clock = T, live = []; const posts = [], pick = { fixture_id: 1, home: 'Woking', away: 'Yeovil Town', kickoff: '2026-12-28T15:00:00Z', lambda_total: 3 };
+  const data = { ...fromPick(pick), status: 'live', status_short: '1H', minute: 28, updated_at_utc: iso(T - 65_000) };
+  const row = { fixture_id: 1, state: 'active', data, data_hash: hashOf(data), sent_hash: hashOf(data), sent_at: iso(T - 65_000), checked_at: iso(T) };
+  const query = async (sql, p = []) => {
+    if (/^SELECT fixture_id, data, checked_at/.test(sql)) return { rows: [structuredClone(row)] };
+    if (/^SELECT fixture_id, data, data_hash/.test(sql)) return { rows: row.sent_hash === row.data_hash ? [] : [structuredClone(row)] };
+    if (/SET data=\$2, data_hash/.test(sql)) Object.assign(row, { data: JSON.parse(p[1]), data_hash: p[2] });
+    else if (/SET data=\$2, sent_hash=NULL/.test(sql)) Object.assign(row, { data: JSON.parse(p[1]), sent_hash: null });
+    else if (/SET sent_hash=\$2/.test(sql)) { Object.assign(row, { sent_hash: p[1], sent_at: p[2] }); return { rows: [{ state: 'active' }] }; }
+    return { rows: [] };
+  };
+  const tr = createTransmitter({ query, getLive: () => live, fetchFixtures: async () => { throw new Error('plan expirat'); }, readPicks: async () => [], readRiskLeagues: async () => [],
+    now: () => clock, readSlugs: async () => new Map(), env: { TRANSMIT_BASE_URL: 'https://bot.test', TRANSMIT_TOKEN: 't' },
+    fetchFn: async (_, o) => { posts.push(JSON.parse(o.body).matches[0]); return { ok: true }; } });
+  const at = (score, o, read) => { const r = buildLive([fx(1, 'Woking', 'Yeovil Town')], [mo('Woking', 'Yeovil', score, clock_(o))], clock); return [...r.matches, ...r.ended].map(m => ({ ...m, _at: read - BOT_AGE_MS })); };
+  const clock_ = o => ({ ...globalClock(o) }); function globalClock(o) { return { clock: { minute: 30, second: 0, ticking: true, period: 1, phase: 'first_half', ...o }, updated_at: iso(clock) }; }
+  let last = 0;
+  for (const [score, o] of [['0-0', {}], ['0-0', {}], ['1-0', { minute: 31 }], ['1-0', { phase: 'ended' }]]) {
+    const read = clock; live = at(score, o, read);
+    for (let i = 0; i < 6; i++) { await tr.sync(); clock += 10_000; }
+  }
+  for (const p of posts) { const u = Date.parse(p.updated_at_utc); assert.ok(u >= last); last = u; }
+  assert.equal(posts[0].minute, 30); assert.ok(posts.some(p => p.score.home === 1 && p.minute === 31));
+  assert.equal(posts.at(-1).status, 'finished'); assert.deepEqual(posts.at(-1).score, { home: 1, away: 0 });
+  const seenAt = T; assert.ok(seenAt - Date.parse(posts[0].updated_at_utc) >= 60_000);   // botul refuza peste 10 s
+});
+
+test('scannerul: trece pe rezerva dupa un minut, nu confirma la bot ca date proaspete, revine singur', async () => {
   let off = 0; const real = Date.now; Date.now = () => T + off;
   const timers = [], keep = global.setInterval, sql = [], calls = { api: 0, movi: 0 }, sent = [];
   let api = 'ok', movi = [mo('Woking', 'Yeovil', '1-0', clock({}))], bot = 0, moviSwitch = '0';
@@ -66,7 +95,8 @@ test('scannerul: trece pe rezerva dupa un minut, nu trimite la bot, revine singu
     const n = sql.length;
     off = 66_000; await backup(); assert.equal(calls.movi, 1);                     // cel mult o cerere pe minut
     assert.ok(!sql.slice(n).some(q => /INSERT|UPDATE/.test(q)));
-    assert.equal(bot, botBefore);                                                  // nimic la bot
+    assert.equal(bot, botBefore);                                                  // fara confirmare rapida la bot
+    assert.equal(global.lastLiveData.matches[0]._at, T + 61_000 - BOT_AGE_MS);
     off = 122_000; movi = []; await backup();
     assert.deepEqual(global.lastLiveData.matches, []); assert.deepEqual(global.lastLiveData.removed.map(x => x.id), [1]);
     api = 'ok'; await live(); assert.equal(global.lastLiveData.source, undefined); assert.equal(bot, botBefore + 1);   // revine singur

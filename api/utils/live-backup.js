@@ -4,6 +4,7 @@
 import { SOURCE, findMatch, readBackup } from './backup-stats.js';
 
 export const API_DOWN_MS = 60_000;        // API-Football tace de un minut -> trecem pe rezerva
+export const BOT_AGE_MS = 60_000;         // la bot, datele pleaca marcate cu un minut mai vechi: le afiseaza, dar nu cumpara (el refuza peste 10 s)
 export const KEEP_MS = 200_000;           // lista mai veche de atat nu se mai arata (la ritmul rar vine la 2 minute)
 const CLOCK_MAX_AGE_MS = 5 * 60_000;      // ceas mai vechi = flux oprit, nu mai adaugam minute
 const PHASE = { first_half: '1H', half_time: 'HT', second_half: '2H', before_extra_time: 'BT', extra_time_first_half: 'ET',
@@ -31,16 +32,16 @@ export function readStatus(stats, t) {
 
 // fixtures = meciurile din baza care pot fi in joc, in forma API-Football. finished: id -> scor, doar cand sursa spune ca s-a terminat.
 export function buildLive(fixtures, list, t) {
-  const matches = [], finished = {}, reads = new Map();
+  const matches = [], ended = [], finished = {}, reads = new Map();
   for (const f of fixtures) {
     const x = findMatch(f, list), goals = x && readScore(x.score);
     if (!goals) continue;                 // negasit, nesigur sau fara scor: mai bine lipseste decat sa arate gresit
     const st = readStatus(x.stats, t), id = Number(f.fixture.id);
-    if (st.short === 'FT') { finished[id] = { ...goals, status: 'FT' }; continue; }
     const m = { ...f, fixture: { ...f.fixture, status: { short: st.short, long: '', elapsed: st.elapsed, extra: st.extra } }, goals, _src: SOURCE, _ng: null, _ng15: null };
+    if (st.short === 'FT') { finished[id] = { ...goals, status: 'FT' }; ended.push(m); continue; }
     const read = readBackup(x, m, t);
     if (read) reads.set(id, read);
     matches.push(m);
   }
-  return { matches, finished, reads };
+  return { matches, ended, finished, reads };
 }

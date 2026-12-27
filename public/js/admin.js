@@ -86,7 +86,7 @@ var PAGES = {
     view: function (a) {
       var d = a[0], s = d.scanner, b = d.bot, p = d.problems || {}, u = d.api || {}, h = title('Acasă', 'actualizat ' + hour(d.ts));
       var old = s.age_s == null || s.age_s > 240;
-      var flow = s.source && !old ? 'Scorurile vin acum din ' + s.source + ', cu întârziere de un minut sau mai mult. Botul nu le primește.' : !s.source && !old && s.age_s <= 60 && d.api_on ? 'Scorurile încă vin, dar se pot opri oricând.' : 'Scorurile s-au oprit' + (s.at ? ', ultima citire ' + when(s.at) : '') + '.';
+      var flow = s.source && !old ? 'Scorurile vin acum din ' + s.source + ', cu întârziere de un minut sau mai mult. Botul le arată, dar nu cumpără pe ele.' : !s.source && !old && s.age_s <= 60 && d.api_on ? 'Scorurile încă vin, dar se pot opri oricând.' : 'Scorurile s-au oprit' + (s.at ? ', ultima citire ' + when(s.at) : '') + '.';
       if (u.expired) h += alarm('Planul API a expirat', flow + ' Prelungește-l pe api-football.com.', 1);
       else if (u.days_left != null && u.days_left < 5) h += alarm('Planul API expiră ' + (u.days_left < 1 && dayKey(u.plan_end) === dayKey(Date.now()) ? 'azi, ' + hour(u.plan_end) : when(u.plan_end)), 'Fără el nu mai vin meciuri și scoruri.', u.days_left < 1);
       if (!u.ok && !u.expired) h += alarm('API-Football nu răspunde', u.error || '', 1);
