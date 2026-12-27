@@ -16,7 +16,7 @@ import { ALLOWED_LEAGUE_IDS } from '../leagues.js';
 import { isAllowedMatch } from '../utils/league-filter.js';
 import { guardUrl } from '../utils/blacklist.js';
 import { readAction, actionOf } from '../utils/action-score.js';
-import { createBackup, needsBackup, MONTH_LIMIT } from '../utils/backup-stats.js';
+import { createBackup, needsBackup, localDay, MONTH_LIMIT } from '../utils/backup-stats.js';
 import { calcFeatures, calcNextGoal, calcNextGoalWindow, calcGG, calcMarkets } from '../utils/live-score.js';
 import { calibrateNgp, isShadowFixture, calibrateNgpWithTimedecay, ngpFromTable } from '../utils/ngp-calibration.js';
 import { resolveThreshold } from '../adaptive-threshold.js';
@@ -972,7 +972,7 @@ async function moviSwitch() {
 export async function getMoviodds() {
   const off = await moviSwitch();
   let u = null; try { u = JSON.parse((await query("SELECT value FROM app_settings WHERE key='moviodds_usage'")).rows[0]?.value || 'null'); } catch { /* fara numaratoare */ }
-  return { on: !off, key: !!process.env.MOVIODDS_KEY, used: u?.month === new Date().toISOString().slice(0, 7) ? u.used : 0, limit: MONTH_LIMIT };
+  return { on: !off, key: !!process.env.MOVIODDS_KEY, used: u?.month === new Date().toISOString().slice(0, 7) ? u.used : 0, limit: MONTH_LIMIT, today: u?.days?.[localDay(Date.now())] ?? 0, days: u?.days || {} };
 }
 export async function setMoviodds(on) {
   await query(`INSERT INTO app_settings (key, value) VALUES ('moviodds_off', $1)

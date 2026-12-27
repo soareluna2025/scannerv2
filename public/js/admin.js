@@ -139,8 +139,17 @@ var PAGES = {
           (st.running ? row({ t: 'Stabilizare în curs', s: 'pasul ' + st.currentStep + ' din ' + st.total, d: 'running', go: 'stabilizare' }) : row({ t: 'Stabilizare rapidă', s: '8 pași, 30 de minute', b: ['Rulează', 'stab', '', 'rapid'] }) + row({ t: 'Stabilizare completă', s: '17 pași, 40–50 de minute', b: ['Rulează', 'stab', 'y', 'complet'] }) + (st.startedAt ? row({ t: 'Ultima stabilizare', s: when(st.startedAt) + (st.interrupted ? ' · întreruptă la pasul ' + st.currentStep : ''), go: 'stabilizare' }) : '')) +
           row({ t: 'Curățare jurnale', s: 'vezi întâi ce se șterge', go: 'curatare' })) +
         sec('Control', (s.paused ? row({ t: 'Scanner live', s: 'în pauză, se reia singur ' + when(s.until), b: ['Reia', 'resume'] }) : row({ t: 'Scanner live', s: 'pornit', b: ['Pauză', 'pause', 'y'] })) +
-          (!mo ? row({ t: 'MoviOdds', s: 'nu pot citi starea' }) : !mo.key ? row({ t: 'MoviOdds', s: 'cheia nu e pusă pe server' }) : row({ t: 'MoviOdds', s: (mo.on ? 'pornit, când API-Football nu are statistici' : 'oprit, niciun apel') + ' · ' + num(mo.used) + ' din ' + num(mo.limit) + ' apeluri luna asta', sw: [mo.on, 'movi'] })) +
+          (!mo ? row({ t: 'MoviOdds', s: 'nu pot citi starea' }) : !mo.key ? row({ t: 'MoviOdds', s: 'cheia nu e pusă pe server' }) : row({ t: 'MoviOdds', s: mo.on ? 'pornit, când API-Football nu are statistici' : 'oprit, niciun apel', sw: [mo.on, 'movi'] }) + row({ t: 'Apeluri MoviOdds', s: 'azi ' + num(mo.today) + ' · luna asta ' + num(mo.used) + ' din ' + num(mo.limit), go: 'moviodds' })) +
           row({ t: 'Test complet', s: 'verifică tot sistemul', go: 'test' }) + row({ t: 'Iconița pe ecran', s: 'pune AlohaAdmin pe telefon, copiază cheia', go: 'ecran' }) + row({ t: 'Cheile serverului', s: 'care sunt puse', go: 'chei' }) + row({ t: 'Deconectare', b: ['Ieși', 'out', 'y'] }));
+    } },
+  moviodds: { nav: 'unelte', up: 'unelte', every: function () { return 60; },
+    load: function () { return api('/api/admin/home'); },
+    view: function (d) {
+      var m = d.moviodds; if (!m) return title('Apeluri MoviOdds') + card(note('Nu pot citi numărătoarea.', 1));
+      var ks = Object.keys(m.days).sort(), list = [], t = ks.length ? Date.parse(ks[0]) : 0, end = Date.parse(dayKey(d.ts)), max = 1;
+      for (; ks.length && t <= end; t += 864e5) { var k = new Date(t).toISOString().slice(0, 10), n = m.days[k] || 0; max = Math.max(max, n); list.unshift([t, n]); }
+      return title('Apeluri MoviOdds', m.on ? 'pornit' : 'oprit') + card(row({ t: 'Luna asta', s: 'din ' + num(m.limit), v: num(m.used), vc: m.used >= m.limit ? 'e' : m.used > m.limit * .8 ? 'w' : 'n' }) + bar(m.used / m.limit * 100)) +
+        '<h2>Pe zile</h2>' + card(list.length ? list.slice(0, 31).map(function (x) { return '<div class="v"><span>' + (x[0] === end ? 'azi, ' : '') + new Date(x[0]).toLocaleDateString('ro-RO', { weekday: 'long', day: '2-digit', month: '2-digit', timeZone: 'UTC' }) + '</span><span>' + num(x[1]) + '</span>' + bar(x[1] / max * 100) + '</div>'; }).join('') : note('Încă niciun apel.'));
     } },
   joburi: { nav: 'unelte', up: 'unelte', load: function () { return api('/api/admin/cron-health'); }, every: function (d) { return d.jobs.some(function (j) { return j.state === 'running'; }) ? 4 : 0; },
     view: function (d) {

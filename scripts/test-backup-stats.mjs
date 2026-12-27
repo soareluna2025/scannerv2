@@ -1,7 +1,7 @@
 // Statisticile live de rezerva (MoviOdds). Rulare: node --test scripts/test-backup-stats.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { needsBackup, findMatch, readBackup, createBackup, MONTH_LIMIT } from '../api/utils/backup-stats.js';
+import { needsBackup, findMatch, readBackup, createBackup, countCall, MONTH_LIMIT } from '../api/utils/backup-stats.js';
 import { actionOf } from '../api/utils/action-score.js';
 
 const T = Date.parse('2026-12-27T12:49:00Z');
@@ -66,7 +66,7 @@ test('o singura cerere pe minut pentru toate meciurile; zero cereri cand nu lips
   assert.deepEqual([...out.keys()], [1622906, 9]); assert.equal(s.calls, 1);
   s.t += 50_000; await s.run([persib]); assert.equal(s.calls, 1);
   s.t += 11_000; await s.run([persib]); assert.equal(s.calls, 2);
-  assert.deepEqual(s.saved, { month: '2026-12', used: 2 });
+  assert.deepEqual(s.saved, { month: '2026-12', used: 2, days: { '2026-12-27': 2 } });
 });
 test('fara cheie nu se cere nimic; erorile nu opresc scannerul si nu insista', async () => {
   const off = rig({ key: '' }); await off.run([persib]); assert.equal(off.calls, 0);
@@ -84,5 +84,15 @@ test('limita lunii: rareste peste ritm, se opreste la limita, reia luna urmatoar
   const full = rig({ saved: { month: '2026-12', used: MONTH_LIMIT } });
   await full.run([persib]); assert.equal(full.calls, 0);
   full.t = Date.parse('2027-01-01T12:00:00Z'); await full.run([persib]);
-  assert.equal(full.calls, 1); assert.deepEqual(full.saved, { month: '2027-01', used: 1 });
+  assert.equal(full.calls, 1); assert.deepEqual([full.saved.month, full.saved.used, full.saved.days['2027-01-01']], ['2027-01', 1, 1]);
+});
+test('apelurile pe zile: ora Germaniei, numaratoarea veche ramane la azi, luna noua nu sterge zilele', () => {
+  let u = countCall({ month: '2026-12', used: 40 }, T);
+  assert.deepEqual(u, { month: '2026-12', used: 41, days: { '2026-12-27': 41 } });
+  u = countCall(u, Date.parse('2026-12-27T23:30:00Z'));                  // 00:30 la noi = ziua urmatoare
+  assert.deepEqual(u.days, { '2026-12-27': 41, '2026-12-28': 1 });
+  u = countCall(u, Date.parse('2027-01-02T12:00:00Z'));
+  assert.deepEqual([u.used, Object.keys(u.days).length], [1, 3]);
+  for (let i = 0; i < 90; i++) u = countCall(u, Date.parse('2027-02-01T12:00:00Z') + i * 86_400_000);
+  assert.equal(Object.keys(u.days).length, 62);
 });

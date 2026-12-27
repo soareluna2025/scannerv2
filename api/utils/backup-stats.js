@@ -51,7 +51,17 @@ export function readBackup(x, m, t) {
   return { onTarget, shots, corners, at: t, source: SOURCE };
 }
 
-// load/save = numaratoarea lunii, tinuta in baza ca sa supravietuiasca repornirilor.
+// Ziua din calendarul lui Vlad (ora Germaniei/Suediei): 2026-12-27
+export const localDay = t => new Date(t).toLocaleDateString('sv', { timeZone: 'Europe/Berlin' });
+// Un apel in plus: la luna (UTC) si la zi; zilele se pastreaza 62.
+export function countCall(u, t) {
+  const month = new Date(t).toISOString().slice(0, 7), day = localDay(t), used = u?.month === month ? u.used : 0;
+  const days = { ...(u?.days || (u?.used ? { [day]: u.used } : {})) };   // numaratoarea veche nu avea zile: toate apelurile ei sunt din 27.12
+  days[day] = (days[day] || 0) + 1;
+  return { month, used: used + 1, days: Object.fromEntries(Object.entries(days).sort().slice(-62)) };
+}
+
+// load/save = numaratoarea, tinuta in baza ca sa supravietuiasca repornirilor.
 export function createBackup({ key, load, save, fetchFn = fetch, now = Date.now, log = () => {} }) {
   let usage = null, nextAt = 0, busy = false;
   // matches = meciurile care au nevoie; intoarce Map(fixture_id -> citire). Nu arunca niciodata.
@@ -63,11 +73,11 @@ export function createBackup({ key, load, save, fetchFn = fetch, now = Date.now,
     try {
       const d = new Date(t), month = d.toISOString().slice(0, 7);
       usage ||= (await load()) || { month, used: 0 };
-      if (usage.month !== month) usage = { month, used: 0 };
+      if (usage.month !== month) usage = { ...usage, month, used: 0 };
       if (usage.used >= MONTH_LIMIT) { log(`MoviOdds: limita lunii atinsa (${usage.used})`); nextAt = t + 3_600_000; return out; }
       const days = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
       if (usage.used > MONTH_LIMIT * d.getUTCDate() / days) nextAt = t + SLOW_MS;    // peste ritmul lunii: la 2 minute
-      usage.used++;
+      usage = countCall(usage, t);
       await save(usage);
       const r = await fetchFn(URL_LIVE, { headers: { 'X-API-Key': key }, signal: AbortSignal.timeout(10_000) });
       if (!r.ok) {
