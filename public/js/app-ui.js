@@ -1106,13 +1106,26 @@ var PM_FLAG_MAP = {
   // Completare acoperire 96 țări DB (lipsă anterior)
   'Algeria':'DZ','Andorra':'AD','Armenia':'AM','Azerbaijan':'AZ','Benin':'BJ',
   'Cyprus':'CY','Guadeloupe':'GP',
+  // Restul țărilor din API-Football (27.12.2026: Irlanda de Nord apărea cu steag alb)
+  'Albania':'AL','Angola':'AO','Antigua-And-Barbuda':'AG','Antigua And Barbuda':'AG','Aruba':'AW','Bangladesh':'BD','Barbados':'BB',
+  'Belize':'BZ','Bermuda':'BM','Bhutan':'BT','Bosnia':'BA','Botswana':'BW','Burkina-Faso':'BF','Burkina Faso':'BF',
+  'Burundi':'BI','Cameroon':'CM','Chinese-Taipei':'TW','Chinese Taipei':'TW','Congo':'CG','Congo-DR':'CD','Congo DR':'CD',
+  'Cuba':'CU','Curacao':'CW','Dominican-Republic':'DO','Dominican Republic':'DO','Eswatini':'SZ','Faroe-Islands':'FO','Faroe Islands':'FO',
+  'Fiji':'FJ','Gabon':'GA','Gambia':'GM','Georgia':'GE','Gibraltar':'GI','Grenada':'GD','Guinea':'GN',
+  'Haiti':'HT','Kosovo':'XK','Kyrgyzstan':'KG','Laos':'LA','Lebanon':'LB','Lesotho':'LS','Liberia':'LR',
+  'Libya':'LY','Liechtenstein':'LI','Macao':'MO','Macedonia':'MK','Malawi':'MW','Maldives':'MV','Mali':'ML',
+  'Mauritania':'MR','Mauritius':'MU','Mongolia':'MN','Montenegro':'ME','Myanmar':'MM','Namibia':'NA','Nepal':'NP',
+  'Northern-Ireland':'GB','Northern Ireland':'GB','Pakistan':'PK','Palestine':'PS','Rwanda':'RW','San-Marino':'SM','San Marino':'SM',
+  'Senegal':'SN','Sierra-Leone':'SL','Sierra Leone':'SL','Somalia':'SO','Sri-Lanka':'LK','Sri Lanka':'LK','Sudan':'SD',
+  'Surinam':'SR','Syria':'SY','Tajikistan':'TJ','Tanzania':'TZ','Togo':'TG','Trinidad-And-Tobago':'TT','Trinidad And Tobago':'TT',
+  'Turkmenistan':'TM','Uganda':'UG','Yemen':'YE','Zambia':'ZM','Zimbabwe':'ZW',
   'CONCACAF':'🌎','Concacaf':'🌎',
 };
 
 // Cache pt lookup case-insensitive (cheile mapei lowercased o singură dată).
 var _PM_FLAG_LC = null;
-// Sub-naționale UK — api-sports servește drapele SVG dedicate (gb-eng/gb-sct/gb-wls).
-var PM_FLAG_ISO_SPECIAL = { 'england':'gb-eng', 'scotland':'gb-sct', 'wales':'gb-wls' };
+// Sub-naționale UK — api-sports servește drapele SVG dedicate (gb-eng/gb-sct/gb-wls/gb-nir).
+var PM_FLAG_ISO_SPECIAL = { 'england':'gb-eng', 'scotland':'gb-sct', 'wales':'gb-wls', 'northern-ireland':'gb-nir', 'northern ireland':'gb-nir' };
 
 // Emoji-ul „vechi" al unei valori din PM_FLAG_MAP — folosit DOAR ca fallback
 // (dacă SVG-ul cade / continente fără ISO). Aceeași logică ca înainte.
