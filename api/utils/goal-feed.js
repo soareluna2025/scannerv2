@@ -59,7 +59,7 @@ export function toEvents(st, homeId, awayId) {
 export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now = Date.now, log = () => {}, poly = null, base = BASE, socketUrl = SOCKET }) {
   let ours = [], oursAt = -Infinity, listAt = -Infinity, okAt = 0, busy = false, error = null, unfound = [];
   let left = null, limit = null, resetAt = 0;
-  let ws = null, ready = false, max = 25, wsTry = 0, wsNext = 0, heard = 0;
+  let ws = null, ready = false, chError = null, max = 25, wsTry = 0, wsNext = 0, heard = 0;
   const games = new Map(), byGoal = new Map(), subs = new Set(), denied = new Map();   // games: codul nostru -> starea
 
   const playing = g => g.st && g.st.period !== 'FINISHED';
@@ -86,8 +86,8 @@ export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now
     if (old && (st.clockAt < old.clockAt)) return;                        // citire mai veche decât ce avem
     if (st.period === 'FINISHED' && !((old?.elapsed ?? st.elapsed) >= 85)) return;   // „final” trimis din greșeală în timpul meciului
     if (Number.isNaN(st.clockAt) && old) st.clockAt = old.clockAt;
-    for (const k of ['cards', 'goals', 'stats']) if (!st[k]) st[k] = old?.[k] ?? null;   // lista nu le are: rămân cele de pe canal
-    if (x.statistics) g.statsAt = now();
+    for (const k of ['cards', 'goals', 'stats']) if (!st[k] || (k === 'stats' && !st[k].length)) st[k] = old?.[k] ?? null;   // lista nu le are: rămân cele de pe canal
+    if (x.statistics?.length) g.statsAt = now();
     if (old && old.home + old.away !== st.home + st.away) { g.goalAt = now(); g.rise = st.home + st.away > old.home + old.away; }
     if (st.period === 'FINISHED') { g.finalAt = now(); g.after = old?.period; if (st.elapsed === null) st.elapsed = old?.elapsed ?? 90; }
     g.st = st; g.at = now(); g.gone = 0;
@@ -135,19 +135,19 @@ export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now
   function drop(id) { subs.delete(id); if (ready) send({ type: 'unsubscribe', resource: 'match', matchId: id }); }
   function shut() { const s = ws; ws = null; ready = false; subs.clear(); if (s) { try { s.close(); } catch { /* deja închis */ } } }
   function open() {
-    const s = ws = new Socket(socketUrl); heard = now();
+    const s = ws = new Socket(socketUrl, { headers: { Authorization: 'Bearer ' + key() } }); heard = now();   // fără antet, canalul nu se deschide
     wsNext = now() + Math.min(5_000 * 2 ** wsTry++, 5 * MIN);
     s.on('open', () => { if (ws === s) send({ type: 'auth', apiKey: key() }); });
     s.on('message', raw => {
       if (ws !== s) return;
       let m; try { m = JSON.parse(String(raw)); } catch { return; }
-      if (m.type === 'auth_success') { ready = true; wsTry = 0; heard = now(); if (m.data?.maxSubscriptions > 0) max = m.data.maxSubscriptions; log(`GOAL: canal deschis, ${max} locuri`); return channel(); }
+      if (m.type === 'auth_success') { ready = true; chError = null; wsTry = 0; heard = now(); if (m.data?.maxSubscriptions > 0) max = m.data.maxSubscriptions; log(`GOAL: canal deschis, ${max} locuri`); return channel(); }
       if (m.type === 'match_update') { const g = byGoal.get(String(m.data?.id)); if (g) apply(g, m.data, true); return; }
       if (m.type === 'subscribe_response' && m.success === false) { const id = String(m.data?.matchId ?? ''); subs.delete(id); denied.set(id, now() + 10 * MIN); return; }
-      if (m.type === 'error') { log(`GOAL canal: ${m.error?.code || 'eroare'}`); if (!ready || m.error?.category === 'authentication') { wsNext = now() + 5 * MIN; shut(); } }
+      if (m.type === 'error') { chError = m.error?.code || 'eroare'; log(`GOAL canal: ${m.error?.code || 'eroare'}`); if (!ready || m.error?.category === 'authentication') { wsNext = now() + 5 * MIN; shut(); } }
     });
-    s.on('error', () => {});
-    s.on('close', () => { if (ws === s) { ws = null; ready = false; subs.clear(); } });
+    s.on('error', e => { if (ws === s) chError = String(e?.message || 'eroare').slice(0, 80); });
+    s.on('close', code => { if (ws !== s) return; if (!ready) chError ||= 'închis ' + (code ?? ''); if (chError) log('GOAL canal: ' + chError); ws = null; ready = false; subs.clear(); });
   }
 
   // Un meci dispărut din listă fără final: îl întrebăm direct, de cel mult 4 ori.
@@ -215,8 +215,29 @@ export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now
       goals: { home: st.home, away: st.away }, events: toEvents(st, f.teams.home.id, f.teams.away.id), _at: fin ? now() : g.at };   // finalul nu îmbătrânește
   }
 
+  // Finalurile unei zile (UTC), pentru meciurile fără scor la Polymarket. O zi întreagă = câteva cereri, deci se cere rar (scanner.js).
+  async function finals(day, fixtures) {
+    const rows = [];
+    for (let off = 0, page = 0; page < 6; page++, off += 500) {
+      const list = await get(`/results/date/${day}?limit=500&offset=${off}`);
+      if (!Array.isArray(list) || !list.length || (rows.length && String(list[0].id) === String(rows[0].x.id))) break;
+      for (const x of list) { const t = time(x.kickoffUtc); rows.push({ x, home: x.homeTeamName ?? x.homeTeam?.name, away: x.awayTeamName ?? x.awayTeam?.name, league: x.leagueName || '', kickoff_utc: Number.isNaN(t) ? null : new Date(t).toISOString() }); }
+      if (list.length < 100) break;
+      off += list.length - 500;
+    }
+    const out = new Map();
+    for (const f of fixtures) {
+      const x = findMatch(f, rows)?.x; if (!x) continue;
+      const home = int(x.homeTeamScore ?? x.homeScore), away = int(x.awayTeamScore ?? x.awayScore), how = [x.matchStatus, x.status, x.match_status].join(' ');
+      if (home === null || away === null || String(x.matchPeriod ?? 'FINISHED').toUpperCase() !== 'FINISHED' || /extra|\bet\b|pen|aet|postp|canc|aband|award/i.test(how)) continue;
+      out.set(f.fixture.id, { home, away });
+    }
+    log(`GOAL finaluri ${day}: ${rows.length} în listă, ${out.size} din ${fixtures.length} găsite`);
+    return out;
+  }
+
   return {
-    work,
+    work, finals,
     // Lista live, ca răspunsul /fixtures?live=all. Aruncă dacă GOAL chiar nu merge: scannerul scrie motivul, nu „0 meciuri”.
     live() {
       if (!key()) throw new Error('GOAL API: cheia nu e pe server');
@@ -231,7 +252,7 @@ export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now
       const s = readStats(g.st.stats, g.st.elapsed);
       return s && { ...s, at: g.st.period === 'HALF_TIME' ? g.at : g.statsAt };   // la pauză cifrele stau pe loc
     },
-    status: () => ({ key: !!key(), left, limit, error, channel: ready, on_channel: subs.size, linked: [...games.values()].filter(g => playing(g) && fresh(g)).length,
+    status: () => ({ key: !!key(), left, limit, error, channel: ready, channel_error: ready ? null : chError, on_channel: subs.size, linked: [...games.values()].filter(g => playing(g) && fresh(g)).length,
       ok_s: okAt ? Math.round((now() - okAt) / 1000) : null, poly: poly?.status() || null, missing: unfound.map(f => `${f.teams.home.name} - ${f.teams.away.name}`) }),
     stop() { poly?.stop(); shut(); games.clear(); byGoal.clear(); denied.clear(); ours = []; unfound = []; oursAt = listAt = -Infinity; error = null; },
   };

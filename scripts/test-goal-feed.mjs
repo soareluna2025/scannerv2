@@ -16,7 +16,7 @@ const STATS = [{ type: 'Corners', home: '1', away: '0' }, { type: 'On Target', h
 function rig(fixtures, { slots = 25, left = 995 } = {}) {
   const r = { t: T0, list: [], calls: [], sockets: [], left, one: {}, fail: null };
   class Socket extends EventEmitter {
-    constructor() { super(); this.sent = []; r.sockets.push(this); queueMicrotask(() => this.emit('open')); }
+    constructor(url, o) { super(); r.auth = o?.headers?.Authorization; this.sent = []; r.sockets.push(this); queueMicrotask(() => this.emit('open')); }
     send(s) { const m = JSON.parse(s); this.sent.push(m); if (m.type === 'auth') queueMicrotask(() => this.msg({ type: 'auth_success', data: { maxSubscriptions: slots } })); }
     msg(m) { this.emit('message', JSON.stringify(m)); }
     close() { this.closed = true; this.emit('close'); }
@@ -76,6 +76,19 @@ test('pornit la pauză: cifrele se cer o singură dată, iar media nu mai lipse�
   for (let i = 1; i < 20; i++) await r.at(T0 + 50 * M + i * 15_000);
   assert.deepEqual({ ...r.feed.stats(1), at: 0 }, { onTarget: 2, shots: 3, corners: 1, at: 0 }); assert.ok(r.t - r.feed.stats(1).at < 180_000);
   assert.equal(r.calls.filter(u => u.endsWith('/statistics')).length, 1);
+});
+test('canalul cere antetul cu cheia; un pachet fără cifre nu le șterge pe cele bune; de ce nu merge se vede în admin', async () => {
+  const r = rig([ours(1, 'Woking', 'Yeovil Town')]);
+  r.list = [rest('a', 'Woking', 'Yeovil', 0, 0, 3, T0 + 3 * M)]; await r.at(T0 + 3 * M); await r.at(T0 + 3 * M + 2000); assert.equal(r.auth, 'Bearer k');
+  r.t = T0 + 4 * M; r.ws().msg({ type: 'match_update', data: push('a', 0, 0, 4, r.t, { statistics: STATS }) });
+  r.t = T0 + 5 * M; r.ws().msg({ type: 'match_update', data: push('a', 0, 0, 5, r.t) }); assert.equal(r.feed.stats(1).onTarget, 2); assert.equal(r.feed.stats(1).at, T0 + 4 * M);
+  r.ws().close(); await r.at(T0 + 5 * M + 30_000); r.ws().emit('error', new Error('Unexpected server response: 401')); r.ws().emit('close', 1006);
+  assert.match(r.feed.status().channel_error, /401/);
+});
+test('finalurile unei zile, pentru meciurile fără scor la Polymarket', async () => {
+  const f = ours(1, 'Woking', 'Yeovil Town'), r = rig([]), done = { ...rest('a', 'Woking', 'Yeovil', 2, 1, 90, T0, 'FINISHED') };
+  r.one['2026-12-28?limit=500&offset=0'] = [done]; assert.deepEqual((await r.feed.finals('2026-12-28', [f])).get(1), { home: 2, away: 1 }); assert.equal(r.calls.length, 1);
+  r.one['2026-12-28?limit=500&offset=0'] = [{ ...done, matchStatus: 'After ET' }]; assert.equal((await r.feed.finals('2026-12-28', [f])).size, 0);
 });
 test('golul scos de VAR se întoarce la 0–0', async () => {
   const r = rig([ours(1, 'Woking', 'Yeovil Town')]);

@@ -68,28 +68,42 @@ global.goalByIds = async ids => {
 };
 // Meciurile jucate cât n-am avut date (sau pe care GOAL nu le-a găsit): scorul final de la Polymarket, ca să intre în λ v2 și să se închidă la bot.
 const _finalAsk = new Map();
+let _finalDayAt = 0;
 async function catchUpFinals() {
   if (!await goalOn()) return;
   const t = Date.now(), list = (await polymarketBetween('40 hours', '-105 minutes'))
     .filter(m => !goalFeed.byIds([m.fixture.id]).length && t >= (_finalAsk.get(m.fixture.id) || 0)).slice(0, 40);
   let saved = 0;
+  const save = async (m, s, from) => {
+    const done = { ...m, fixture: { ...m.fixture, status: { short: 'FT', elapsed: 90 } }, goals: s };
+    await saveFormStats(done);
+    await freshenFixtureFinal(done, m.fixture.id, 'FT');
+    await resolveOutcome(m.fixture.id, s.home + s.away >= 2 ? 'WIN' : 'LOSS', s.home, s.away);
+    saved++; log(`final ${from}: ${m.teams.home.name} ${s.home}-${s.away} ${m.teams.away.name}`);
+  };
+  const none = [];   // Polymarket nu ține scorul la toate meciurile: restul se cer de la GOAL
   for (let i = 0; i < list.length; i += 5) await Promise.all(list.slice(i, i + 5).map(async ({ _pm, ...m }) => {
     _finalAsk.set(m.fixture.id, t + 10 * 60_000);
     try {
       const s = await poly.final(_pm.slug, _pm.swap, Date.parse(m.fixture.date));
-      if (!s) return;
-      const done = { ...m, fixture: { ...m.fixture, status: { short: 'FT', elapsed: 90 } }, goals: s };
-      await saveFormStats(done);
-      await freshenFixtureFinal(done, m.fixture.id, 'FT');
-      await resolveOutcome(m.fixture.id, s.home + s.away >= 2 ? 'WIN' : 'LOSS', s.home, s.away);
-      saved++; log(`final Polymarket: ${m.teams.home.name} ${s.home}-${s.away} ${m.teams.away.name}`);
+      if (s) await save(m, s, 'Polymarket'); else none.push(m);
     } catch (e) { log(`final Polymarket ${m.fixture.id}: ${e.message}`); }
   }));
+  const late = none.filter(m => t - Date.parse(m.fixture.date) > 135 * 60_000);
+  if (late.length && t - _finalDayAt > 45 * 60_000) {
+    _finalDayAt = t;
+    try {
+      for (const day of new Set(late.map(m => m.fixture.date.slice(0, 10)))) {
+        const mine = late.filter(m => m.fixture.date.startsWith(day)), got = await goalFeed.finals(day, mine);
+        for (const m of mine) if (got.has(m.fixture.id)) await save(m, got.get(m.fixture.id), 'GOAL');
+      }
+    } catch (e) { log(`finaluri GOAL: ${e.message}`); }
+  }
   if (_finalAsk.size > 500) _finalAsk.clear();
-  if (list.length) log(`finaluri Polymarket: ${saved} din ${list.length}`);
+  if (list.length) log(`finaluri: ${saved} din ${list.length}`);
 }
 export const goalStatus = () => goalFeed.status();
-export function goalReset() { _goalKeyAt = 0; _finalAsk.clear(); goalFeed.stop(); global.liveAction?.clear(); global._emptyLiveStreak = 99; }   // schimbarea sursei: nimic din cea veche nu rămâne
+export function goalReset() { _goalKeyAt = 0; _finalAsk.clear(); _finalDayAt = 0; goalFeed.stop(); global.liveAction?.clear(); global._emptyLiveStreak = 99; }   // schimbarea sursei: nimic din cea veche nu rămâne
 async function readLive() {
   if (!await goalOn()) return fetchWithRetry('/fixtures?live=all');
   goalFeed.work().catch(e => log(`GOAL: ${e.message}`));   // în fundal: o cerere lentă nu ține scannerul pe loc
