@@ -439,20 +439,20 @@ function buildLiveLeagueRow(group){
 // Media de actiune (m._act, calculata de scanner): meciul pe care l-ar lua botul dupa medie, la medii egale dupa λ.
 // Doar dintre cele de pe Polymarket, 0-0, in joc sau la pauza (botul cumpara si la pauza din 27.12.2026) si fara cartonas rosu. Pretul si minutul maxim le stie doar botul.
 var _actTop=null;
-function actTopId(ms){
-  var links=window._pmLinks||{},best=null;
+function actTopIds(ms,n){   // primele n, in ordinea in care le-ar lua botul
+  var links=window._pmLinks||{},all=[];
   (ms||[]).forEach(function(m){
     var f=m.fixture||{},g=m.goals||{},s=f.status&&f.status.short;
     if(!m._act||!links[f.id]||(g.home||0)+(g.away||0)>0||(s!=='1H'&&s!=='HT'&&s!=='2H'))return;
     if((m.events||[]).some(function(e){return e.type==='Card'&&/Red|Second Yellow/.test(e.detail||'');}))return;
-    var x={id:f.id,a:m._act.average,l:_lamV2Total(f.id)||0};
-    if(!best||x.a>best.a||(x.a===best.a&&x.l>best.l))best=x;
+    all.push({id:f.id,a:m._act.average,l:_lamV2Total(f.id)||0});
   });
-  return best&&best.id;
+  return all.sort(function(x,y){return y.a-x.a||y.l-x.l;}).slice(0,n).map(function(x){return x.id;});
 }
-function liveCard(m,bot){
+function actTopId(ms){return actTopIds(ms,1)[0]||null;}
+function liveCard(m,bot,rank){   // rank = locul dupa medie (1-3), doar in PolyMarket
   var f=m.fixture.id,on=isFav(f);
-  return lvCardHtml(m,'<button type="button" class="star-btn'+(on?' active':'')+'" aria-label="Preferate" onclick="event.stopPropagation();toggleFav('+f+',this)">'+(on?'⭐':'☆')+'</button>',bot,true,f===_actTop);
+  return lvCardHtml(m,'<button type="button" class="star-btn'+(on?' active':'')+'" aria-label="Preferate" onclick="event.stopPropagation();toggleFav('+f+',this)">'+(on?'⭐':'☆')+'</button>',bot,true,rank||(rank==null&&f===_actTop));
 }
 
 // Toggle expand/collapse + persistă în localStorage ('0'=expanded, altfel colasat).
@@ -571,8 +571,7 @@ function renderPoly(){
       +'<button class="btn-connect" style="margin-top:14px" onclick="connect()">CONECTARE</button></div>';
     return;
   }
-  _actTop=actTopId(ST.ms);
-  var links=window._pmLinks||{};
+  var links=window._pmLinks||{},top3=actTopIds(ST.ms,3);   // cele mai bune trei medii sunt verzi (Vlad, 28.12.2026)
   var ms=ST.ms.filter(function(m){var f=m.fixture&&m.fixture.id;return f&&links[f];});
   if(!ms.length){
     list.innerHTML='<div class="empty"><div class="empty-icon">🎯</div><div class="empty-t">Niciun meci</div><div class="empty-s">Acum nu există meciuri live cu etichetă Polymarket</div></div>';
@@ -580,7 +579,7 @@ function renderPoly(){
   }
   ms.sort(function(a,b){return new Date((b.fixture&&b.fixture.date)||0)-new Date((a.fixture&&a.fixture.date)||0);});   // ca în LIVE: cel mai recent început sus
   var html='<div class="lv-h"><b>'+ms.length+(ms.length===1?' meci live':' meciuri live')+'</b><small>pe Polymarket</small></div>';
-  ms.forEach(function(m){html+=liveCard(m,true);});
+  ms.forEach(function(m){html+=liveCard(m,true,top3.indexOf(m.fixture.id)+1);});
   var pg=document.getElementById('page');var sy=pg?pg.scrollTop:0;
   list.innerHTML=html;
   if(pg)pg.scrollTop=sy;

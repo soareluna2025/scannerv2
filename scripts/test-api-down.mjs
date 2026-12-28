@@ -53,7 +53,7 @@ test('ecranul Live', async () => {
   const cut = (a, b) => { const i = u.indexOf(a); assert.ok(i >= 0, a); return u.slice(i, u.indexOf(b, i)); };
   const el = {}, get = id => (el[id] ||= { style: {}, classList: { contains: () => false }, className: '', textContent: '', innerHTML: '' });
   const run = async resp => {
-    const c = { ST: { ms: [], score: 'all', connected: false }, document: { getElementById: get }, navigator: { onLine: true }, console: { error() {} }, _staleMark: false, _ws: null, actTopId: () => 0,
+    const c = { ST: { ms: [], score: 'all', connected: false }, document: { getElementById: get }, navigator: { onLine: true }, console: { error() {} }, _staleMark: false, _ws: null, actTopId: () => 0, actTopIds: () => [],
       fetch: async () => resp, calcScore: () => ({}), _ignoreEmpty: () => false, trackWR() {}, genUpdateBadge() {}, mdSyncLive() {}, updateStats() {} };
     vm.createContext(c);
     vm.runInContext(cut('var _linkUp=', 'setInterval(function(){if(ST.connected)') + cut('async function loadLive(cb)', '// ── STATS UPDATE') + cut('function renderMatches(){', '  // GRUPARE PE COMPETI') + '}\n' + cut('function htmlEsc', '\n'), c);
