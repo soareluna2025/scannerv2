@@ -1,6 +1,6 @@
 # TODO VIITOR — ce avem de făcut (AlohaScan + Aloha-Bot)
 
-> Ultima actualizare: 28.12.2026, 12:45. Pointer în `CLAUDE.md`.
+> Ultima actualizare: 28.12.2026, 12:50. Pointer în `CLAUDE.md`.
 > **Reguli (Vlad, 27.12.2026):** (1) la începutul fiecărei sesiuni Claude citește fișierul și îi amintește lui Vlad ce e scadent sau întârziat;
 > (2) ce propunem și rămâne de făcut se notează aici; (3) ce s-a făcut SE ȘTERGE de aici (istoricul rămâne în `SESSION_CONTEXT.txt`).
 > Nimic de aici nu intră în producție fără acordul lui Vlad.
@@ -15,7 +15,7 @@
 - **29.12, după prânz — „măsoară regulile”:** pe `polymarket_price_history` (Over 0.5, minut cu minut), pe meciurile jucate: limita de 88¢, limita de minut, cumpărarea la pauză, un preț minim.
   Atenție: prețul salvat e cel „observat”, nu sigur best ask (de comparat cu ce a plătit botul); piețele cu volum mic se scot; minutul real se ia din `live_stats`, nu din ora de start; doar meciuri 0–0 la momentul cumpărării, cu scorul final din `fixtures_history`.
 - **Înainte de alimentarea botului — de decis de Vlad:** limita de minut (80 la 27.12), miza (pe tot soldul), eventual un preț minim de cumpărare. Botul are doar preț maxim, deci la 0–0 poate cumpăra târziu un meci ieftin.
-- **λ v2 și în calculele interne — de discutat cu Vlad:** testul pe viitor e făcut și câștigat (28.12, secțiunea 2b). Atinge cod intangibil, deci doar cu decizia lui explicită, câte o schimbare pe rând, măsurată.
+- **DE INSTALAT: λ v2 în calculele interne (decizia lui Vlad, 28.12.2026, după testul câștigat, secțiunea 2b).** Azi e doar pe cartonașe și în ecranul meciului; scorul de încredere și probabilitățile din `predictions` merg încă pe λ clasic. Pași: (1) plan cu locurile exacte care folosesc λ clasic, arătat lui Vlad; (2) pe ramură, câte o schimbare pe rând, măsurată înainte/după; (3) pe `main` doar cu acordul lui. Formulele intangibile din `CLAUDE.md` nu se ating fără acordul lui pe fiecare.
 - **`fixtures` rămâne „NS” după final:** 2.760 de meciuri jucate, legate de Polymarket, sunt NS în `fixtures` și FT în `fixtures_history` (27.12). `freshenFixtureFinal` din `scanner.js` ar trebui să scrie finalul: de aflat ce îl oprește sau îl suprascrie.
 - **De confirmat cu o poză de la Vlad:** sigla Amal Tiznit, steagul Irlandei de Nord (Pre-meci), cartonașele botului pe laptop.
 - **Nehotărâte, doar dacă vrea Vlad:** „fără medie, nu cumpără”; ce face botul când are un singur meci potrivit; potrivirea numelor pe care MoviOdds le scrie altfel.
