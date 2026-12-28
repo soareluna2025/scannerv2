@@ -1,7 +1,7 @@
 // api/utils/fetch-api.js — cererile spre API-Football, prin poarta cu priorități (api-gate.js)
 import { noteCall, noteFail, noteApiErrors } from './api-watch.js';
 import { guardUrl } from './blacklist.js';
-import { gate, noteHeaders, noteLimited, noteDayOver, dayOver } from './api-gate.js';
+import { gate, noteHeaders, noteLimited, noteDayOver } from './api-gate.js';
 
 const BASE = 'https://v3.football.api-sports.io';
 
@@ -12,12 +12,6 @@ function apiKey() {
 }
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
-// Cota zilei e gata: același răspuns pe care l-ar da API-ul, fără drum până la el și fără stat la coadă.
-const DAY_OVER = { requests: 'You have reached the request limit for the day' };
-function dayOverReply() {
-  noteApiErrors(DAY_OVER);
-  return { ok: true, status: 200, headers: new Headers(), json: async () => ({ errors: DAY_OVER, results: 0, response: [] }) };
-}
 export const hasErrors = e => !!e && (Array.isArray(e) ? e.length > 0 : typeof e === 'object' ? Object.keys(e).length > 0 : true);
 
 /**
@@ -38,7 +32,6 @@ export async function fetchApiFootball(url, options = {}) {
   for (let attempt = 0; ; attempt++) {
     try {
       await gate(prio, stop);
-      if (prio === 1 && dayOver()) return dayOverReply();
       const res = await fetch(fullUrl, { ...opt, headers });
       noteHeaders(res.headers);
       let limited = res.status === 429, data;

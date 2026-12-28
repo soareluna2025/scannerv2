@@ -9,7 +9,7 @@
 // scan.js rămâne neschimbat (disponibil manual la /api/cron/scan).
 
 import { query } from '../db.js';
-import { gate, noteHeaders, noteLimited, noteDayOver, noteDayOk } from '../utils/api-gate.js';
+import { gate, noteHeaders, noteLimited } from '../utils/api-gate.js';
 import { warnCatch } from '../utils/warn.js';
 import { logPrediction } from '../log-prediction.js';
 import { ALLOWED_LEAGUE_IDS } from '../leagues.js';
@@ -514,8 +514,8 @@ async function scanLive10s() {
   if (!FOOTBALL_KEY) return;
   _scanCounter++;
   try {
-    const rawAll = await fetchWithRetry('/fixtures?live=all').catch(e => { noteLiveFail(e.message); if (/"requests"/.test(e.message)) noteDayOver(); throw e; });
-    noteLiveOk(); noteDayOk();
+    const rawAll = await fetchWithRetry('/fixtures?live=all').catch(e => { noteLiveFail(e.message); throw e; });
+    noteLiveOk();
     const raw = rawAll.filter(m => isAllowedMatch(m, ALLOWED_LEAGUE_IDS));
     log(`live10s: ${rawAll.length} din API → ${raw.length} după filtrare`);
 

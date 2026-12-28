@@ -2,23 +2,12 @@ import { calcPoisson6x6 } from './calc-utils.js';
 import { predictAllMarkets, predictLiveMarketsV2 } from './ml-predict.js';
 import { query } from './db.js';
 import { logPrediction } from './log-prediction.js';
-import { fetchApiFootball, hasErrors } from './utils/fetch-api.js';
+import { fetchApiFootball } from './utils/fetch-api.js';
 import { getWeight } from './weights.js';
 import { timingBody } from './utils/goal-timing-sql.js';
 import { seasonForDate } from './utils/season.js';
 import { fetchAndStoreInjuries } from './utils/injuries.js';
 import { calibrateGg } from './utils/gg-calibration.js';
-
-// Analiza nu stă după API-Football: dacă nu răspunde în 4 secunde, mergem pe ce e în bază, iar cererea iese din coadă.
-const API_WAIT_MS = 4_000;
-async function apiSoon(path) {
-  let late = false, timer;
-  const call = fetchApiFootball(path, { stop: () => late });
-  call.catch(() => {});
-  try {
-    return await Promise.race([call, new Promise((_, no) => { timer = setTimeout(() => { late = true; no(new Error('API-Football nu a răspuns la timp')); }, API_WAIT_MS); })]);
-  } finally { clearTimeout(timer); }
-}
 
 const PRE_MATCH_STATUSES = new Set(['NS']);
 const LIVE_STATUSES = new Set(['1H','HT','2H','ET','BT','P','LIVE','INT']);
@@ -922,9 +911,8 @@ async function getInjuries(fixtureId) {
   if (c && Date.now() - c.ts < INJURIES_TTL) return c.data;
 
   try {
-    const r = await apiSoon(`/injuries?fixture=${fid}`);
+    const r = await fetchApiFootball(`/injuries?fixture=${fid}`);
     const data = await r.json();
-    if (hasErrors(data.errors)) return await getInjuriesFromDB(fid);   // refuz: din bază, fără a-l ține minte ca „niciun accidentat”
     const list = data.response || [];
     const mapped = list
       .map(item => {
@@ -1307,13 +1295,10 @@ export default async function handler(req, res) {
     const needAForm = !havePred && sbAForm.length  < 3;
     const needH2H   = !havePred && sbH2H.length    < 3;
 
-    // API-ul lipsește când chiar era nevoie de el → arătăm analiza, dar NU o salvăm (predicție, calibrare) și nu o ținem în cache.
-    let _apiMiss = false;
-    const fromApi = path => apiSoon(path).then(r => r.json()).then(d => { if (hasErrors(d.errors)) _apiMiss = true; return d; }, () => { _apiMiss = true; return null; });
     const [apiFbHForm, apiFbAForm, apiFbH2H, injuredScores] = await Promise.all([
-      needHForm ? fromApi(`/fixtures?team=${h}&last=20&status=FT`) : null,
-      needAForm ? fromApi(`/fixtures?team=${a}&last=20&status=FT`) : null,
-      needH2H   ? fromApi(`/fixtures/headtohead?h2h=${h}-${a}&last=10`) : null,
+      needHForm ? fetchApiFootball(`/fixtures?team=${h}&last=20&status=FT`).then(r => r.json()) : null,
+      needAForm ? fetchApiFootball(`/fixtures?team=${a}&last=20&status=FT`).then(r => r.json()) : null,
+      needH2H   ? fetchApiFootball(`/fixtures/headtohead?h2h=${h}-${a}&last=10`).then(r => r.json()) : null,
       getInjuredPlayerScores(injuries, hId, aId),
     ]);
 
@@ -2002,7 +1987,7 @@ export default async function handler(req, res) {
     } catch (_) { /* ML live indisponibil → fără secțiune live */ }
 
     // Fire-and-forget: colectare injuries + prediction save + pre_match snapshot
-    if (fid && !_viewOnly && !_apiMiss) {
+    if (fid && !_viewOnly) {
       fetchAndStoreInjuries(Number(fid));
 
       // Pre-match snapshot for back-testing (only when not live)
@@ -2192,7 +2177,7 @@ export default async function handler(req, res) {
     if (enrichCache.size > 200) {
       [...enrichCache.keys()].slice(0, 100).forEach(k => enrichCache.delete(k));
     }
-    if (!_apiMiss) enrichCache.set(cacheKey, { data: payload, ts: Date.now() });
+    enrichCache.set(cacheKey, { data: payload, ts: Date.now() });
     if (_isLiveReq) console.log(`[enrich] fid=${fid || '-'} MISS total=${Date.now() - _tEnrich}ms live=${!!_isLiveReq}`);
 
     res.status(200).json(payload);
