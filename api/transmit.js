@@ -2,12 +2,12 @@ import { readFile } from 'fs/promises';
 import { query } from './db.js';
 import { fetchApiFootball } from './utils/fetch-api.js';
 import { goalOnNow } from './utils/api-switch.js';
-import { hasOver05 } from './polymarket-prices.js';
-import { createTransmitter, HAND_MS } from './utils/transmit-core.js';
+import { over05 } from './polymarket-prices.js';
+import { createTransmitter, HAND_MS, ROTATE_MS } from './utils/transmit-core.js';
 
 // GET (public) -> starea transmisiilor; POST {fixture_ids} / DELETE ?fixture_id -> protejate in server.js (x-api-key).
 const PICKS = new URL('../public/daily_picks.json', import.meta.url);
-// Aceeasi lista "risc 0-0" pe care o citeste frontend-ul; ligile cu risc le opreste „Fara risc 0-0”, cupele „Fara cupe”.
+// Aceeasi lista "risc 0-0" pe care o citeste frontend-ul; aici doar pentru cartonasele verzi din PolyMarket.
 const RISK = new URL('../public/over05_exclusions.json', import.meta.url);
 const readJson = async url => JSON.parse(await readFile(url, 'utf8'));
 
@@ -21,7 +21,7 @@ const transmitter = createTransmitter({
     const v = Number(r?.lam);
     return v > 0 ? Math.round(v * 100) / 100 : null;   // λ v2, ca pe cartonaș
   },
-  hasMarket: hasOver05,
+  priceOf: over05,
   onTop: ids => { global.botTop = new Map(ids.map((id, i) => [id, i + 1])); },   // cartonasele verzi din PolyMarket
   onMinute: minute => { global.botMinute = minute; },   // sliderul din bot: pana atunci cere scannerul suturi si cornere la MoviOdds
   onPolymarket: async id => (await query('SELECT 1 FROM polymarket_links WHERE fixture_id=$1', [id])).rows.length > 0,
@@ -48,26 +48,23 @@ export function startTransmitter() {
   transmitter.sync();
   setInterval(() => transmitter.sync(), 10_000);
   setTimeout(() => transmitter.rotate(), 30_000);
-  setInterval(() => transmitter.rotate(), 60_000);   // cerut de Vlad: din 60 in 60 de secunde, la bot raman doar primele trei
+  setInterval(() => transmitter.rotate(), ROTATE_MS);   // cerut de Vlad: din 60 in 60 de secunde, la bot raman doar primele trei
 }
 
 export default async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       res.setHeader('Cache-Control', 'no-store');
-      // ?min=3.1&no_cups=0&no_risk=1 -> ce s-ar schimba cu acest prag (nu modifica nimic)
-      if (req.query?.min) return res.status(200).json({ ok: true, plan: await transmitter.planFilter({ min: req.query.min, noCups: req.query.no_cups === '1', noRisk: req.query.no_risk == null ? undefined : req.query.no_risk === '1' }) });
       const filter = await transmitter.getFilter();
-      return res.status(200).json({ configured: transmitter.configured(), auto: await transmitter.getAuto(), min_lambda: filter.min, no_cups: filter.noCups, no_risk: filter.noRisk, matches: await transmitter.list() });
+      return res.status(200).json({ configured: transmitter.configured(), auto: await transmitter.getAuto(), min_lambda: filter.min, no_cups: filter.noCups, no_risk: filter.noRisk, ...(({ minute, buy, nextIn }) => ({ last_minute: minute, buy_cents: buy, next_in: nextIn }))(transmitter.rules()), matches: await transmitter.list() });
     }
     if (req.method === 'POST' && typeof req.body?.auto === 'boolean') {
       const auto = await transmitter.setAuto(req.body.auto);
-      transmitter.sync();
+      transmitter.rotate();
       return res.status(200).json({ ok: true, auto });
     }
     if (req.method === 'POST' && req.body?.filter) {
-      const out = await transmitter.setFilter({ min: req.body.filter.min, noCups: req.body.filter.no_cups, noRisk: req.body.filter.no_risk });
-      transmitter.sync();
+      const out = await transmitter.setFilter({ min: Number(req.body.filter.min), noCups: req.body.filter.no_cups, noRisk: req.body.filter.no_risk });
       return res.status(200).json({ ok: true, ...out });
     }
     // Meci deja început, trimis de pe cartonașul live.
@@ -97,9 +94,9 @@ export default async function handler(req, res) {
     if (req.method === 'DELETE') {
       const fid = parseInt(req.query?.fixture_id, 10);
       if (!fid) return res.status(400).json({ ok: false, error: 'fixture_id obligatoriu' });
-      const removed = await transmitter.remove(fid);
-      setTimeout(() => transmitter.rotate(), HAND_MS + 500);   // recalculat: se intoarce daca e bun
+      const removed = req.query.bot === '1' ? await transmitter.withdraw(fid) : await transmitter.remove(fid);
       transmitter.sync();
+      transmitter.rotate();   // urmatorul ii ia locul imediat
       return res.status(200).json({ ok: true, removed });
     }
     res.setHeader('Allow', 'GET, POST, DELETE');

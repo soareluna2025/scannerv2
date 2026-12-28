@@ -1237,10 +1237,9 @@ CREATE TABLE IF NOT EXISTS transmit_matches (
   last_error  TEXT,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   hidden      BOOLEAN NOT NULL DEFAULT FALSE,
-  bot         BOOLEAN,                          -- TRUE = printre cele trei de la bot, FALSE = ales, asteapta (NULL = vechi)
-  manual      BOOLEAN                           -- trimis de mana (NULL = vechi); pragul automatului nu il atinge
+  bot         BOOLEAN                           -- TRUE = trebuie sa fie la bot, FALSE = ales, asteapta (NULL = vechi)
 );
--- Setarile automatului (pragul se alege din Ponturi)
+-- Automat / Manual + filtrele containerului Toate din Ponturi
 CREATE TABLE IF NOT EXISTS transmit_settings (
   id INTEGER PRIMARY KEY CHECK (id = 1), auto BOOLEAN NOT NULL DEFAULT FALSE,
   min_lambda NUMERIC NOT NULL DEFAULT 2.9, no_cups BOOLEAN NOT NULL DEFAULT FALSE, no_risk BOOLEAN NOT NULL DEFAULT FALSE);

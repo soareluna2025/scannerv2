@@ -108,15 +108,15 @@
 #dp-mode button{height:40px;padding:0 13px;border:0;border-radius:10px;background:none;color:var(--mu2);font-family:inherit;font-size:13px;font-weight:700;cursor:pointer}
 #dp-mode button.on{background:rgba(var(--pk-a),.16);color:var(--pk);box-shadow:inset 0 0 0 1px rgba(var(--pk-a),.55)}
 #dp-page-body{padding-top:10px}
-#dp-overlay.has-sel #dp-page-body{padding-bottom:110px}
-.tx-send{position:absolute;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:6;height:54px;border:0;border-radius:16px;background:linear-gradient(135deg,var(--pk),#00c8aa);color:#00241f;font-family:inherit;font-size:16px;font-weight:800;cursor:pointer;box-shadow:0 0 0 1px rgba(0,0,0,.5),0 10px 34px rgba(0,0,0,.85),0 0 24px rgba(var(--pk-a),.3)}
-.tx-send[hidden]{display:none}
-.tx-send:disabled{opacity:.6}
+.tx-toast{position:absolute;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:6;min-height:54px;display:flex;align-items:center;gap:10px;padding:6px 6px 6px 16px;border-radius:16px;border:1px solid var(--pk);background:#092c28;color:var(--tx);font-size:14px;font-weight:700;line-height:18px;box-shadow:0 10px 34px rgba(0,0,0,.85)}
+.tx-toast[hidden]{display:none}
+.tx-toast span{flex:1;min-width:0}
+.tx-toast button{height:44px;padding:0 14px;border:0;border-radius:12px;background:none;color:var(--pk);font-family:inherit;font-size:14px;font-weight:800;cursor:pointer}
 .pk .tx-b:not(.sent){border-color:rgba(var(--pk-a),.6);color:var(--pk)}
-.pk .tx-b.on:not(.sent){background:var(--pk);border-color:var(--pk);color:#00241f}
+.pk .tx-b.on:not(.sent){background:rgba(var(--pk-a),.18)}
 @media (max-width:374px){.dp-ttl b{font-size:15px}#dp-mode button{padding:0 9px;font-size:12px}}
 
-/* Ponturi: Toate / La bot / Netrimise + lista „La bot" */
+/* Ponturi: Toate / Alese / Nealese */
 .tx-tabs{display:flex;gap:8px;margin:2px 0 12px}
 .tx-tabs button{flex:1;min-width:0;height:44px;border-radius:13px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03);color:var(--mu2);font-family:inherit;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer}
 .tx-tabs b{margin-left:3px;font-weight:800;color:#c3cde0}
@@ -143,12 +143,8 @@
 .bk-t{color:#4c8df8;font-weight:800;line-height:1;white-space:nowrap}.bk-t.lv{color:#ff4d5e}
 .bk-n{font-size:12px;font-weight:600;color:var(--mu2)}
 .pk-pr b.bk-sc{color:var(--tx);white-space:nowrap}.pk-pr b.bk-sc.z{color:#ff4d5e}
-.wc-pont.pk.bk-lv{border-color:rgba(255,77,94,.4)}
 .wc-pont.pk.bk-z{border-color:rgba(255,77,94,.55);background:linear-gradient(135deg,rgba(255,77,94,.13),rgba(255,77,94,.03))}
-.pk .tx-b.bk-d,.pk .tx-b.bk-w{border-color:rgba(255,255,255,.16);color:#a3b1cb}
-.pk .tx-b.bk-w{display:flex;align-items:center;justify-content:center}
 .bk-r{font-size:14px;font-weight:800;color:#22c55e;white-space:nowrap}.bk-r.z{font-size:18px;color:#ff4d5e}.bk-r.n{color:#f59e0b}
-.pk.off{opacity:.45}
 /* Regulile automatului: etichete cand e strans; λ + comutatoare la apasare */
 .pg{margin:0 0 8px;border-radius:14px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03)}
 .pg-t{display:flex;gap:6px;min-width:0}
@@ -168,14 +164,6 @@
 .pg button{font-family:inherit;cursor:pointer}
 .pg-h{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:0 12px 0 10px;border:0;background:none;color:#c3cde0}
 .pg-h svg{color:#5f7092;transition:transform .2s}.pg-h svg.o{transform:rotate(180deg)}
-.pg-q{margin:0 10px 10px;padding:11px 12px 12px;border-radius:13px;border:1px solid rgba(245,158,11,.45);background:rgba(245,158,11,.09)}
-.pg-q p{font-size:14px;line-height:20px;font-weight:600;color:var(--tx)}
-.pg-q p b{color:var(--pk)}.pg-q p b.w{color:#f59e0b}
-.pg-q small{display:block;margin-top:2px;font-size:12px;color:var(--mu2)}
-.pg-q>div{display:flex;gap:8px;margin-top:10px}
-.pg-q button{flex:1;height:44px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:none;color:var(--tx);font-size:14px;font-weight:800}
-.pg-q .ok{border:0;background:linear-gradient(135deg,var(--pk),#00c8aa);color:#00241f}
-.pg-q button:disabled{opacity:.5}
 @media (max-width:374px){.tx-tabs button{font-size:12px}.tl-h>span:not(.tl-z){overflow:hidden;text-overflow:ellipsis}}
 
 /* Antetul cu banner (valuri + AlohaScan), ca in Aloha-Bot. Stratul intunecat din dreapta tine starea si ora citibile. */
@@ -285,7 +273,19 @@ nav.nav .nav-dk,#dk-empty,.dk{display:none}
 .pmr-h{display:flex;align-items:baseline;gap:8px;margin:22px 4px 4px}
 .pmr-h b{font-size:16px;font-weight:800;color:var(--tx)}.pmr-h span{font-size:12px;color:var(--mu2)}
 @media (max-width:374px){.pmr-c{gap:4px;font-size:11px}.pmr-c span{padding:0 5px}.pmr-c u{margin-right:0}.pmr-s{gap:5px}.pmr-s b{font-size:16px}}
-/* La bot stau doar cele mai bune trei (28.12.2026): verzi, primele în „Alese” */
+/* Verde = e la bot */
 .wc-pont.pk.bk-top{border-color:#22c55e;box-shadow:0 0 0 1px rgba(34,197,94,.45)}
 .tl-h b.gr{color:#22c55e}
 .tl-n{padding:2px 4px 10px;font-size:13px;line-height:1.4;color:var(--mu2)}
+.tl-h b.pk{color:var(--pk)}.tl-h em i{margin-right:10px;font-style:normal;font-weight:600;color:var(--mu2)}
+.tx-n{min-width:104px;text-align:center;font-size:13px;font-weight:800;line-height:1.3;color:var(--pk)}.tx-n.g{color:#22c55e}
+.tx-n small{display:block;font-size:11px;font-weight:600;opacity:.8}
+.bk-x{position:relative;flex-shrink:0;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border-radius:9px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.04);color:#c3cde0;cursor:pointer}
+.bk-x::after{content:"";position:absolute;inset:-6px}
+.bk-m{flex-shrink:0;height:22px;display:inline-flex;align-items:center;padding:0 7px;border-radius:7px;border:1px solid rgba(var(--pk-a),.5);font-size:11px;font-weight:800;white-space:nowrap;color:var(--pk)}
+.bk-m.g{border-color:rgba(34,197,94,.55);color:#22c55e}
+.tl-d{display:flex;align-items:center;gap:10px;width:100%;min-height:58px;margin:14px 0 8px;padding:8px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03);color:var(--tx);font-family:inherit;text-align:left;cursor:pointer}
+.tl-d span{flex:1;min-width:0}.tl-d b{font-size:15px;font-weight:800}.tl-d small{display:block;margin-top:2px;font-size:12px;color:var(--mu2)}
+.tl-d em{font-style:normal;font-size:14px;font-weight:800;color:#c3cde0}.tl-d svg{color:#5f7092;transition:transform .2s}.tl-d svg.o{transform:rotate(180deg)}
+.pk-top .bk-m,.pk-top .bk-x{margin-left:auto}.pk-top .bk-m+.bk-x{margin-left:0}
+@media (max-width:374px){.tx-n{min-width:0}}

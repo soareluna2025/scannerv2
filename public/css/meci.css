@@ -25,7 +25,7 @@
 .mdx-4{display:flex;justify-content:space-between;gap:8px;margin-top:15px;padding-top:12px;border-top:1px solid rgba(255,255,255,.09)}
 .mdx-4 small{display:block;font-size:12px;color:#8fa0c4;white-space:nowrap}
 .mdx .mdx-4 b,.mdx .mdx-4 .pm-lpx{display:block;font-family:inherit;margin:3px 0 0;padding:0;border:0;background:none;font-size:19px;font-weight:800;line-height:24px;text-align:left;animation:none}
-.mdx-4 b,.mdx-4 .pm-lpx:not(.gr):not(.lo){color:var(--tx)}
+.mdx-4 b,.mdx-4 .pm-lpx:not(.gr):not(.lo):not(.ok){color:var(--tx)}
 .mdx-hero p{margin:9px 0 0;font-size:12px;line-height:16px;color:#8fa0c4}
 /* Rând cu bară */
 .mdx-b{display:grid;grid-template-columns:minmax(0,144px) minmax(40px,1fr) 46px;align-items:center;gap:10px;min-height:42px;padding:0 4px;border-bottom:1px solid rgba(255,255,255,.07);font-size:14px;font-weight:600;line-height:17px}

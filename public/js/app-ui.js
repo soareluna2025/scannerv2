@@ -438,7 +438,6 @@ function buildLiveLeagueRow(group){
 }
 // Media de actiune (m._act, calculata de scanner): meciul pe care l-ar lua botul dupa medie, la medii egale dupa λ.
 // Doar dintre cele de pe Polymarket, 0-0, in joc sau la pauza (botul cumpara si la pauza din 27.12.2026) si fara cartonas rosu. Pretul si minutul maxim le stie doar botul.
-var _actTop=null;
 function actTopIds(ms,n){   // primele n, in ordinea in care le-ar lua botul
   var links=window._pmLinks||{},all=[];
   (ms||[]).forEach(function(m){
@@ -449,10 +448,9 @@ function actTopIds(ms,n){   // primele n, in ordinea in care le-ar lua botul
   });
   return all.sort(function(x,y){return y.a-x.a||y.l-x.l;}).slice(0,n).map(function(x){return x.id;});
 }
-function actTopId(ms){return actTopIds(ms,1)[0]||null;}
-function liveCard(m,bot,rank){   // rank = locul dupa medie (1-3), doar in PolyMarket
+function liveCard(m,bot,rank){   // rank = locul dupa medie (1-3), doar in PolyMarket; in rest verde = e la bot
   var f=m.fixture.id,on=isFav(f);
-  return lvCardHtml(m,'<button type="button" class="star-btn'+(on?' active':'')+'" aria-label="Preferate" onclick="event.stopPropagation();toggleFav('+f+',this)">'+(on?'⭐':'☆')+'</button>',bot,true,rank||(rank==null&&f===_actTop));
+  return lvCardHtml(m,'<button type="button" class="star-btn'+(on?' active':'')+'" aria-label="Preferate" onclick="event.stopPropagation();toggleFav('+f+',this)">'+(on?'⭐':'☆')+'</button>',bot,true,rank||(rank==null&&!!window.txm&&txm.atBot(f)));
 }
 
 // Toggle expand/collapse + persistă în localStorage ('0'=expanded, altfel colasat).
@@ -493,7 +491,6 @@ function matchStatusLabel(m){
 }
 
 function renderMatches(){
-  _actTop=actTopId(ST.ms);
   if(typeof wcRenderFeatured==='function')wcRenderFeatured();  // card featured WC sus pe LIVE
   if(typeof renderPoly==='function')renderPoly();               // tab PolyMarket (aceleași cartonașe, doar cu etichetă)
   var _tf=document.getElementById('tab-fav');
@@ -2888,7 +2885,8 @@ function _pmLiveTxt(fid,g){
 function _pmLiveCls(fid,g){
   var c=_pmLiveC(fid,g);
   if(c==null)return 'pm-lpx na';
-  // 86-99c = albastru FIX; 78-85c = verde intermitent; 77c sau sub = rosu intermitent (cardurile LIVE/Polymarket; Ponturi are regula proprie _dpPxClass)
+  if(!g)return window._buyC!=null&&c<=window._buyC?'pm-lpx ok':'pm-lpx';   // Over 0.5: verde = la pretul BUY din bot sau sub el
+  // Celelalte linii: 86-99c = albastru FIX; 78-85c = verde intermitent; 77c sau sub = rosu intermitent (cardurile LIVE/Polymarket; Ponturi are regula proprie _dpPxClass)
   return c>=86?'pm-lpx':(c>=78?'pm-lpx gr':'pm-lpx lo');
 }
 function _pmLivePx(fid,goals){

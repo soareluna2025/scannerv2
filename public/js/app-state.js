@@ -218,7 +218,7 @@ function dpOpen(){ var ov=document.getElementById('dp-overlay'); if(!ov)return; 
 var _dpPx={}, _dpPxT=null, _dpWs=null, _dpWsTok={}, _dpWsLast=0, _dpWsNext=0, _dpWsFail=0, _dpWsN=0, _dpRest=0;
 var _dpWsDiag={close:null,reason:'',err:'',opens:0,msgs:0,connectAt:0};
 var DP_WS_URL='wss://ws-subscriptions-clob.polymarket.com/ws/market';
-function _dpPxClass(c){return c==null?'dp-px na':(c<=89?'dp-px hi':'dp-px');}   // verde fix peste 89c; la 89c sau mai jos = rosu intermitent (zona de cumparare)
+function _dpPxClass(c){return c==null?'dp-px na':(window._buyC!=null&&c<=window._buyC?'dp-px':'dp-px ov');}   // verde = la pretul BUY din bot sau sub el, ca in bot; alb = peste
 function _dpWsOk(){return !!(_dpWs&&_dpWs.readyState===1&&Date.now()-_dpWsLast<25000);}
 function dpWsInfo(ev){
   if(ev&&ev.stopPropagation)ev.stopPropagation();
@@ -298,7 +298,7 @@ function _dpKo(p){return p.kickoff?Date.parse(p.kickoff):NaN;}
 function _dpCd(d){var s=Math.max(0,Math.floor(d/1000));var h=Math.floor(s/3600);var m=Math.floor(s%3600/60);s=s%60;var f=function(n){return (n<10?"0":"")+n;};return f(h)+":"+f(m)+":"+f(s);}
 function _dpTimeHtml(p){var t=_dpKo(p);if(isNaN(t))return "";var d=t-Date.now();var st="font-size:22px;font-weight:800;line-height:1;text-align:center;width:100%;";if(d<=0)return "<div style="+st+"color:#ef4444>LIVE</div>";var c=d<1800000?"#ef4444":"#3b82f6";return "<div class=dp-cd data-ko="+t+" style="+st+"color:"+c+">"+_dpCd(d)+"</div>";}
 function _dpPolyOnly(){var m=window._pmLinks||{};return _dpPicks.filter(function(q){return m[q.fixture_id];}).sort(function(a,b){return (_dpKo(a)||9e15)-(_dpKo(b)||9e15);});}   // ordine cronologica: cele care incep mai repede sunt primele
-// Cartonașul din Ponturi, folosit și la „Toate”/„Nealese”, și la „Alese” (transmit.js trimite în o ce diferă: scor, stare, buton).
+// Cartonașul din Ponturi, același în Toate, Alese și Nealese (transmit.js trimite în o ce diferă: scor, stare, buton, colț).
 // Sus ligă + steluță; mijloc echipe | procent + piață + λ; jos countdown + Polymarket | transmitere | preț live (public/css/ponturi.css).
 function dpCardHtml(p,o){
   o=o||{};var open=o.open!=null?o.open:_dpCanOpen(p)?'dpMatch('+p.fixture_id+')':'';
@@ -329,24 +329,17 @@ function dpCardHtml(p,o){
   var fv=(typeof isFav==='function')&&isFav(p.fixture_id);
   return '<div class="wc-pont pk'+(o.cls||'')+'"'+(open?' onclick="'+open+'" style="cursor:pointer"':'')+'>'
     +'<div class="pk-top">'+lg+(typeof risk00Badge==='function'?risk00Badge(p.league_id):'')
-      +'<button class="star-btn'+(fv?' active':'')+'" onclick="event.stopPropagation();toggleFavDp('+p.fixture_id+',this)">'+(fv?'⭐':'☆')+'</button></div>'
+      +(o.tag||'')+(o.corner||'<button class="star-btn'+(fv?' active':'')+'" onclick="event.stopPropagation();toggleFavDp('+p.fixture_id+',this)">'+(fv?'⭐':'☆')+'</button>')+'</div>'
     +'<div class="pk-mid"><div class="pk-teams">'+team(p.home_logo,p.home)+team(p.away_logo,p.away)+'</div>'
       +'<div class="pk-pr">'+(o.big||'<b>'+conf+'</b>')+'<small>'+_dpEsc(p.market)+lam+'</small></div></div>'
     +'<div class="pk-bot"><div class="pk-time">'+(o.time||_dpTimeHtml(p))+(o.pm!=null?o.pm:typeof _pmInline==='function'?_pmInline(p.fixture_id):'')+'</div>'
-      +(o.btn||(window.txm?txm.btn(p.fixture_id):'<span></span>'))   // selecție pentru transmitere
+      +(o.btn||'<span></span>')
       +'<div class="pk-px">'+(o.px||_dpWsDotHtml()+_dpPxHtml(p.fixture_id))+'</div></div>'
     +'</div>';
 }
 function dpRenderPage(){
-  var body=document.getElementById('dp-page-body'); if(!body)return;
-  if(!_dpPolyOnly().length){
-    if(window.txm)txm.head();
-    body.innerHTML=(window.txm?txm.tabs():'')+(window.txm&&txm.tab()==='bot'?txm.list():'<div class="empty"><div class="empty-icon">🎯</div>'
-      +'<div class="empty-t">Niciun pont de încredere azi</div></div>');
-    return;
-  }
-  var out=_dpPolyOnly().filter(function(p){return !window.txm||txm.show(p);}).map(function(p){return dpCardHtml(p);}).join('');
-  body.innerHTML=window.txm?txm.head()+txm.tabs()+(txm.tab()==='bot'?txm.list():out||'<div class="empty"><div class="empty-t">Toate meciurile sunt la bot</div></div>'):out;
+  var body=document.getElementById('dp-page-body');
+  if(body&&window.txm)body.innerHTML=txm.page();   // cele trei containere: transmit.js
 }
 loadDailyPicks();
 setInterval(loadDailyPicks, 10*60*1000);

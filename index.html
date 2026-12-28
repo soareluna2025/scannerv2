@@ -95,9 +95,10 @@
   /* Pret live Polymarket pe cardul din Ponturi: verde fix peste 89c; la 89c sau sub = rosu intermitent */
   .dp-px{align-self:center;font:800 32px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:#22c55e;letter-spacing:-.02em;min-width:64px;text-align:center;font-variant-numeric:tabular-nums}
   .dp-px.na{color:var(--mu);font-weight:600}
-  .dp-px.hi{color:#ef4444;animation:dp-blink .8s steps(2,start) infinite}
+  .dp-px.ov{color:var(--tx)}
   @keyframes dp-blink{50%{opacity:.2}}
   .pm-lpx{font:800 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:#3b82f6;text-align:center}
+  .pm-lpx.ok{color:#22c55e}
   .pm-lpx.na{color:var(--mu,#888)}
   .pm-lpx.gr{color:#22c55e;animation:dp-blink .8s steps(2,start) infinite}
   .pm-lpx.lo{color:#ef4444;animation:dp-blink .8s steps(2,start) infinite}
@@ -109,7 +110,7 @@
   .dp-ws.ok{background:#22c55e;box-shadow:0 0 4px #22c55e}
   .dp-ws.bad{background:#ef4444;box-shadow:0 0 4px #ef4444}
   @keyframes dp-ws-blink{50%{opacity:.25}}
-  @media (prefers-reduced-motion:reduce){.dp-px.hi,.dp-ws{animation:none}}
+  @media (prefers-reduced-motion:reduce){.dp-ws{animation:none}}
 </style>
 <div class="dp-ticker" id="dp-ticker" onclick="dpOpen()">
   <div class="dp-track" id="dp-track"></div>
@@ -239,8 +240,7 @@
   <div class="md-body" id="dp-page-body">
     <div class="spinner"><div class="spin"></div></div>
   </div>
-  <!-- Apare doar când e ceva selectat (txm.head din transmit.js) -->
-  <button type="button" class="tx-send" id="dp-send" onclick="txm.send()" hidden></button>
+  <div class="tx-toast" id="dp-toast" role="status" hidden></div>
 </div>
 
 <!-- ISTORIC — pagină dedicată (istoric.js) -->

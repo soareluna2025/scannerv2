@@ -45,21 +45,24 @@ async function ouTokens(slug) {
   linesCache.set(slug, { lines, at: Date.now() });
   return lines;
 }
-// Meciul are piata Over 0.5 pe Polymarket?
-export async function hasOver05(fid) {
+// Piata Over 0.5 a meciului si pretul ei exact de cumparare, in centi (null = nu se stie acum).
+export async function over05(fid) {
   const slug = (await query('SELECT slug FROM polymarket_links WHERE fixture_id=$1', [fid])).rows[0]?.slug;
-  return !!slug && !!(await ouTokens(slug))['0.5'];
+  const token = slug && (await ouTokens(slug))['0.5'];
+  if (!token) return { market: false, cents: null };
+  await askCents(token);
+  return { market: true, cents: priceCache.get(token)?.exact ?? null };
 }
 async function askCents(token) {
   const hit = priceCache.get(token);
   if (hit && Date.now() - hit.at < 4000) return hit.c;
-  let c = null;
+  let c = null, exact = null;
   try {
     const b = await j(`${CLOB}/book?token_id=${token}`);
     const asks = (b.asks || []).map(a => Number(a.price)).filter(Number.isFinite);
-    if (asks.length) c = Math.round(Math.min(...asks) * 100);
+    if (asks.length) { exact = Math.round(Math.min(...asks) * 10000) / 100; c = Math.round(exact); }
   } catch { /* ramane null */ }
-  priceCache.set(token, { c, at: Date.now() });
+  priceCache.set(token, { c, exact, at: Date.now() });
   return c;
 }
 

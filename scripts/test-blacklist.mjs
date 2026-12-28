@@ -9,7 +9,6 @@ pool.query = async sql => ({ rows: /WITH m AS/.test(sql) ? [{ t: 1386 }, { t: 13
 const { ALLOWED_LEAGUE_IDS: A, BLACKLIST_LEAGUE_IDS: B, HISTORY_LEAGUE_IDS: H } = await import('../api/leagues.js');
 const { fetchApiFootball } = await import('../api/utils/fetch-api.js');
 const { blockedTeams } = await import('../api/utils/blacklist.js');
-const { autoEligible } = await import('../api/utils/transmit-core.js');
 const { isAllowedMatch } = await import('../api/utils/league-filter.js');
 const ex = JSON.parse(readFileSync(new URL('../public/over05_exclusions.json', import.meta.url)));
 const goes = async u => { SENT.length = 0; await fetchApiFootball(u); assert.equal(SENT.length, 1, u); return SENT[0]; };
@@ -43,17 +42,7 @@ test('meciurile live din blacklist sunt aruncate', () => {
   assert.equal(isAllowedMatch(m(180), A), false);
   assert.equal(isAllowedMatch(m(40), A), true);
 });
-test('automatul: λ, „Fără cupe” și „Fără risc 0–0” opresc fiecare doar ce le ține de nume', () => {
-  const p = (league_id, lambda_total) => ({ league_id, lambda_total, kickoff: '2030-01-01T00:00:00Z' }), t = Date.now(), cups = new Set(ex.cups);
-  assert.equal(autoEligible(p(141, 3.4), t, 3.3, cups), true);    // Spania 2, risc 0-0
-  assert.equal(autoEligible(p(141, 3.2), t, 3.3, cups), false);   // λ sub prag
-  for (const c of ex.cups) assert.equal(autoEligible(p(c, 4), t, 3.3, cups), false);
-  const risk = new Set(ex.risk_leagues);
-  assert.ok(ex.risk_leagues.every(id => !cups.has(id)), 'o ligă nu e și cupă: comutatoarele rămân separate');
-  for (const l of ex.risk_leagues) assert.deepEqual([autoEligible(p(l, 4), t, 3.3, cups, null), autoEligible(p(l, 4), t, 3.3, null, risk)], [true, false]);
-  assert.equal(autoEligible(p(45, 4), t, 3.3, null, risk), true);   // cupa trece dacă doar riscul e oprit
-  assert.equal(autoEligible(p(39, 3.4), t, 3.3, cups, risk), true);
-});
+test('o ligă cu risc nu e și cupă: comutatoarele din Ponturi rămân separate', () => assert.ok(ex.risk_leagues.every(id => !ex.cups.includes(id))));
 test('orice cerere directă spre API trece și ea pe la paznic', () => {
   const walk = d => readdirSync(new URL(d, import.meta.url), { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + e.name + '/') : [d + e.name]);
   for (const f of walk('../api/').filter(f => f.endsWith('.js'))) {

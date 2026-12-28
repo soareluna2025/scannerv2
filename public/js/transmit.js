@@ -1,25 +1,25 @@
-// AlohaScan — selecție manuală în Ponturi + TRIMITE MECIURILE SELECTATE (api/transmit.js).
+// AlohaScan — Ponturi în trei containere: Toate = Alese + Nealese (api/transmit.js). Doar din Alese pleacă meciuri la bot.
+// Toate: ponturile care trec de filtre + ce e ales deja. Alese: doar ce alege Vlad. Automat: Aloha ține la bot primele trei; Manual: trimite și retrage el.
 (function(){
-var SEL={},SENT={},LIST=[],CONF=true,AUTO=false,busy=false;
-var MIN=2.9,NOCUP=false,NORISK=false,PG={open:false,plan:null,seq:0};   // pragul automatului: ce e salvat + ce se încearcă acum
-var TAB='all',OPEN={};   // tab-ul din Ponturi (all | bot | new) și zilele deschise din „La bot" (implicit: doar azi)
+var SENT={},LIST=[],CONF=true,AUTO=false,busy=0;
+var MIN=2.9,NOCUP=false,NORISK=false,LAST=null,NEXT=0;   // filtrele din Toate + minutul din bot + când se refac primele trei
+var TAB='all',PG=false,DONE=false,OPEN={},TOAST=null;
 var STT={scheduled:'programat',live:'LIVE',half_time:'pauză',finished:'terminat',interrupted:'întrerupt',postponed:'amânat',cancelled:'anulat'};
-var SY={sent:'La bot ✓',pending:'În așteptare',error:'Eroare, reîncerc',removing:'Se scoate',waiting:'Ales ✓'};
+var WHY={pret:'peste BUY','fara medie':'fără șuturi încă','fara piata':'fără piață Over 0.5','nu e pe Polymarket':'fără Polymarket','cartonase necunoscute':'cartonașe neștiute'};
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v);}catch(e){return '';}}
 function say(t){try{alert(t);}catch(e){}}
-function redraw(){
-  var ov=document.getElementById('dp-overlay');
-  if(ov&&ov.classList.contains('open')){var b=document.getElementById('dp-page-body'),y=b.scrollTop;dpRenderPage();b.scrollTop=y;}
-}
+function isOpen(){var ov=document.getElementById('dp-overlay');return !!ov&&ov.classList.contains('open');}
+function redraw(){if(isOpen()){var b=document.getElementById('dp-page-body'),y=b.scrollTop;dpRenderPage();b.scrollTop=y;}}
+function index(){SENT={};LIST.forEach(function(m){if(m.sync!=='removing')SENT[m.fixture_id]=m;});}
 function load(){
   return fetch('/api/transmit',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
-    if(!d||!d.matches)return;
-    CONF=d.configured;AUTO=d.auto===true;MIN=d.min_lambda||2.9;NOCUP=d.no_cups===true;NORISK=d.no_risk===true;LIST=d.matches;SENT={};
-    LIST.forEach(function(m){if(m.sync!=='removing'){SENT[m.fixture_id]=m;delete SEL[m.fixture_id];}});
-    redraw();live();prices();
+    if(!d||!d.matches||busy)return;
+    CONF=d.configured;AUTO=d.auto===true;MIN=d.min_lambda||2.9;NOCUP=d.no_cups===true;NORISK=d.no_risk===true;LAST=d.last_minute;NEXT=Date.now()+(d.next_in||0);LIST=d.matches;
+    window._buyC=d.buy_cents==null?null:d.buy_cents;
+    index();redraw();live();prices();
   }).catch(function(){});
 }
-// Butonul e doar în PolyMarket și Preferate (cerut de Vlad, 26.12.2026); se redesenează acolo când se schimbă lista.
+// Butonul e și în PolyMarket și Preferate; se redesenează acolo când se schimbă lista.
 function seen(i){var t=document.getElementById(i);return !!t&&t.classList.contains('active');}
 function live(){try{if(seen('tab-poly'))renderPoly();if(seen('tab-fav'))renderFavs();}catch(e){}}
 function api(method,url,body){
@@ -32,153 +32,114 @@ function api(method,url,body){
     return r.json().then(function(j){if(!j.ok){say('Eroare: '+(j.error||r.status));return null;}return j;});
   });
 }
+// Ecranul se schimbă imediat; starea adevărată vine de la server după fiecare cerere.
 function run(p){
-  if(busy)return;busy=true;head();
-  p().then(function(){return load();}).catch(function(){say('Fără conexiune la server');}).then(function(){busy=false;redraw();});
+  busy++;redraw();live();
+  return p().catch(function(){say('Fără conexiune la server');return null;}).then(function(j){busy--;return load().then(function(){return j;});});
 }
-function toggle(fid){
-  if(SENT[fid]){remove(fid);return;}
-  if(SEL[fid])delete SEL[fid];else SEL[fid]=1;
-  redraw();
+function toast(t,f){
+  var b=document.getElementById('dp-toast');if(!b)return;clearTimeout(TOAST);
+  b.innerHTML='<span>'+htmlEsc(t)+'</span>'+(f?'<button type="button">Anulează</button>':'');b.hidden=false;
+  if(f)b.lastChild.onclick=function(){b.hidden=true;f();};
+  TOAST=setTimeout(function(){b.hidden=true;},5000);
 }
-function remove(fid){
-  if(!window.confirm(SENT[fid]&&SENT[fid].bot?'Scot meciul de la bot?\n\nPeste un minut Aloha îl recalculează și îl pune înapoi dacă e între cele mai bune trei.':'Scot meciul din cele alese?'+(AUTO?'\n\nCând e live, Aloha îl recalculează și îl pune înapoi dacă trece de filtre.':'')))return;
-  run(function(){return api('DELETE','/api/transmit?fixture_id='+fid);});
+function name(m){return m.home+' – '+m.away;}
+// Pontul din listă, în forma meciurilor alese.
+function item(p){return {fixture_id:p.fixture_id,home:p.home,away:p.away,home_id:p.home_id,away_id:p.away_id,home_logo:p.home_logo,away_logo:p.away_logo,kickoff:p.kickoff,status:'scheduled',score:{home:0,away:0},minute:null,
+  lambda:p.lambda_total,prob:p.p_cal,market:p.market,league_id:p.league_id,league_name:p.league_name,country:p.country,over:false,bot:false,sync:'waiting'};}
+function choose(fid,quiet){
+  var p=_dpPicks.filter(function(x){return x.fixture_id===fid;})[0];if(!p||SENT[fid])return;
+  var m=item(p);LIST=LIST.filter(function(x){return x.fixture_id!==fid;}).concat(m);index();
+  if(!quiet)toast(name(m)+' a trecut în Alese',function(){drop(fid,true);});
+  run(function(){return api('POST','/api/transmit',{fixture_ids:[fid]}).then(function(j){if(j&&!j.added&&j.missing)say('Meciul nu mai e în ponturi, așa că nu s-a putut alege.');return j;});});
 }
-function send(){
-  var ids=Object.keys(SEL).map(Number);if(!ids.length)return;
-  run(function(){return api('POST','/api/transmit',{fixture_ids:ids}).then(function(j){
-    if(!j)return;SEL={};
-    if(!j.configured)say('Salvat. Serviciul extern nu e configurat încă (lipsesc URL-ul și tokenul), deci nu pleacă nimic.');
-  });});
+function drop(fid,quiet){
+  var m=SENT[fid];if(!m)return;
+  LIST=LIST.filter(function(x){return x.fixture_id!==fid;});index();
+  var back=_dpPicks.some(function(x){return x.fixture_id===fid;});
+  if(!quiet)toast(name(m)+(back?' a trecut în Nealese':' a ieșit din Alese'),back?function(){choose(fid,true);}:null);
+  run(function(){return api('DELETE','/api/transmit?fixture_id='+fid);}).then(function(){if(SENT[fid]&&SENT[fid].held)say('Botul are pariu sau ordin pe acest meci, așa că rămâne până se închide.');});
 }
-// ── Meci deja început: buton în PolyMarket și Preferate, doar la 0–0, fără roșu și cu Polymarket ──
+// Trimite / Retrage: cartonașele live din PolyMarket și Preferate, iar pe Manual și cele din Alese.
 function liveBtn(m,reds){
   var f=m.fixture||{},s=f.status&&f.status.short,g=m.goals||{},x=SENT[f.id],ok=['1H','HT','2H'].indexOf(s)>=0&&!(g.home||0)&&!(g.away||0)&&!reds&&(window._pmLinks||{})[f.id];
-  if(!ok)return '';
-  var at=x&&x.bot,t=!x||x.sync==='waiting'?'Trimite la bot':(x.sync==='sent'?'La bot ✓':SY[x.sync]||x.sync)+'<small>scoate</small>';
-  return '<button type="button" class="tx-lv'+(at?' sent':'')+'" onclick="event.stopPropagation();txm.sendLive('+f.id+')">'+t+'</button>';
+  if(!ok&&!(x&&x.bot))return '';
+  return '<button type="button" class="tx-lv'+(x&&x.bot?' sent':'')+'" onclick="event.stopPropagation();txm.sendLive('+f.id+')">'+(x&&x.bot?'Retrage':'Trimite')+'</button>';
 }
 function sendLive(fid){
-  if(SENT[fid]&&SENT[fid].bot){remove(fid);return;}
+  var x=SENT[fid];
+  if(x&&x.bot){
+    if(!window.confirm(AUTO?'Retrag '+name(x)+'? Iese de la bot și din Alese.':'Retrag '+name(x)+' de la bot? Rămâne în Alese.'))return;
+    x.bot=false;x.sync='waiting';
+    run(function(){return api('DELETE','/api/transmit?fixture_id='+fid+'&bot=1');}).then(function(){if(SENT[fid]&&SENT[fid].held)say('Botul are pariu sau ordin pe acest meci, așa că rămâne până se închide.');});
+    return;
+  }
   var m=ST.ms.filter(function(y){return y.fixture&&y.fixture.id===fid;})[0],t=m&&m.teams||{};
-  var n=m?t.home.name+' – '+t.away.name:'meciul';
-  if(!window.confirm('Trimit la bot '+n+'?\n\nÎl poate cumpăra doar până la minutul din sliderul botului, la prețul tău BUY. După un minut rămâne acolo doar dacă e între cele mai bune trei.'))return;
-  run(function(){return api('POST','/api/transmit',{live_fixture_id:fid}).then(function(j){
-    if(j&&!j.configured)say('Salvat, dar legătura cu botul nu e configurată.');
-  });});
+  if(!window.confirm('Trimit la bot '+(m?t.home.name+' – '+t.away.name:x?name(x):'meciul')+'?'+(AUTO?'\n\nDupă un minut rămâne acolo doar dacă e între cele mai bune trei din Alese.':'')))return;
+  run(function(){return api('POST','/api/transmit',{live_fixture_id:fid}).then(function(j){if(j&&!j.configured)say('Salvat, dar legătura cu botul nu e configurată.');return j;});});
 }
-function lam(v,d){return Number(v).toFixed(d).replace('.',',');}
-// ── Regulile automatului (λ minim, fără cupe, fără risc 0–0): întâi se vede ce se schimbă, apoi „Aplică" ──
-function pick(min,nc,nr){
-  var q=++PG.seq;
-  if(min===MIN&&nc===NOCUP&&nr===NORISK){PG.plan=null;redraw();return;}
-  PG.plan={min:min,noCups:nc,noRisk:nr,wait:true,remove:[]};redraw();
-  fetch('/api/transmit?min='+min+'&no_cups='+(nc?1:0)+'&no_risk='+(nr?1:0),{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
-    if(q!==PG.seq)return;
-    if(!d||!d.plan)throw 0;
-    PG.plan=d.plan;redraw();
-  }).catch(function(){if(q!==PG.seq)return;PG.plan=null;redraw();say('Nu pot calcula acum ce se schimbă. Încearcă din nou.');});
-}
-function cur(){return PG.plan||{min:MIN,noCups:NOCUP,noRisk:NORISK};}
-function pickMin(v){var c=cur();pick(v,c.noCups,c.noRisk);}
-function pickCups(){var c=cur();pick(c.min,!c.noCups,c.noRisk);}
-function pickRisk(){var c=cur();pick(c.min,c.noCups,!c.noRisk);}
-function pgToggle(){PG.open=!PG.open;if(!PG.open){PG.seq++;PG.plan=null;}redraw();}
-function pgCancel(){PG.seq++;PG.plan=null;redraw();}
-function pgApply(){
-  var p=PG.plan;if(!p||p.wait||busy)return;
-  run(function(){return api('POST','/api/transmit',{filter:{min:p.min,no_cups:p.noCups,no_risk:p.noRisk}}).then(function(j){if(j){PG.plan=null;PG.open=false;}});});
-}
+function lam(v){return Number(v)===2.75?'2,75':Number(v).toFixed(1).replace('.',',');}
+// ── Filtrele, în Toate: schimbă doar ce se vede ──
+function filter(min,nc,nr){MIN=min;NOCUP=nc;NORISK=nr;run(function(){return api('POST','/api/transmit',{filter:{min:min,no_cups:nc,no_risk:nr}});});}
+function pickMin(v){filter(v,NOCUP,NORISK);}
+function pickCups(){filter(MIN,!NOCUP,NORISK);}
+function pickRisk(){filter(MIN,NOCUP,!NORISK);}
+function pgToggle(){PG=!PG;redraw();}
+var CHEV=function(o){return '<svg class="'+(o?'o':'')+'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';};
 function pgHtml(){
-  if(!AUTO)return '';
-  var p=PG.plan,c=cur();
   var tag=function(t,on){return '<em class="'+(on?'on':'')+'">'+t+'</em>';};
   var sw=function(t,on,fn){return '<button type="button" class="pg-s" role="switch" aria-checked="'+on+'" onclick="txm.'+fn+'()"><span>'+t+'</span><i class="'+(on?'on':'')+'"></i></button>';};
-  var h='<div class="pg"><button type="button" class="pg-h" aria-label="Regulile automatului" aria-expanded="'+PG.open+'" onclick="txm.pgToggle()"><span class="pg-t">'
-    +tag('λ ≥ '+lam(MIN,1),true)+tag(NOCUP?'fără cupe':'cu cupe',NOCUP)+tag(NORISK?'fără risc 0–0':'cu risc 0–0',NORISK)+'</span>'
-    +'<svg class="'+(PG.open?'o':'')+'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>';
-  if(!PG.open)return h+'</div>';
-  h+='<div class="pg-b"><div class="pg-l" role="group" aria-label="λ minim"><span>λ minim</span>'+[2.9,3,3.1,3.3].map(function(v){
-    return '<button type="button" class="'+(v===c.min?'on':'')+'" aria-pressed="'+(v===c.min)+'" onclick="txm.pickMin('+v+')">'+lam(v,1)+'</button>';}).join('')+'</div>'
-    +'<div class="pg-w">'+sw('Fără cupe',c.noCups,'pickCups')+sw('Fără risc 0–0',c.noRisk,'pickRisk')+'</div></div>';
-  if(p){
-    var n=p.remove.length,back=['revii la '+lam(MIN,1)];
-    if(p.noCups&&!NOCUP)back.push('cu cupe');
-    if(p.noRisk&&!NORISK)back.push('cu risc 0–0');
-    if(p.min===MIN)back[0]='revii';
-    var t=p.wait?'Se calculează…':!n&&!p.add?'Lista aleasă nu se schimbă acum.':
-      (n?'Rămân <b>'+p.keep+'</b> alese, se scot <b class="w">'+n+'</b>.':'Toate cele <b>'+p.keep+'</b> rămân alese.')+(p.add?' Se adaugă <b>'+p.add+'</b>.':'');
-    h+='<div class="pg-q"><p>'+t+'</p>'+(n?'<small>Cele scoase se întorc singure dacă '+back.join(' ')+'.</small>':'')
-      +'<div><button type="button" onclick="txm.pgCancel()">Renunță</button><button type="button" class="ok" '+(p.wait||busy?'disabled ':'')+'onclick="txm.pgApply()">'+(busy?'Se aplică…':'Aplică')+'</button></div></div>';
-  }
-  return h+'</div>';
+  var h='<div class="pg"><button type="button" class="pg-h" aria-label="Filtrele" aria-expanded="'+PG+'" onclick="txm.pgToggle()"><span class="pg-t">'
+    +tag('λ ≥ '+lam(MIN),true)+tag(NOCUP?'fără cupe':'cu cupe',NOCUP)+tag(NORISK?'fără risc 0–0':'cu risc 0–0',NORISK)+'</span>'+CHEV(PG)+'</button>';
+  if(!PG)return h+'</div>';
+  return h+'<div class="pg-b"><div class="pg-l" role="group" aria-label="λ minim"><span>λ minim</span>'+[2.75,2.9,3,3.1,3.3].map(function(v){
+    return '<button type="button" class="'+(v===MIN?'on':'')+'" aria-pressed="'+(v===MIN)+'" onclick="txm.pickMin('+v+')">'+lam(v)+'</button>';}).join('')+'</div>'
+    +'<div class="pg-w">'+sw('Fără cupe',NOCUP,'pickCups')+sw('Fără risc 0–0',NORISK,'pickRisk')+'</div></div></div>';
 }
+function passes(p){var r=RISK00_LEAGUES[p.league_id];return p.lambda_total>=MIN&&!(NOCUP&&r===2)&&!(NORISK&&r===1);}
 function setAuto(on){
   if(on===AUTO)return;
-  if(on&&!window.confirm('Pornesc AUTOMAT? Se aleg singure meciurile cu λ ≥ '+lam(MIN,1)+(NOCUP?', fără cupe':'')+(NORISK?', fără risc 0–0':'')+'. La bot ajung doar cele mai bune trei, live.'))return;
-  run(function(){return api('POST','/api/transmit',{auto:on});});
+  if(!window.confirm(on?'Pornesc AUTOMAT? Aloha trimite la bot cele mai bune trei meciuri live din Alese și le reface la fiecare minut.':'Trec pe MANUAL? Aloha nu mai trimite nimic singură. Ce e la bot rămâne acolo până îl retragi, până la gol sau până la minutul din bot.'))return;
+  AUTO=on;run(function(){return api('POST','/api/transmit',{auto:on});});
 }
-function btn(fid){
-  var s=SENT[fid],on=!!SEL[fid];
-  return '<button type="button" class="tx-b'+(on?' on':'')+(s?(s.bot?' sent':' wait'):'')+'" onclick="event.stopPropagation();txm.toggle('+fid+')">'+
-    (s?(SY[s.sync]||s.sync)+'<small>scoate</small>':(on?'✓ De ales':'Alege'))+'</button>';
-}
-// Bara de titlu din Ponturi (25.12.2026): câte meciuri sunt + comutatorul Manual/Automat;
-// butonul de trimitere plutește jos DOAR când există selecție. Întoarce avertismentul de configurare pentru pagină.
 function head(){
-  var sub=document.getElementById('dp-sub'),md=document.getElementById('dp-mode'),b=document.getElementById('dp-send'),ov=document.getElementById('dp-overlay');
-  if(sub)sub.textContent=AUTO?'alege singur λ ≥ '+lam(MIN,1):'alegi tu meciurile';   // numărul de meciuri e pe tab-uri
+  var sub=document.getElementById('dp-sub'),md=document.getElementById('dp-mode');
+  if(sub)sub.textContent=AUTO?'Aloha trimite primele 3':'trimiți tu la bot';
   if(md)md.innerHTML='<button type="button" class="'+(AUTO?'':'on')+'" aria-pressed="'+!AUTO+'" onclick="txm.setAuto(false)">Manual</button>'+
     '<button type="button" class="'+(AUTO?'on':'')+'" aria-pressed="'+AUTO+'" onclick="txm.setAuto(true)">Automat</button>';
-  var n=Object.keys(SEL).length;
-  if(b){b.hidden=!n;b.disabled=busy;b.textContent=busy?'Se salvează…':'Alege '+n+(n===1?' meci':' meciuri');}
-  if(ov)ov.classList.toggle('has-sel',n>0);
-  return CONF?'':'<div class="tx-warn">Serviciul extern nu e configurat încă.</div>';
+  return CONF?'':'<div class="tx-warn">Legătura cu botul nu e configurată încă.</div>';
 }
-// ── Tab-uri: Toate / Alese / Nealese ──
+// ── Cele trei containere ──
 // Scorul și minutul vin din aceeași listă live ca în restul aplicației (WebSocket); fără ea, din starea trimisă botului.
 var LS={'1H':'live','2H':'live',ET:'live',P:'live',LIVE:'live',HT:'half_time',BT:'half_time',SUSP:'interrupted',INT:'interrupted'};
+function liveMap(){var L={};((typeof ST!=='undefined'&&ST.ms)||[]).forEach(function(x){if(x.fixture)L[x.fixture.id]=x;});return L;}
 function fresh(m,L){
   var x=L[m.fixture_id],s=x&&!m.over&&LS[x.fixture.status&&x.fixture.status.short];
   if(!s)return m;
   var o={},g=x.goals||{};for(var k in m)o[k]=m[k];
-  o.status=s;o.minute=x.fixture.status.elapsed;o.score={home:g.home||0,away:g.away||0};return o;
+  o.status=s;o.minute=x.fixture.status.elapsed;o.score={home:g.home||0,away:g.away||0};o.avg=x._act?x._act.average:null;
+  o.red=o.red||(x.events||[]).some(function(e){return e.type==='Card'&&/Red|Second Yellow/.test(e.detail||'');});return o;
 }
-function vis(){
-  var L={};((typeof ST!=='undefined'&&ST.ms)||[]).forEach(function(x){if(x.fixture)L[x.fixture.id]=x;});
-  return LIST.filter(function(m){return !m.hidden;}).map(function(m){return fresh(m,L);});
+function isLive(m){return !m.over&&(m.status==='live'||m.status==='half_time'||m.status==='interrupted');}
+// Încheiat pentru bot: gol, roșu, minutul din bot sau meci terminat.
+function isDone(m){return m.over||m.score.home+m.score.away>0||!!m.red||(LAST!=null&&isLive(m)&&m.minute>=LAST)||m.status==='cancelled';}
+function byTime(a,b){return Date.parse(a.kickoff)-Date.parse(b.kickoff);}
+function boxes(){
+  var L=liveMap(),now=Date.now(),mine=LIST.filter(function(m){return !m.hidden&&m.sync!=='removing';}).map(function(m){return fresh(m,L);});
+  var mark={};mine.forEach(function(m){mark[m.fixture_id]=1;});
+  // Bot are pariu pe el: rămâne sus, chiar dacă s-a dat gol.
+  var open=mine.filter(function(m){return !isDone(m)||(m.bot&&m.held&&!m.over);}).sort(byTime),done=mine.filter(function(m){return open.indexOf(m)<0;});
+  var rest=_dpPolyOnly().filter(function(p){return !mark[p.fixture_id]&&passes(p);}).map(function(p){return fresh(item(p),L);})
+    .filter(function(m){return !isDone(m)&&(isLive(m)||Date.parse(m.kickoff)>now-2*3600e3);});
+  return {open:open,done:done,rest:rest,all:open.concat(rest).sort(byTime)};
 }
-function show(p){return TAB!=='new'||!SENT[p.fixture_id];}
-function tabs(){
-  var P=_dpPolyOnly(),n=P.filter(function(p){return !SENT[p.fixture_id];}).length;
-  return '<div class="tx-tabs">'+[['all','Toate',P.length],['bot','Alese',vis().length],['new','Nealese',n]].map(function(t){
+function tabs(b){
+  return '<div class="tx-tabs">'+[['all','Toate',b.all.length],['bot','Alese',b.open.length],['new','Nealese',b.rest.length]].map(function(t){
     return '<button type="button" class="'+(TAB===t[0]?'on':'')+'" aria-pressed="'+(TAB===t[0])+'" onclick="txm.setTab(\''+t[0]+'\')">'+t[1]+' <b>'+t[2]+'</b></button>';
   }).join('')+'</div>';
 }
 function setTab(t){TAB=t;dpRenderPage();document.getElementById('dp-page-body').scrollTop=0;}
-// ── Lista „Alese": 0–0 azi/ieri, cele trei de la bot, apoi Live, Azi, zilele următoare, Ieri și mai vechi ──
-function dkey(t){var d=new Date(t);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
-function rel(n){var d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+n);return dkey(d);}
-function isLive(m){return !m.over&&(m.status==='live'||m.status==='half_time'||m.status==='interrupted');}
-function isFin(m){return m.over&&m.status==='finished';}
-function isZero(m){return isFin(m)&&m.score.home===0&&m.score.away===0;}
-function days(){
-  var g={};
-  vis().forEach(function(m){if(isLive(m)||(m.bot&&!m.over))return;var k=dkey(m.kickoff);(g[k]=g[k]||[]).push(m);});
-  var t0=new Date();t0.setHours(0,0,0,0);
-  return Object.keys(g).map(function(k){return {k:k,t:new Date(g[k][0].kickoff).getTime(),ms:g[k]};}).sort(function(a,b){
-    var pa=a.t<t0.getTime(),pb=b.t<t0.getTime();
-    return pa!==pb?(pa?1:-1):pa?b.t-a.t:a.t-b.t;
-  });
-}
-function nm(k,t){
-  var l=k===rel(0)?'Azi':k===rel(1)?'Mâine':k===rel(-1)?'Ieri':'',d=new Date(t);
-  var x=d.toLocaleDateString('ro-RO',{weekday:'long'}),y=d.toLocaleDateString('ro-RO',{day:'2-digit',month:'2-digit'});
-  return l?[l,x+', '+y]:[x.charAt(0).toUpperCase()+x.slice(1),y];
-}
 var IX='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-// Același cartonaș ca la „Toate" (dpCardHtml din app-state.js); se schimbă doar ce ține de starea meciului.
 function pickOf(m){
   var p=_dpPicks.filter(function(x){return x.fixture_id===m.fixture_id;})[0]||{};
   return {fixture_id:m.fixture_id,kickoff:m.kickoff,home:m.home,away:m.away,home_id:m.home_id,away_id:m.away_id,home_logo:m.home_logo||p.home_logo,away_logo:m.away_logo||p.away_logo,
@@ -186,83 +147,118 @@ function pickOf(m){
     confidence:p.confidence!=null?p.confidence:m.prob!=null?m.prob*100:null};
 }
 function sentPick(fid){var m=LIST.filter(function(x){return x.fixture_id==fid;})[0];return m?pickOf(m):null;}
-function cardHtml(m){
-  var lv=isLive(m),fin=isFin(m),z=isZero(m),o={},sc=m.score.home+'–'+m.score.away,st=STT[m.status]||m.status;
+function big(t,s,fn,cls){return '<button type="button" class="tx-b'+(cls?' '+cls:'')+'" onclick="event.stopPropagation();txm.'+fn+'">'+t+(s?'<small>'+s+'</small>':'')+'</button>';}
+function note(t,s,g){return '<span class="tx-n'+(g?' g':'')+'">'+t+(s?'<small>'+s+'</small>':'')+'</span>';}
+// Mijlocul cartonașului. În Toate și Nealese: alegerea. În Alese: doar legătura cu botul (pe Manual, butonul Trimite / Retrage).
+function middle(m,mine){
+  var f=m.fixture_id,s=SENT[f];
+  if(!mine)return s?big('Ales ✓','scoate','drop('+f+')','on'):big('Alege','','choose('+f+')');
+  if(m.held)return note('La bot ✓','are pariu',true);
+  if(m.bot&&!AUTO)return big('Retrage','','sendLive('+f+')','sent');
+  if(m.bot)return m.sync==='sent'?note('La bot ✓','',true):note(m.sync==='error'?'Reîncerc':'Pleacă…','la bot',true);
+  if(!isLive(m))return note('Ales ✓','așteaptă startul');
+  if(!AUTO)return big('Trimite','','sendLive('+f+')');
+  return note('Așteaptă',WHY[m.why]||(m.place?'locul '+m.place:'se verifică'));
+}
+function cardHtml(m,mine){
+  var lv=isLive(m),end=isDone(m)&&!m.held,z=m.over&&m.status==='finished'&&!m.score.home&&!m.score.away,o={},st=STT[m.status]||m.status;
   o.open=m.home_id&&m.away_id?'txm.open('+m.fixture_id+')':'';
-  o.cls=(m.bot&&!m.over?' bk-top':lv?' bk-lv':z?' bk-z':'')+(PG.plan&&PG.plan.remove.indexOf(m.fixture_id)>=0?' off':'');
-  if(lv||fin)o.big='<b class="bk-sc'+(z?' z':'')+'">'+sc+'</b>';
+  o.cls=m.bot&&!end?' bk-top':z?' bk-z':'';
+  if(lv||(m.over&&m.status==='finished'))o.big='<b class="bk-sc'+(z?' z':'')+'">'+m.score.home+'–'+m.score.away+'</b>';
   if(lv)o.time='<div class="bk-t lv">'+(m.status==='half_time'?'PAUZĂ':m.status==='interrupted'?'STOP':'LIVE'+(m.minute?' '+m.minute+"'":''))+'</div>';
   else if(m.over||m.status!=='scheduled')o.time='<div class="bk-t">'+new Date(m.kickoff).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'})+'</div><small class="bk-n">'+st+'</small>';
-  if(m.sync==='removing')o.btn='<span class="tx-b bk-w">Se scoate…</span>';
-  else if(m.over)o.btn='<button type="button" class="tx-b bk-d" onclick="event.stopPropagation();txm.del('+m.fixture_id+')">Șterge<small>din listă</small></button>';
-  if(m.over){o.pm='';o.px=fin?'<span class="bk-r'+(z?' z':'')+'">'+(z?'0–0':'cu gol ✓')+'</span>':'<span class="bk-r n">'+st+'</span>';}
+  if(lv&&mine&&!end&&m.avg!=null)o.tag='<span class="bk-m'+(m.bot?' g':'')+'">'+(m.place?m.place+' · ':'')+'media '+m.avg.toFixed(2).replace('.',',')+'</span>';
+  if(mine)o.corner='<button type="button" class="bk-x" aria-label="'+(m.over?'Șterge din listă':'Scoate din Alese')+'" onclick="event.stopPropagation();txm.'+(m.over?'hide':'drop')+'('+m.fixture_id+')">'+IX+'</button>';
+  if(end){
+    o.btn='<span></span>';if(m.over)o.pm='';
+    o.px='<span class="bk-r'+(z?' z':m.over&&m.status!=='finished'?' n':'')+'">'+(m.score.home+m.score.away>0?'cu gol ✓':z?'0–0':m.red?'cartonaș roșu':m.over?st:'a trecut de '+LAST+"'")+'</span>';
+  }else o.btn=middle(m,mine);
   return dpCardHtml(pickOf(m),o);
 }
+function cards(ms,mine){return ms.map(function(m){return cardHtml(m,mine);}).join('');}
+function empty(t,s){return '<div class="empty"><div class="empty-t">'+t+'</div>'+(s?'<div class="empty-s">'+s+'</div>':'')+'</div>';}
+// ── Alese: La bot acum, live, ce urmează pe zile, apoi Încheiate (strâns) ──
+function dkey(t){var d=new Date(t);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
+function rel(n){var d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+n);return dkey(d);}
+function nm(k,t){
+  var l=k===rel(0)?'azi':k===rel(1)?'mâine':k===rel(-1)?'ieri':'';
+  return l||new Date(t).toLocaleDateString('ro-RO',{weekday:'long',day:'2-digit',month:'2-digit'});
+}
+function group(ms){
+  var g=[],at={};ms.forEach(function(m){var k=dkey(m.kickoff);if(!at[k])g.push(at[k]={k:k,t:m.kickoff,ms:[]});at[k].ms.push(m);});return g;
+}
+function h(t,n,c,x){return '<div class="tl-h"><b class="'+(c||'')+'">'+t+'</b><em>'+(x||'')+n+'</em></div>';}
+function left(){return 'se refac în '+Math.max(0,Math.ceil((NEXT-Date.now())/1000))+' s';}
+function sentList(b){
+  var pos=function(m){return m.place||99;},rank=function(x,y){return pos(x)-pos(y);};
+  var at=b.open.filter(function(m){return m.bot;}).sort(rank),lv=b.open.filter(function(m){return !m.bot&&isLive(m);}).sort(rank),next=b.open.filter(function(m){return !m.bot&&!isLive(m);});
+  var out='';
+  if(!b.open.length)out+=empty('Alese e gol','Alege meciuri din Nealese. La bot ajung doar cele de aici.');
+  else{
+    out+=h('La bot acum',at.length,'gr',AUTO?'<i id="tx-left">'+left()+'</i>':'');
+    if(at.length)out+=cards(at,true);
+    else out+='<div class="tl-n">'+(lv.length?(AUTO?'Niciun meci live din Alese nu are voie la bot acum.':'Apasă „Trimite” pe un meci live.'):next.length?'Urmează '+htmlEsc(name(next[0]))+', '+nm(dkey(next[0].kickoff),next[0].kickoff)+' la '+new Date(next[0].kickoff).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'})+'.':'')+'</div>';
+    if(lv.length)out+=h(AUTO?'Live, așteaptă':'Live, le poți trimite',lv.length,'pk')+cards(lv,true);
+    group(next).forEach(function(d){out+=h('Urmează '+nm(d.k,d.t),d.ms.length)+cards(d.ms,true);});
+  }
+  return out+doneHtml(b.done);
+}
 function zero(l,k){
-  var f=LIST.filter(function(m){return isFin(m)&&dkey(m.kickoff)===k;}),z=f.filter(isZero).length;
+  var f=LIST.filter(function(m){return m.over&&m.status==='finished'&&dkey(m.kickoff)===k;}),z=f.filter(function(m){return !m.score.home&&!m.score.away;}).length;
   return '<div class="'+(z?'z':'')+'"><span>'+l+'</span><b>'+z+'</b><small>din '+f.length+'</small></div>';
 }
-function sentList(){
-  var out=pgHtml()+'<div class="tl-0" aria-label="Meciuri terminate 0–0"><strong>0–0</strong>'+zero('azi',rel(0))+zero('ieri',rel(-1))+'</div>',A=vis(),B=A.filter(function(m){return m.bot&&!m.over;}),L=A.filter(function(m){return isLive(m)&&!m.bot;});
-  if(!vis().length)return out+'<div class="empty"><div class="empty-t">Niciun meci ales</div></div>';
-  out+='<div class="tl-h"><b class="gr">La bot acum</b><em>'+B.length+'</em></div>'+(B.length?B.map(cardHtml).join(''):'<div class="tl-n">Cele mai bune trei intră singure când încep meciurile și apar suturile.</div>');
-  if(L.length)out+='<div class="tl-h"><b class="lv">Celelalte live</b><em>'+L.length+'</em></div>'+L.map(cardHtml).join('');
-  days().forEach(function(d){
-    var n=nm(d.k,d.t),o=OPEN[d.k]!=null?OPEN[d.k]:d.k===rel(0),z=d.ms.filter(isZero).length;
-    out+='<div class="tl-h dd" onclick="txm.day(\''+d.k+'\')"><b>'+n[0]+'</b><span>'+n[1]+'</span>'+(z?'<span class="tl-z">'+z+'× 0–0</span>':'')+'<em>'+d.ms.length+'</em>'
-      +'<button type="button" class="tl-dx" aria-label="Șterge toată ziua" onclick="event.stopPropagation();txm.delDay(\''+d.k+'\')">'+IX+'ziua</button>'
-      +'<svg class="'+(o?'o':'')+'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>'
-      +(o?d.ms.map(cardHtml).join(''):'');
+function doneHtml(ms){
+  if(!ms.length)return '';
+  var out='<button type="button" class="tl-d" aria-expanded="'+DONE+'" onclick="txm.done()"><span><b>Încheiate</b><small>gol, cartonaș roșu sau minutul din bot</small></span><em>'+ms.length+'</em>'+CHEV(DONE)+'</button>';
+  if(!DONE)return out;
+  out+='<div class="tl-0" aria-label="Meciuri terminate 0–0"><strong>0–0</strong>'+zero('azi',rel(0))+zero('ieri',rel(-1))+'</div>';
+  group(ms.slice().sort(function(a,b){return byTime(b,a);})).forEach(function(d){
+    var o=OPEN[d.k]!=null?OPEN[d.k]:d.k===rel(0),n=nm(d.k,d.t);
+    out+='<div class="tl-h dd" onclick="txm.day(\''+d.k+'\')"><b>'+n.charAt(0).toUpperCase()+n.slice(1)+'</b><em>'+d.ms.length+'</em>'
+      +'<button type="button" class="tl-dx" aria-label="Șterge toată ziua" onclick="event.stopPropagation();txm.delDay(\''+d.k+'\')">'+IX+'ziua</button>'+CHEV(o)+'</div>'+(o?cards(d.ms,true):'');
   });
   return out;
 }
+function done(){DONE=!DONE;redraw();}
 function day(k){OPEN[k]=!(OPEN[k]!=null?OPEN[k]:k===rel(0));redraw();}
-// Prețul live și pentru meciurile de la bot care nu mai sunt în ponturi (începute, trimise de mână).
-var PX='';
-function ids(){return vis().filter(function(m){return !m.over&&(window._pmLinks||{})[m.fixture_id];}).map(function(m){return m.fixture_id;});}
-function prices(){
-  var ov=document.getElementById('dp-overlay'),k=ids().join(',');
-  if(k!==PX&&ov&&ov.classList.contains('open')){PX=k;if(k)_dpRestFetch();}
+function page(){
+  var b=boxes(),out=head()+tabs(b);
+  if(TAB==='bot')return out+sentList(b);
+  var ms=TAB==='all'?b.all:b.rest;
+  return out+(TAB==='all'?pgHtml():'')+(cards(ms,false)||empty(TAB==='all'?'Niciun pont nu trece de filtre':'Nu a rămas nimic de ales',TAB==='all'?'Lasă un λ mai mic sau oprește un filtru.':''));
 }
+// Prețul live și pentru meciurile alese care nu mai sunt în ponturi (începute, trimise din PolyMarket).
+var PX='';
+function ids(){return LIST.filter(function(m){return !m.over&&!m.hidden&&(window._pmLinks||{})[m.fixture_id];}).map(function(m){return m.fixture_id;});}
+function prices(){var k=ids().join(',');if(k!==PX&&isOpen()){PX=k;if(k)_dpRestFetch();}}
 // Un gol, minutul sau începutul unui meci se văd imediat, fără să aștepte reîncărcarea de la 15 s.
 var SIG='';
 setInterval(function(){
-  var ov=document.getElementById('dp-overlay');if(TAB!=='bot'||busy||document.hidden||!ov||!ov.classList.contains('open'))return;
-  var k=vis().filter(isLive).map(function(m){return [m.fixture_id,m.status,m.minute,m.score.home,m.score.away,m.bot].join(':');}).join('|');
+  if(busy||document.hidden||!isOpen())return;
+  var e=document.getElementById('tx-left');if(e)e.textContent=left();
+  if(AUTO&&NEXT&&Date.now()>NEXT+3000){NEXT=0;load();}
+  var b=boxes(),k=b.all.concat(b.done).map(function(m){return isLive(m)?[m.fixture_id,m.status,m.minute,m.score.home,m.score.away,m.avg].join(':'):'';}).join('|')+b.all.length;
   if(k!==SIG){SIG=k;redraw();}
-},2000);
+},1000);
 function openMatch(fid){
-  var m=LIST.filter(function(x){return x.fixture_id===fid;})[0];if(!m||!m.home_id||!m.away_id)return;
+  var m=LIST.concat(_dpPicks).filter(function(x){return x.fixture_id===fid;})[0];if(!m||!m.home_id||!m.away_id)return;
   mdOpen(fid,m.home_id,m.away_id,null);
   var ov=document.getElementById('md-overlay');if(ov)ov.style.zIndex='520';
 }
-function clear(ids){run(function(){return api('DELETE','/api/transmit?fixture_ids='+ids.join(',')).then(function(j){
-  if(j&&j.skipped)say(j.skipped===1?'Un meci a început deja, așa că a rămas în listă.':j.skipped+' meciuri au început deja, așa că au rămas în listă.');
-});});}
-// Terminat → doar dispare din listă (botul nu e anunțat); altfel se retrage de la bot, ca „retrage" de pe cartonaș.
-function del(fid){
-  var m=LIST.filter(function(x){return x.fixture_id===fid;})[0];if(!m)return;
-  if(!m.over){remove(fid);return;}
-  if(window.confirm('Șterg '+m.home+' – '+m.away+' din listă?'))clear([fid]);
-}
+// Terminate: dispar doar din listă, botul nu e anunțat.
+function clear(ids){LIST=LIST.filter(function(m){return ids.indexOf(m.fixture_id)<0;});index();run(function(){return api('DELETE','/api/transmit?fixture_ids='+ids.join(','));});}
+function hide(fid){clear([fid]);}
 function delDay(k){
-  var d=days().filter(function(x){return x.k===k;})[0];if(!d)return;
-  var ms=d.ms.filter(function(m){return m.sync!=='removing';}),ov=ms.filter(function(m){return m.over;}).length,up=ms.length-ov;
-  var lv=vis().filter(function(m){return isLive(m)&&dkey(m.kickoff)===k;}).length;
-  if(!ms.length)return;
-  var c=function(n,a,b){return n===1?'1 '+a:n+(n%100>=20||n%100===0?' de ':' ')+b;};
-  if(!window.confirm('Șterg toată ziua: '+nm(k,d.t).join(', ')+'?\n'
-    +(up?'\n• '+c(up,'meci neînceput se scoate','meciuri neîncepute se scot')+' din cele alese.':'')
-    +(ov?'\n• '+c(ov,'meci terminat dispare','meciuri terminate dispar')+' doar din listă.':'')
-    +(lv?'\n• '+c(lv,'meci live rămâne','meciuri live rămân')+' în listă.':'')))return;
-  clear(ms.map(function(m){return m.fixture_id;}));
+  var ms=boxes().done.filter(function(m){return m.over&&dkey(m.kickoff)===k;});
+  if(!ms.length){say('Aici sunt doar meciuri încă în joc. Le poți șterge după ce se termină.');return;}
+  if(window.confirm('Șterg din listă meciurile terminate din '+nm(k,ms[0].kickoff)+' ('+ms.length+')?'))clear(ms.map(function(m){return m.fixture_id;}));
 }
-// Tras în jos în Ponturi: zilele se strâng (ca în restul aplicației), apoi se reîncarcă ponturile și starea.
-function refresh(){days().forEach(function(d){OPEN[d.k]=false;});redraw();loadDailyPicks();load();}
-window.txm={liveBtn:liveBtn,sendLive:sendLive,setAuto:setAuto,pickMin:pickMin,pickCups:pickCups,pickRisk:pickRisk,pgToggle:pgToggle,pgCancel:pgCancel,pgApply:pgApply,toggle:toggle,remove:remove,send:send,btn:btn,head:head,ids:ids,sentPick:sentPick,list:sentList,load:load,tabs:tabs,tab:function(){return TAB;},setTab:setTab,show:show,day:day,open:openMatch,del:del,delDay:delDay,refresh:refresh};
+function refresh(){OPEN={};DONE=false;redraw();loadDailyPicks();load();}
+function atBot(fid){return !!(SENT[fid]&&SENT[fid].bot);}
+window.txm={page:page,liveBtn:liveBtn,sendLive:sendLive,choose:choose,drop:drop,hide:hide,setAuto:setAuto,pickMin:pickMin,pickCups:pickCups,pickRisk:pickRisk,pgToggle:pgToggle,ids:ids,sentPick:sentPick,atBot:atBot,load:load,setTab:setTab,done:done,day:day,open:openMatch,delDay:delDay,refresh:refresh};
 var od=window.dpOpen;
 if(typeof od==='function')window.dpOpen=function(){TAB='all';var r=od.apply(this,arguments);load();return r;};
-setInterval(function(){var ov=document.getElementById('dp-overlay');if(ov&&ov.classList.contains('open')&&!document.hidden&&!busy)load();},15000);
-setInterval(function(){if(!document.hidden&&!busy&&(seen('tab-poly')||seen('tab-fav')))load();},60000);   // starea butoanelor din PolyMarket și Preferate
+setInterval(function(){if(isOpen()&&!document.hidden&&!busy)load();},15000);
+setInterval(function(){if(!document.hidden&&!busy&&!isOpen())load();},60000);   // butoanele din PolyMarket și Preferate, verdele din Live
 load();
 })();

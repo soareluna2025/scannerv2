@@ -1,11 +1,11 @@
-// Cartonasul verde = meciul cu media cea mai mare, inclusiv la pauza, ca la bot. Rulare: node --test scripts/test-act-top.mjs
+// Ordinea dupa medie a cartonaselor verzi din PolyMarket, inclusiv la pauza, ca la bot. Rulare: node --test scripts/test-act-top.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-const src = readFileSync(new URL('../public/js/app-ui.js', import.meta.url), 'utf8').match(/function actTopIds\([\s\S]*?\nfunction actTopId.*/)[0];
+const src = readFileSync(new URL('../public/js/app-ui.js', import.meta.url), 'utf8').match(/function actTopIds\([\s\S]*?\n\}/)[0];
 const lam = {}, links = {};
-const top = new Function('window', '_lamV2Total', src + ';return actTopId;')({ _pmLinks: links }, id => lam[id]);
 const topN = new Function('window', '_lamV2Total', src + ';return actTopIds;')({ _pmLinks: links }, id => lam[id]);
+const top = ms => topN(ms, 1)[0] ?? null;
 const m = (id, short, average, l = 3, x = {}) => { links[id] = 'x'; lam[id] = l; return { fixture: { id, status: { short } }, goals: { home: 0, away: 0 }, events: [], _act: average == null ? null : { average }, ...x }; };
 test('pauza conteaza: Genk (HT, 0,73) inaintea lui Santa Clara (1H, 0,15)', () => {
   assert.equal(top([m(1, '1H', 0.15, 2.44), m(2, 'HT', 0.73, 3.45)]), 2);
