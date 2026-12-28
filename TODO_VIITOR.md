@@ -11,12 +11,11 @@
 
 - **28.12 — reînnoirea API-Football (Vlad):** din 27.12, 21:00 contul e pe planul Free. După reînnoire: MoviOdds pornit la loc din admin, apoi poze cu Live și Pre-meci (fără „0 analizate”).
 - **GOAL API, provizoriu până la reînnoirea API-Football (plan fix, Vlad, 28.12.2026), doar pentru meciurile Polymarket:**
-  pasul 1 = GOAL + MoviOdds în AlohaScan și Pre-meci din baza noastră (pe `main` din 28.12, comutator în admin, implicit oprit; de verificat pe meciurile de la 16:00);
+  pasul 1 = GOAL + MoviOdds în AlohaScan și Pre-meci din baza noastră (pe `main` și pornit din 28.12, verificat pe National League și South: medii și scoruri bune);
   pasul 2 = scorul de la Polymarket (`wss://sports-api.polymarket.com/ws`) și rezultatele finale în AlohaScan (pe `main` din 28.12, de verificat pe meciurile de la 16:00);
   pasul 3 = botul ascultă golul direct de la Polymarket (instalat 28.12, `a7bcad5`); meciurile fără scor la ei merg pe GOAL; cu GOAL datele pot avea 90 s, doar cât canalul Polymarket e viu. AlohaScan trimite `live_source` (`goal-api` / `goal-api-no-cards`). De verificat pe meciurile de la 16:00, apoi Vlad poate porni botul.
   Fără meciuri noi de la GOAL. După reînnoire: GOAL oprit din admin, revine logica veche.
 - **Alt furnizor de date (deschis):** Vlad vrea ceva mai bun și, dacă se poate, mai ieftin decât API-Football (~60 $). Candidat de testat: BetsAPI (30 $/lună, probă 2 $/zi). 
-- **28.12, 09:30 și 16:00 (ora Germaniei) — MoviOdds:** verificăm că meciurile fără statistici la API-Football primesc media: Arema – Persita (09:30), apoi National League, North și South (16:00).
 - **29.12, după prânz — „măsoară regulile”:** pe `polymarket_price_history` (Over 0.5, minut cu minut), pe meciurile jucate: limita de 88¢, limita de minut, cumpărarea la pauză, un preț minim.
   Atenție: prețul salvat e cel „observat”, nu sigur best ask (de comparat cu ce a plătit botul); piețele cu volum mic se scot; minutul real se ia din `live_stats`, nu din ora de start; doar meciuri 0–0 la momentul cumpărării, cu scorul final din `fixtures_history`.
 - **Înainte de alimentarea botului — de decis de Vlad:** limita de minut (80 la 27.12), miza (pe tot soldul), eventual un preț minim de cumpărare. Botul are doar preț maxim, deci la 0–0 poate cumpăra târziu un meci ieftin.
