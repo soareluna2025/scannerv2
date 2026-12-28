@@ -12,7 +12,7 @@
 - **28.12 — reînnoirea API-Football (Vlad):** din 27.12, 21:00 contul e pe planul Free. După reînnoire: MoviOdds pornit la loc din admin, apoi poze cu Live și Pre-meci (fără „0 analizate”).
 - **GOAL API, provizoriu până la reînnoirea API-Football (plan fix, Vlad, 28.12.2026), doar pentru meciurile Polymarket:**
   pasul 1 = GOAL + MoviOdds în AlohaScan și Pre-meci din baza noastră (pe `main` din 28.12, comutator în admin, implicit oprit; de verificat pe meciurile de la 16:00);
-  pasul 2 = scorul de la Polymarket (`wss://sports-api.polymarket.com/ws`) și rezultatele finale în AlohaScan;
+  pasul 2 = scorul de la Polymarket (`wss://sports-api.polymarket.com/ws`) și rezultatele finale în AlohaScan (gata pe ramura `claude/scor-polymarket`, așteaptă acordul pentru `main`);
   pasul 3 = botul ascultă golul direct de la Polymarket, GOAL rămâne siguranță; prospețimea = canalul Polymarket viu, nu ora citirii. Până atunci botul stă oprit.
   Fără meciuri noi de la GOAL. După reînnoire: GOAL oprit din admin, revine logica veche.
 - **Alt furnizor de date (deschis):** Vlad vrea ceva mai bun și, dacă se poate, mai ieftin decât API-Football (~60 $). Candidat de testat: BetsAPI (30 $/lună, probă 2 $/zi). 

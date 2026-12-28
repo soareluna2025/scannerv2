@@ -1,4 +1,4 @@
-const CACHE_NAME = 'alohascan-v101'; // bump (GOAL API in admin, 28.12.2026): SW network-first pt HTML/JS/CSS + rezilienta live
+const CACHE_NAME = 'alohascan-v102'; // bump (GOAL API in admin, 28.12.2026): SW network-first pt HTML/JS/CSS + rezilienta live
 
 // External API hostnames — never intercept these
 const BYPASS_HOSTS = [

@@ -3,6 +3,7 @@
 // Întoarce meciurile în forma API-Football, pe codurile noastre, deci scannerul, cartonașele și botul le citesc la fel.
 // Consum: canalul live (25 de meciuri odată) nu costă cereri; lista tuturor meciurilor live costă o cerere, la 40–120 s.
 import { findMatch } from './backup-stats.js';
+import { combine } from './polymarket-score.js';
 
 const BASE = 'https://api.goal-api.com/v1', SOCKET = 'wss://api.goal-api.com/ws';
 const LIST_FAST = 40_000, LIST_SLOW = 120_000, LIST_MAX = 600_000;
@@ -55,7 +56,7 @@ export function toEvents(st, homeId, awayId) {
 }
 
 // loadFixtures = meciurile noastre de pe Polymarket care se pot juca acum; Socket = clasa din pachetul „ws”.
-export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now = Date.now, log = () => {}, base = BASE, socketUrl = SOCKET }) {
+export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now = Date.now, log = () => {}, poly = null, base = BASE, socketUrl = SOCKET }) {
   let ours = [], oursAt = -Infinity, listAt = -Infinity, okAt = 0, busy = false, error = null, unfound = [];
   let left = null, limit = null, resetAt = 0;
   let ws = null, ready = false, max = 25, wsTry = 0, wsNext = 0, heard = 0;
@@ -87,7 +88,7 @@ export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now
     if (Number.isNaN(st.clockAt) && old) st.clockAt = old.clockAt;
     for (const k of ['cards', 'goals', 'stats']) if (!st[k]) st[k] = old?.[k] ?? null;   // lista nu le are: rămân cele de pe canal
     if (x.statistics) g.statsAt = now();
-    if (old && old.home + old.away !== st.home + st.away) g.goalAt = now();
+    if (old && old.home + old.away !== st.home + st.away) { g.goalAt = now(); g.rise = st.home + st.away > old.home + old.away; }
     if (st.period === 'FINISHED') { g.finalAt = now(); g.after = old?.period; if (st.elapsed === null) st.elapsed = old?.elapsed ?? 90; }
     g.st = st; g.at = now(); g.gone = 0;
     if (live) heard = now();
@@ -117,7 +118,7 @@ export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now
 
   // Cine stă pe canal: întâi 0–0 și golurile proaspete (VAR), apoi restul. Cât e loc, nimeni nu e scos.
   function wanted() {
-    const rank = g => (g.st.home + g.st.away === 0 || now() - g.goalAt < VAR_MS ? 0 : 1);
+    const rank = g => (scoreOf(g).home + scoreOf(g).away === 0 || now() - g.goalAt < VAR_MS ? 0 : 1);
     return [...games.values()].filter(g => playing(g) && !(denied.get(g.goalId) > now()))
       .sort((a, b) => rank(a) - rank(b) || subs.has(b.goalId) - subs.has(a.goalId) || (a.st.elapsed ?? 0) - (b.st.elapsed ?? 0)).slice(0, max);
   }
@@ -199,11 +200,17 @@ export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now
       error = null;
     } catch (e) { if (error !== e.message) log('GOAL: ' + e.message); error = e.message; }
     finally { busy = false; }
+    // Finalul anunțat de Polymarket închide meciul, dacă și la GOAL e pe sfârșite.
+    for (const g of games.values()) if (playing(g) && g.st.elapsed >= 85 && poly?.get(g.f._pm?.slug)?.ended) { g.after = g.st.period; g.st = { ...g.st, period: 'FINISHED' }; g.finalAt = g.at = now(); }
+    poly?.work(ours.filter(f => f._pm?.slug && now() >= Date.parse(f.fixture.date) && !games.get(f.fixture.id)?.finalAt).map(f => f._pm)).catch(() => {});
     channel();
   }
 
+  // Scorul: GOAL și Polymarket la un loc (combine); fără Polymarket rămâne cel de la GOAL.
+  const scoreOf = g => combine({ score: { home: g.st.home, away: g.st.away }, at: g.goalAt, rise: g.rise }, poly?.get(g.f._pm?.slug));
+
   function shape(g) {
-    const { f, st } = g, fin = st.period === 'FINISHED';
+    const { _pm, ...f } = g.f, st = { ...g.st, ...scoreOf(g) }, fin = st.period === 'FINISHED';
     return { ...f, fixture: { ...f.fixture, status: { short: fin ? (g.after === 'PENALTIES' ? 'PEN' : g.after === 'EXTRA_TIME' ? 'AET' : 'FT') : PERIOD[st.period], long: '', elapsed: st.elapsed, extra: st.extra } },
       goals: { home: st.home, away: st.away }, events: toEvents(st, f.teams.home.id, f.teams.away.id), _at: fin ? now() : g.at };   // finalul nu îmbătrânește
   }
@@ -225,7 +232,7 @@ export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now
       return s && { ...s, at: g.st.period === 'HALF_TIME' ? g.at : g.statsAt };   // la pauză cifrele stau pe loc
     },
     status: () => ({ key: !!key(), left, limit, error, channel: ready, on_channel: subs.size, linked: [...games.values()].filter(g => playing(g) && fresh(g)).length,
-      ok_s: okAt ? Math.round((now() - okAt) / 1000) : null, missing: unfound.map(f => `${f.teams.home.name} - ${f.teams.away.name}`) }),
-    stop() { shut(); games.clear(); byGoal.clear(); denied.clear(); ours = []; unfound = []; oursAt = listAt = -Infinity; error = null; },
+      ok_s: okAt ? Math.round((now() - okAt) / 1000) : null, poly: poly?.status() || null, missing: unfound.map(f => `${f.teams.home.name} - ${f.teams.away.name}`) }),
+    stop() { poly?.stop(); shut(); games.clear(); byGoal.clear(); denied.clear(); ours = []; unfound = []; oursAt = listAt = -Infinity; error = null; },
   };
 }

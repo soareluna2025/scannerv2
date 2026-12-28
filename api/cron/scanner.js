@@ -19,6 +19,7 @@ import { isAllowedMatch } from '../utils/league-filter.js';
 import { guardUrl } from '../utils/blacklist.js';
 import { apiOff, goalOn, goalOnNow } from '../utils/api-switch.js';
 import { createGoalFeed } from '../utils/goal-feed.js';
+import { createPolyScores, isSwapped } from '../utils/polymarket-score.js';
 import { noteLiveOk, noteLiveFail } from '../utils/live-state.js';
 import { readAction, actionOf } from '../utils/action-score.js';
 import { createBackup, needsBackup, localDay, MONTH_LIMIT } from '../utils/backup-stats.js';
@@ -39,26 +40,56 @@ function goalKey() {
   }
   return _goalKey;
 }
-async function polymarketNow() {
-  const { rows } = await query(
-    `SELECT f.fixture_id, f.match_date, f.league_id, f.home_team_id, f.away_team_id, l.name AS league, l.country, l.logo AS flag,
+const OURS_SQL = `SELECT f.fixture_id, p.slug, p.title, f.match_date, f.league_id, f.home_team_id, f.away_team_id, l.name AS league, l.country, l.logo AS flag,
             COALESCE(th.name, f.home_team_name) AS home, th.logo AS home_logo, COALESCE(ta.name, f.away_team_name) AS away, ta.logo AS away_logo
        FROM fixtures f JOIN polymarket_links p ON p.fixture_id = f.fixture_id
        LEFT JOIN leagues l ON l.league_id = f.league_id
        LEFT JOIN teams th ON th.team_id = f.home_team_id LEFT JOIN teams ta ON ta.team_id = f.away_team_id
-      WHERE f.match_date BETWEEN NOW() - INTERVAL '3 hours 30 minutes' AND NOW() + INTERVAL '10 minutes'
-        AND f.status_short NOT IN ('FT','AET','PEN','PST','CANC','ABD','AWD','WO')
-        AND NOT EXISTS (SELECT 1 FROM fixtures_history h WHERE h.fixture_id = f.fixture_id AND h.status_short = 'FT')`);
-  return rows.map(r => ({
+      WHERE f.status_short NOT IN ('FT','AET','PEN','PST','CANC','ABD','AWD','WO')
+        AND NOT EXISTS (SELECT 1 FROM fixtures_history h WHERE h.fixture_id = f.fixture_id AND h.status_short = 'FT')`;
+const toMatch = r => ({
+    _pm: { slug: r.slug, swap: isSwapped(r.title, r.home, r.away) },
     fixture: { id: Number(r.fixture_id), date: new Date(r.match_date).toISOString(), referee: null },
     league: { id: r.league_id, name: r.league || '', country: r.country || '', flag: r.flag || '' },
     teams: { home: { id: r.home_team_id, name: r.home, logo: r.home_logo || null }, away: { id: r.away_team_id, name: r.away, logo: r.away_logo || null } },
-  })).filter(m => isAllowedMatch(m, ALLOWED_LEAGUE_IDS));
+});
+const polymarketBetween = async (from, to) => (await query(`${OURS_SQL} AND f.match_date BETWEEN NOW() - $1::interval AND NOW() + $2::interval ORDER BY f.match_date`, [from, to]))
+  .rows.map(toMatch).filter(m => isAllowedMatch(m, ALLOWED_LEAGUE_IDS));
+const poly = createPolyScores({ Socket: WebSocket, log });
+const goalFeed = createGoalFeed({ key: goalKey, loadFixtures: () => polymarketBetween('3 hours 30 minutes', '10 minutes'), Socket: WebSocket, log, poly });
+// Pentru bot: întâi ce știe canalul, apoi finalurile deja salvate în bază.
+global.goalByIds = async ids => {
+  const out = goalFeed.byIds(ids), have = new Set(out.map(m => Number(m.fixture.id))), rest = ids.map(Number).filter(id => !have.has(id));
+  if (rest.length) for (const r of (await query(`SELECT fixture_id, match_date, home_goals, away_goals, home_team_id, away_team_id FROM fixtures_history
+      WHERE fixture_id = ANY($1::bigint[]) AND status_short = 'FT' AND home_goals IS NOT NULL AND away_goals IS NOT NULL`, [rest])).rows)
+    out.push({ fixture: { id: Number(r.fixture_id), date: new Date(r.match_date).toISOString(), status: { short: 'FT', elapsed: 90, extra: null } },
+      teams: { home: { id: r.home_team_id }, away: { id: r.away_team_id } }, goals: { home: r.home_goals, away: r.away_goals } });
+  return out;
+};
+// Meciurile jucate cât n-am avut date (sau pe care GOAL nu le-a găsit): scorul final de la Polymarket, ca să intre în λ v2 și să se închidă la bot.
+const _finalAsk = new Map();
+async function catchUpFinals() {
+  if (!await goalOn()) return;
+  const t = Date.now(), list = (await polymarketBetween('40 hours', '-105 minutes'))
+    .filter(m => !goalFeed.byIds([m.fixture.id]).length && t >= (_finalAsk.get(m.fixture.id) || 0)).slice(0, 40);
+  let saved = 0;
+  for (let i = 0; i < list.length; i += 5) await Promise.all(list.slice(i, i + 5).map(async ({ _pm, ...m }) => {
+    _finalAsk.set(m.fixture.id, t + 10 * 60_000);
+    try {
+      const s = await poly.final(_pm.slug, _pm.swap, Date.parse(m.fixture.date));
+      if (!s) return;
+      const done = { ...m, fixture: { ...m.fixture, status: { short: 'FT', elapsed: 90 } }, goals: s };
+      await saveFormStats(done);
+      await freshenFixtureFinal(done, m.fixture.id, 'FT');
+      await resolveOutcome(m.fixture.id, s.home + s.away >= 2 ? 'WIN' : 'LOSS', s.home, s.away);
+      saved++; log(`final Polymarket: ${m.teams.home.name} ${s.home}-${s.away} ${m.teams.away.name}`);
+    } catch (e) { log(`final Polymarket ${m.fixture.id}: ${e.message}`); }
+  }));
+  if (_finalAsk.size > 500) _finalAsk.clear();
+  if (list.length) log(`finaluri Polymarket: ${saved} din ${list.length}`);
 }
-const goalFeed = createGoalFeed({ key: goalKey, loadFixtures: polymarketNow, Socket: WebSocket, log });
-global.goalByIds = ids => goalFeed.byIds(ids);
 export const goalStatus = () => goalFeed.status();
-export function goalReset() { _goalKeyAt = 0; goalFeed.stop(); global.liveAction?.clear(); global._emptyLiveStreak = 99; }   // schimbarea sursei: nimic din cea veche nu rămâne
+export function goalReset() { _goalKeyAt = 0; _finalAsk.clear(); goalFeed.stop(); global.liveAction?.clear(); global._emptyLiveStreak = 99; }   // schimbarea sursei: nimic din cea veche nu rămâne
 async function readLive() {
   if (!await goalOn()) return fetchWithRetry('/fixtures?live=all');
   goalFeed.work().catch(e => log(`GOAL: ${e.message}`));   // în fundal: o cerere lentă nu ține scannerul pe loc
@@ -1190,6 +1221,8 @@ export function startScanner() {
   setInterval(runIfActive(scanLive10s,    'live10s', 3, scanLive10s),  2_000);
   setInterval(runIfActive(scanLiveStats,  'liveStats', 1, scanGoalStats),  10_000);
   setInterval(runIfActive(scanPreMatch,   'preMatch', 1, scanPreMatch),  3_600_000);
+
+  setInterval(() => catchUpFinals().catch(e => log(`finaluri Polymarket: ${e.message}`)), 60_000);
 
   console.log('[scanner] Started — live/10s, stats/60s, prematch/1h');
 }
