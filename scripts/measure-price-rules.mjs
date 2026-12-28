@@ -9,7 +9,7 @@ const db = new pg.Client({ connectionString: process.env.POSTGRES_URL, options: 
 await db.connect();
 const q = async (t, p) => (await db.query(t, p)).rows;
 
-const NEVER = 999, LAST = 80, MIN_VOLUME = 1000, SELL = 0.99, STEP = 0.01;
+const NEVER = 999, LAST = 80, SELL = 0.99, STEP = 0.01;
 const [st] = await q(`SELECT count(*)::int n, count(*) FILTER (WHERE cardinality(secs) > 0)::int cu, count(*) FILTER (WHERE bucket_s = 60 AND cardinality(secs) > 0)::int fin FROM polymarket_price_history`);
 console.log(`Salvate: ${st.n} meciuri, ${st.cu} cu pret (${st.fin} la minut, restul din 5 in 5 minute)`);
 
@@ -29,10 +29,12 @@ for (let i = 0; i < ids.length; i += 200) {
 }
 await db.end();
 
-const drop = { volum: 0, fara_minut: 0 }, M = [];
+// Volumul final NU se foloseste la alegerea meciurilor: la un 0-0 se tranzactioneaza pana la sfarsit, la un gol in minutul 5 se opreste, deci ar pastra mai ales 0-0-urile.
+// In schimb: pretul din primele 5 minute trebuie sa fie unul de piata adevarata (80-99c), lucru stiut inainte de rezultat.
+const drop = { start: 0, fara_minut: 0 }, M = [], VOL = [[0, 0], [0, 0]];
 let clock = 0;
 for (const r of base) {
-  if (!(r.volume >= MIN_VOLUME)) { drop.volum++; continue; }
+  const big = +(r.volume >= 1000); VOL[big][0]++; if (!r.goals) VOL[big][1]++;
   const e = ev.get(r.id), l = live.get(r.id), kick = new Date(r.match_date).getTime() / 1000;
   let goal = NEVER;
   if (r.goals > 0) {
@@ -49,13 +51,16 @@ for (const r of base) {
   // La 0-0 pretul scade cu minutul. Un pret care urca peste 5 minute, tot la 0-0, era fals (oferte putine la start): il luam pe cel mai mare.
   const raw = p.slice();
   for (let m = 1; m <= LAST; m++) if (raw[m] != null) for (let k = m + 1; k <= Math.min(m + 5, LAST) && raw[k] != null; k++) p[m] = Math.max(p[m], raw[k]);
+  const early = [0, 1, 2, 3, 4, 5].map(m => price(at(m) || 0)).filter(x => x != null), open = goal <= 5 ? price(0) : early.length ? Math.max(...early) : null;
+  if (open == null || open < 0.80 || open > 0.99) { drop.start++; continue; }
   // la pauza: 8 minute dupa ultimul minut al primei reprize
   p.ht = goal > 45 && (e?.red ?? NEVER) > 45 ? price(l?.get(46) ? at(46) - 420 : 53 * 60) : null;
   const avg = m => { for (let k = m; k > m - 6 && k > 0; k--) { const x = l?.get(k); if (x?.pts != null) return Number(x.pts) / Math.max(k, 15); } return null; };
   M.push({ y: r.goals > 0, p, lam: r.lam, avg });
 }
-console.log(`In calcul: ${M.length} meciuri (scoase: ${drop.volum} cu volum sub ${MIN_VOLUME}$, ${drop.fara_minut} fara minutul golului); ora reala a minutelor la ${clock}`);
-console.log(`Terminate 0-0: ${M.filter(m => !m.y).length}`);
+console.log(`In calcul: ${M.length} meciuri (scoase: ${drop.start} fara pret adevarat la start, ${drop.fara_minut} fara minutul golului); ora reala a minutelor la ${clock}`);
+console.log(`Terminate 0-0: ${M.filter(m => !m.y).length} (${(100 * M.filter(m => !m.y).length / M.length).toFixed(1)}%)`);
+console.log('Dovada pentru volum: 0-0 la volum sub 1000$ = ' + VOL[0][1] + ' din ' + VOL[0][0] + ' (' + (100 * VOL[0][1] / VOL[0][0]).toFixed(1) + '%), peste = ' + VOL[1][1] + ' din ' + VOL[1][0] + ' (' + (100 * VOL[1][1] / VOL[1][0]).toFixed(1) + '%)');
 
 const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
 function bets(S, cap, until, floor = 0, from = 1) {
