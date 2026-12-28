@@ -13,7 +13,7 @@
 - **GOAL API, provizoriu până la reînnoirea API-Football (plan fix, Vlad, 28.12.2026), doar pentru meciurile Polymarket:**
   pasul 1 = GOAL + MoviOdds în AlohaScan și Pre-meci din baza noastră (pe `main` din 28.12, comutator în admin, implicit oprit; de verificat pe meciurile de la 16:00);
   pasul 2 = scorul de la Polymarket (`wss://sports-api.polymarket.com/ws`) și rezultatele finale în AlohaScan (pe `main` din 28.12, de verificat pe meciurile de la 16:00);
-  pasul 3 = botul ascultă golul direct de la Polymarket (`claude/gol-polymarket` în aloha-bot, de instalat de Vlad); meciurile fără scor la ei merg pe GOAL; cu GOAL datele pot avea 90 s, doar cât canalul Polymarket e viu. AlohaScan trimite `live_source` (`goal-api` / `goal-api-no-cards`). Botul stă oprit până la instalare.
+  pasul 3 = botul ascultă golul direct de la Polymarket (instalat 28.12, `a7bcad5`); meciurile fără scor la ei merg pe GOAL; cu GOAL datele pot avea 90 s, doar cât canalul Polymarket e viu. AlohaScan trimite `live_source` (`goal-api` / `goal-api-no-cards`). De verificat pe meciurile de la 16:00, apoi Vlad poate porni botul.
   Fără meciuri noi de la GOAL. După reînnoire: GOAL oprit din admin, revine logica veche.
 - **Alt furnizor de date (deschis):** Vlad vrea ceva mai bun și, dacă se poate, mai ieftin decât API-Football (~60 $). Candidat de testat: BetsAPI (30 $/lună, probă 2 $/zi). 
 - **28.12, 09:30 și 16:00 (ora Germaniei) — MoviOdds:** verificăm că meciurile fără statistici la API-Football primesc media: Arema – Persita (09:30), apoi National League, North și South (16:00).
