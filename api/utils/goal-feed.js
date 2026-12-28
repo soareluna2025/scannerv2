@@ -212,7 +212,7 @@ export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now
   function shape(g) {
     const { _pm, ...f } = g.f, st = { ...g.st, ...scoreOf(g) }, fin = st.period === 'FINISHED';
     return { ...f, fixture: { ...f.fixture, status: { short: fin ? (g.after === 'PENALTIES' ? 'PEN' : g.after === 'EXTRA_TIME' ? 'AET' : 'FT') : PERIOD[st.period], long: '', elapsed: st.elapsed, extra: st.extra } },
-      goals: { home: st.home, away: st.away }, events: toEvents(st, f.teams.home.id, f.teams.away.id), _at: fin ? now() : g.at };   // finalul nu îmbătrânește
+      goals: { home: st.home, away: st.away }, events: toEvents(st, f.teams.home.id, f.teams.away.id), _at: fin ? now() : g.at, _src: st.cards ? 'goal-api' : 'goal-api-no-cards' };   // finalul nu îmbătrânește
   }
 
   // Finalurile unei zile (UTC), pentru meciurile fără scor la Polymarket. O zi întreagă = câteva cereri, deci se cere rar (scanner.js).

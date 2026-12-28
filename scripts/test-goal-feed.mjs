@@ -52,11 +52,13 @@ test('leagă după nume și oră, trece pe canal, golul vine fără cereri', asy
   r.list = [rest('a', 'Farnham', 'Dorking', 0, 0, 1, T0 + M), rest('z', 'Altii', 'Straini', 3, 0, 1, T0 + M)];
   await r.at(T0 + M); await r.at(T0 + M + 2000);
   assert.deepEqual(r.feed.live().map(m => m.fixture.id), [1]); assert.deepEqual(r.subs(), ['a']);
-  assert.equal(r.feed.stats(1), null);
+  assert.equal(r.feed.stats(1), null); assert.equal(r.feed.live()[0]._src, 'goal-api-no-cards');   // doar din listă: roșiile nu se știu
   const n = r.calls.length;
   r.t = T0 + 2 * M; r.ws().msg({ type: 'match_update', data: push('a', 1, 0, 2, r.t, { statistics: STATS, goalscorer: [{ time: '2', home_scorer: 'A' }] }) });
   const m = r.feed.live()[0];
   assert.deepEqual([m.goals.home, m.goals.away, m.fixture.status.short, m.fixture.status.elapsed, m._at], [1, 0, '1H', 2, T0 + 2 * M]);
+  const sent = applyFixture({ score: {}, home_team: {}, away_team: {}, cards: {}, goals: [] }, m); assert.equal(sent.live_source, 'goal-api');
+  assert.equal('live_source' in applyFixture(sent, { ...m, _src: undefined }), false);   // înapoi la API-Football
   assert.equal(m.teams.home.id, 10); assert.equal(r.calls.length, n);
   assert.deepEqual(r.feed.stats(1), { onTarget: 2, shots: 3, corners: 1, at: T0 + 2 * M });
   assert.equal(needsBackup({ ...m, goals: { home: 0, away: 0 }, fixture: { ...m.fixture, status: { short: '1H', elapsed: 20 } } }, r.feed.stats(1), false, r.t), false);

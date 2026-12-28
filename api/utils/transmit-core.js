@@ -129,6 +129,8 @@ export function applyFixture(prev, m) {
     minute: (status === 'live' || status === 'half_time' || status === 'interrupted') ? (m.fixture?.status?.elapsed ?? null) : null,
     added_time: status === 'live' ? (m.fixture?.status?.extra ?? null) : null,
   };
+  // Sursa provizorie (GOAL API) citeste cam o data pe minut: botul o stie si cere in plus canalul de scor Polymarket. API-Football = campul lipseste.
+  if (m._src) next.live_source = m._src; else delete next.live_source;
   // Logo: daca pontul nu il are, il luam din fluxul API-Football.
   for (const [key, side] of [['home_team', 'home'], ['away_team', 'away']]) {
     const logo = m.teams?.[side]?.logo;
