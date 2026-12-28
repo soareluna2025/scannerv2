@@ -48,7 +48,7 @@ export function autoEligible(p, t, min = AUTO_MIN_LAMBDA, cups = null, risk = nu
 // Botul tine DOAR primele trei medii live dintre meciurile alese: ponturile trecute de filtre + ce a trimis Vlad de mana (28.12.2026).
 // Restul raman aici, urmarite la fel, si isi asteapta randul. Alegerea se reface la 60 s.
 // bot: TRUE = trebuie sa fie la bot, FALSE = asteapta aici, NULL = rand de dinainte (ramane unde e pana la prima alegere). attempted = poate fi la bot acum.
-export const TOP_MIN_LAMBDA = 2.75, TOP_LAST_MINUTE = 55, TOP_COUNT = 3;   // λ minim: doar pentru cartonasele verzi din PolyMarket
+export const TOP_MIN_LAMBDA = 2.75, TOP_COUNT = 3;   // λ minim: doar pentru cartonasele verzi din PolyMarket
 export const HAND_MS = 60_000;   // trimis de mana dintr-un meci live: sta la bot cel putin atat, apoi ramane doar daca e intre primele trei
 const HELD_MS = 10 * 60_000;     // meci pe care botul are pariu sau ordin: nu mai cerem scoaterea o vreme
 const LOST_MS = 3 * 3600_000;    // meci live disparut din fluxul live: il lasam la bot cel mult atat de la start
@@ -59,8 +59,9 @@ const nilNil = m => ['1H', 'HT', '2H'].includes(m.fixture?.status?.short) && (m.
 // De ce nu poate intra un meci live, dupa regulile lui Vlad; null = poate. x = { lambda, average, linked, cups, risk }
 export function playReason(m, x) {   // tine de joc: valabil si pentru meciurile alese
   const minute = m.fixture?.status?.elapsed;
+  // lastMinute = sliderul din bot, singurul loc unde se alege minutul
   if (!nilNil(m)) return 'nu e 0-0 in joc';
-  if (!Number.isInteger(minute) || minute >= TOP_LAST_MINUTE) return 'minut';
+  if (!Number.isInteger(minute) || minute >= (x.lastMinute ?? 90)) return 'minut';
   if (m._src === 'goal-api-no-cards') return 'cartonase necunoscute';
   if (hasRed(m)) return 'cartonas rosu';
   if (!x.linked) return 'nu e pe Polymarket';
@@ -198,6 +199,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
   let ready = null, running = null, again = false;
   let asking = null, askFailedAt = -Infinity, answers = new Map();   // verificarea /fixtures ruleaza separat de trimitere
   let confirmed = new Map(), pulsing = null, pulseAt = 0;   // ce a primit botul la meciurile live (doar in memorie)
+  let lastMinute = null;   // „pana la minutul” din bot, primit la fiecare raspuns; necunoscut inca = fara limita aici, botul o aplica oricum
   let helloAt = 0;   // ultima lista goala trimisa
   let tracked = new Map();   // id meci activ -> ultima semnatura vazuta in fluxul live
 
@@ -370,7 +372,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     const t = now(), good = [];
     for (const m of live) {
       const id = Number(m.fixture.id), linked = !!slugs.get(id), average = averageOf(m, t), lambda = linked ? await lambdaOf(id) : null;
-      if (!reason(m, { average, linked, lambda })) good.push({ id, average, lambda });
+      if (!reason(m, { average, linked, lambda, lastMinute })) good.push({ id, average, lambda });
     }
     good.sort((a, b) => b.average - a.average || (b.lambda ?? 0) - (a.lambda ?? 0));
     const top = [];
@@ -428,7 +430,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
       const id = Number(m.fixture.id);
       if (!gone.includes(id) || out.has(id)) continue;
       const lambda = await readLambda(id);
-      if (lambda >= f.min && !topReason(m, { lambda, average: averageOf(m), linked: !!slugs.get(id), cups, risk })) await addLive(id, true).catch(e => console.error('[transmit] inapoi:', id, e.message));
+      if (lambda >= f.min && !topReason(m, { lambda, average: averageOf(m), linked: !!slugs.get(id), cups, risk, lastMinute })) await addLive(id, true).catch(e => console.error('[transmit] inapoi:', id, e.message));
     }
   }
 
@@ -545,7 +547,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
   // Actualizeaza starea meciurilor: intai din fluxul live existent; ce lipseste de acolo
   // (final, amanare, meci ascuns din live) se verifica tintit prin /fixtures?ids=.
   async function refresh() {
-    const rows = (await query("SELECT fixture_id, data, checked_at, sent_hash, sent_at, bot FROM transmit_matches WHERE state='active' AND kickoff > now() - interval '7 days'")).rows;
+    const rows = (await query("SELECT fixture_id, data, checked_at, sent_hash, sent_at, bot, attempted FROM transmit_matches WHERE state='active' AND kickoff > now() - interval '7 days'")).rows;
     tracked = new Map(rows.filter(r => !TERMINAL.has(r.data.status_short))
       .map(r => [Number(r.fixture_id), tracked.get(Number(r.fixture_id))]));
     for (const id of confirmed.keys()) if (!tracked.has(id)) confirmed.delete(id);
@@ -585,12 +587,12 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     }
     // Semnal de viata cand nu se trimite nimic: un singur meci, neschimbat.
     // Niciun meci la bot -> o lista goala, ca el sa stie ca AlohaScan e pornit.
-    const sent = rows.filter(r => r.sent_at && r.bot !== false);
+    const sent = rows.filter(r => r.sent_at && r.bot !== false && r.attempted !== false);
     const last = Math.max(helloAt, ...sent.map(r => new Date(r.sent_at).getTime()));
     const idle = sent.find(r => !TERMINAL.has(r.data.status_short));
     if (idle && t - last >= KEEPALIVE_MS) {
       await query('UPDATE transmit_matches SET sent_hash=NULL WHERE fixture_id=$1', [idle.fixture_id]);
-    } else if (!rows.some(r => r.bot !== false && !TERMINAL.has(r.data.status_short)) && t - last >= KEEPALIVE_MS && config()) {
+    } else if (!rows.some(r => (r.bot ?? r.attempted) !== false && !TERMINAL.has(r.data.status_short)) && t - last >= KEEPALIVE_MS && config()) {
       helloAt = t;
       await call(config(), 'POST', PATH, { schema_version: '1.0', generated_at_utc: new Date(t).toISOString(), matches: [] }).catch(e => { helloAt = 0; console.error('[transmit] semnal:', e.message); });
     }
@@ -603,6 +605,8 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
     if (!r.ok && !(method === 'DELETE' && r.status === 404)) throw new Error('HTTP ' + r.status);
+    const minute = method === 'POST' && r.json ? (await r.json().catch(() => null))?.exclude_minute : null;
+    if (Number.isInteger(minute) && minute !== lastMinute) { lastMinute = minute; console.log('[transmit] minutul din bot: ' + minute); setTimeout(rotate, 0); }
   }
 
   async function fail(ids, e) {
