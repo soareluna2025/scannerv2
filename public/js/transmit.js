@@ -60,7 +60,7 @@ function drop(fid,quiet){
   if(!quiet)toast(name(m)+(back?' a trecut în Nealese':' a ieșit din Alese'),back?function(){choose(fid,true);}:null);
   run(function(){return api('DELETE','/api/transmit?fixture_id='+fid);}).then(function(){if(SENT[fid]&&SENT[fid].held)say('Botul are pariu sau ordin pe acest meci, așa că rămâne până se închide.');});
 }
-// Trimite / Retrage: cartonașele live din PolyMarket și Preferate, iar pe Manual și cele din Alese.
+// Trimite / Retrage: cartonașele live din PolyMarket, Preferate și Alese.
 function liveBtn(m,reds){
   var f=m.fixture||{},s=f.status&&f.status.short,g=m.goals||{},x=SENT[f.id],ok=['1H','HT','2H'].indexOf(s)>=0&&!(g.home||0)&&!(g.away||0)&&!reds&&(window._pmLinks||{})[f.id];
   if(!ok&&!(x&&x.bot))return '';
@@ -69,8 +69,8 @@ function liveBtn(m,reds){
 function sendLive(fid){
   var x=SENT[fid];
   if(x&&x.bot){
-    if(!window.confirm(AUTO?'Retrag '+name(x)+'? Iese de la bot și din Alese.':'Retrag '+name(x)+' de la bot? Rămâne în Alese.'))return;
-    x.bot=false;x.sync='waiting';
+    if(!window.confirm('Retrag '+name(x)+' de la bot?\n\nRămâne în Alese.'+(AUTO?' Aloha îl trimite din nou doar dacă îi crește media.':'')))return;
+    x.bot=false;x.sync='waiting';x.pulled=true;
     run(function(){return api('DELETE','/api/transmit?fixture_id='+fid+'&bot=1');}).then(function(){if(SENT[fid]&&SENT[fid].held)say('Botul are pariu sau ordin pe acest meci, așa că rămâne până se închide.');});
     return;
   }
@@ -149,16 +149,15 @@ function pickOf(m){
 function sentPick(fid){var m=LIST.filter(function(x){return x.fixture_id==fid;})[0];return m?pickOf(m):null;}
 function big(t,s,fn,cls){return '<button type="button" class="tx-b'+(cls?' '+cls:'')+'" onclick="event.stopPropagation();txm.'+fn+'">'+t+(s?'<small>'+s+'</small>':'')+'</button>';}
 function note(t,s,g){return '<span class="tx-n'+(g?' g':'')+'">'+t+(s?'<small>'+s+'</small>':'')+'</span>';}
-// Mijlocul cartonașului. În Toate și Nealese: alegerea. În Alese: doar legătura cu botul (pe Manual, butonul Trimite / Retrage).
+// Mijlocul cartonașului. În Toate și Nealese: alegerea. În Alese: doar legătura cu botul (Retrage; pe Manual și Trimite).
 function middle(m,mine){
   var f=m.fixture_id,s=SENT[f];
   if(!mine)return s?big('Ales ✓','scoate','drop('+f+')','on'):big('Alege','','choose('+f+')');
   if(m.held)return note('La bot ✓','are pariu',true);
-  if(m.bot&&!AUTO)return big('Retrage','','sendLive('+f+')','sent');
-  if(m.bot)return m.sync==='sent'?note('La bot ✓','',true):note(m.sync==='error'?'Reîncerc':'Pleacă…','la bot',true);
+  if(m.bot)return big('Retrage','','sendLive('+f+')','sent');
   if(!isLive(m))return note('Ales ✓','așteaptă startul');
   if(!AUTO)return big('Trimite','','sendLive('+f+')');
-  return note('Așteaptă',WHY[m.why]||(m.place?'locul '+m.place:'se verifică'));
+  return note('Așteaptă',m.pulled?'retras de tine':WHY[m.why]||(m.place?'locul '+m.place:'se verifică'));
 }
 function cardHtml(m,mine){
   var lv=isLive(m),end=isDone(m)&&!m.held,z=m.over&&m.status==='finished'&&!m.score.home&&!m.score.away,o={},st=STT[m.status]||m.status;

@@ -279,6 +279,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
        ON CONFLICT (fixture_id) DO UPDATE SET state='active', bot=TRUE, kickoff=EXCLUDED.kickoff, data=EXCLUDED.data,
          data_hash=EXCLUDED.data_hash, sent_hash=NULL, attempts=0, next_try_at=NULL, last_error=NULL, hidden=FALSE`,
       [fid, data.kickoff_utc, JSON.stringify(data), hashOf(data)]);
+    pulled.delete(fid);
     hand.set(fid, now() + HAND_MS);
     return true;
   }
@@ -306,7 +307,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
   }
 
   // O trecere pe minut: cartonasele verzi din PolyMarket (toate meciurile, doar de vazut) si ce sta la bot (doar din Alese).
-  const held = new Map(), hand = new Map();
+  const held = new Map(), hand = new Map(), pulled = new Map();   // pulled = retras de Vlad: media de atunci; Aloha il ia din nou abia cand media creste peste ea
   let seen = { place: new Map(), why: new Map() }, rotating = false, nextAt = 0;
   async function rotate() {
     if (rotating) return null;
@@ -326,7 +327,8 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
       const lam = new Map(rows.map(r => [r.id, r.data.lambda_total ?? null])), why = new Map(), auto = await getAuto();
       const ranked = await rankLive(live.filter(m => lam.has(Number(m.fixture.id))), slugs, playReason, async id => lam.get(id), Infinity, why);
       seen = { place: new Map(ranked.map((id, i) => [id, i + 1])), why };
-      const top = auto ? ranked.slice(0, TOP_COUNT) : [], here = new Set(all.map(m => Number(m.fixture?.id))), playing = new Set(ids);
+      for (const m of live) { const id = Number(m.fixture.id); if (pulled.has(id) && averageOf(m, t) > pulled.get(id)) pulled.delete(id); }
+      const top = auto ? ranked.filter(id => !pulled.has(id)).slice(0, TOP_COUNT) : [], here = new Set(all.map(m => Number(m.fixture?.id))), playing = new Set(ids);
       const added = [], removed = [];
       for (const r of rows) {
         const at = r.bot ?? r.attempted;
@@ -358,11 +360,12 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     onTop(await rankLive(live, slugs, (m, x) => topReason(m, { ...x, cups, risk }), readLambda, TOP_COUNT));
   }
 
-  // „Retrage" pe Manual: pleaca doar de la bot, ramane in Alese. Pe Automat s-ar intoarce singur, deci iese si din Alese.
+  // „Retrage": pleaca doar de la bot, ramane in Alese. Selectia lui Vlad nu se pierde.
   async function withdraw(fid) {
     await ensureTable();
-    if (await getAuto()) return remove(fid);
     hand.delete(Number(fid));
+    const m = (getLive() || []).find(x => Number(x.fixture?.id) === Number(fid));
+    pulled.set(Number(fid), (m && averageOf(m)) ?? 0);
     await mark([Number(fid)], false);
     return true;
   }
@@ -371,6 +374,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
   async function remove(fid) {
     confirmed.delete(Number(fid));
     hand.delete(Number(fid));
+    pulled.delete(Number(fid));
     await ensureTable();
     const d = await query("DELETE FROM transmit_matches WHERE fixture_id=$1 AND attempted=FALSE RETURNING fixture_id", [fid]);
     if (d.rows.length) return true;
@@ -415,7 +419,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
       home_logo: x.data.home_team.logo ?? null, away_logo: x.data.away_team.logo ?? null,
       over: TERMINAL.has(x.data.status_short), hidden: x.hidden === true,
       bot: x.state === 'active' && (x.bot ?? x.attempted) === true,   // e (sau pleaca acum) la bot; altfel e doar ales
-      place: seen.place.get(Number(x.fixture_id)) ?? null, why: seen.why.get(Number(x.fixture_id)) ?? null, held: held.has(Number(x.fixture_id)),
+      place: seen.place.get(Number(x.fixture_id)) ?? null, why: seen.why.get(Number(x.fixture_id)) ?? null, held: held.has(Number(x.fixture_id)), pulled: pulled.has(Number(x.fixture_id)),
       red: (x.data.cards?.home_red || 0) + (x.data.cards?.away_red || 0) > 0,
       sync: x.state === 'removing' ? 'removing' : (x.bot ?? x.attempted) !== true ? 'waiting' : (x.sent_hash && x.sent_hash === x.data_hash ? 'sent' : (x.last_error ? 'error' : 'pending')),
       sent_at: x.sent_at, error: x.last_error,
