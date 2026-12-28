@@ -578,6 +578,7 @@ function renderPoly(){
     return;
   }
   ms.sort(function(a,b){return new Date((b.fixture&&b.fixture.date)||0)-new Date((a.fixture&&a.fixture.date)||0);});   // ca în LIVE: cel mai recent început sus
+  ms=top3.map(function(id){return ms.filter(function(m){return m.fixture.id===id;})[0];}).concat(ms.filter(function(m){return top3.indexOf(m.fixture.id)<0;}));   // cele trei verzi stau sus, în ordinea mediei
   var html='<div class="lv-h"><b>'+ms.length+(ms.length===1?' meci live':' meciuri live')+'</b><small>pe Polymarket</small></div>';
   ms.forEach(function(m){html+=liveCard(m,true,top3.indexOf(m.fixture.id)+1);});
   var pg=document.getElementById('page');var sy=pg?pg.scrollTop:0;
