@@ -75,8 +75,10 @@ function sendLive(fid){
     return;
   }
   var m=ST.ms.filter(function(y){return y.fixture&&y.fixture.id===fid;})[0],t=m&&m.teams||{};
-  if(!window.confirm('Trimit la bot '+(m?t.home.name+' – '+t.away.name:x?name(x):'meciul')+'?'+(AUTO?'\n\nDupă un minut rămâne acolo doar dacă e între cele mai bune trei din Alese.':'')))return;
-  run(function(){return api('POST','/api/transmit',{live_fixture_id:fid}).then(function(j){if(j&&!j.configured)say('Salvat, dar legătura cu botul nu e configurată.');return j;});});
+  if(!window.confirm((AUTO?'Trimit în Alese ':'Trimit la bot ')+(m?t.home.name+' – '+t.away.name:x?name(x):'meciul')+'?'+(AUTO?'\n\nAloha îl pune la bot dacă e între cele mai bune trei.':'')))return;
+  run(function(){return api('POST','/api/transmit',{live_fixture_id:fid}).then(function(j){if(j&&!j.configured)say('Salvat, dar legătura cu botul nu e configurată.');return j;});}).then(function(j){
+    var y=SENT[fid];if(j&&AUTO&&y&&!y.bot)say('E în Alese. Acum nu intră la bot: '+(WHY[y.why]||(y.place?'e pe locul '+y.place:'Aloha îl verifică'))+'.');
+  });
 }
 function lam(v){return Number(v)===2.75?'2,75':Number(v).toFixed(1).replace('.',',');}
 // ── Filtrele, în Toate: schimbă doar ce se vede ──

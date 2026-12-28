@@ -3,7 +3,7 @@ import { query } from './db.js';
 import { fetchApiFootball } from './utils/fetch-api.js';
 import { goalOnNow } from './utils/api-switch.js';
 import { over05 } from './polymarket-prices.js';
-import { createTransmitter, HAND_MS, ROTATE_MS } from './utils/transmit-core.js';
+import { createTransmitter, ROTATE_MS } from './utils/transmit-core.js';
 
 // GET (public) -> starea transmisiilor; POST {fixture_ids} / DELETE ?fixture_id -> protejate in server.js (x-api-key).
 const PICKS = new URL('../public/daily_picks.json', import.meta.url);
@@ -71,7 +71,8 @@ export default async function handler(req, res) {
     if (req.method === 'POST' && req.body?.live_fixture_id) {
       const fid = Number(req.body.live_fixture_id);
       if (!Number.isSafeInteger(fid) || fid <= 0) return res.status(400).json({ ok: false, error: 'live_fixture_id greșit' });
-      try { await transmitter.addLive(fid); setTimeout(() => transmitter.rotate(), HAND_MS + 500); }
+      try { await transmitter.addLive(fid); await transmitter.rotate(); }   // recalculat pe loc
+     
       catch (e) { return res.status(409).json({ ok: false, error: e.message }); }
       transmitter.sync();
       return res.status(200).json({ ok: true, configured: transmitter.configured() });
