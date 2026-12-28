@@ -9,6 +9,8 @@
 
 ## ⭐ ACUM — în ordinea datei
 
+- **28.12 — reînnoirea API-Football (Vlad):** din 27.12, 21:00 contul e pe planul Free. După reînnoire: MoviOdds pornit la loc din admin, apoi poze cu Live și Pre-meci (fără „0 analizate”).
+- **Alt furnizor de date (deschis):** Vlad vrea ceva mai bun și, dacă se poate, mai ieftin decât API-Football (~60 $). Candidat de testat: BetsAPI (30 $/lună, probă 2 $/zi); fluxul public de scoruri Polymarket ascultat pe server, de văzut ce ligi acoperă.
 - **28.12, 09:30 și 16:00 (ora Germaniei) — MoviOdds:** verificăm că meciurile fără statistici la API-Football primesc media: Arema – Persita (09:30), apoi National League, North și South (16:00).
 - **29.12, după prânz — „măsoară regulile”:** pe `polymarket_price_history` (Over 0.5, minut cu minut), pe meciurile jucate: limita de 88¢, limita de minut, cumpărarea la pauză, un preț minim.
   Atenție: prețul salvat e cel „observat”, nu sigur best ask (de comparat cu ce a plătit botul); piețele cu volum mic se scot; minutul real se ia din `live_stats`, nu din ora de start; doar meciuri 0–0 la momentul cumpărării, cu scorul final din `fixtures_history`.

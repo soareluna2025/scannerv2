@@ -64,17 +64,17 @@ export function countCall(u, t) {
 // load/save = numaratoarea, tinuta in baza ca sa supravietuiasca repornirilor.
 export function createBackup({ key, load, save, fetchFn = fetch, now = Date.now, log = () => {} }) {
   let usage = null, nextAt = 0, busy = false;
-  // O cerere = toate meciurile live. null = fara raspuns acum (prea devreme, limita, eroare). Nu arunca niciodata.
-  async function readList() {
-    const t = now();
-    if (!key || busy || t < nextAt) return null;
+  // matches = meciurile care au nevoie; intoarce Map(fixture_id -> citire). Nu arunca niciodata.
+  return async function readMissing(matches) {
+    const out = new Map(), t = now();
+    if (!key || !matches.length || busy || t < nextAt) return out;
     busy = true;
     nextAt = t + EVERY_MS;
     try {
       const d = new Date(t), month = d.toISOString().slice(0, 7);
       usage ||= (await load()) || { month, used: 0 };
       if (usage.month !== month) usage = { ...usage, month, used: 0 };
-      if (usage.used >= MONTH_LIMIT) { log(`MoviOdds: limita lunii atinsa (${usage.used})`); nextAt = t + 3_600_000; return null; }
+      if (usage.used >= MONTH_LIMIT) { log(`MoviOdds: limita lunii atinsa (${usage.used})`); nextAt = t + 3_600_000; return out; }
       const days = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
       if (usage.used > MONTH_LIMIT * d.getUTCDate() / days) nextAt = t + SLOW_MS;    // peste ritmul lunii: la 2 minute
       usage = countCall(usage, t);
@@ -85,22 +85,15 @@ export function createBackup({ key, load, save, fetchFn = fetch, now = Date.now,
         if (r.status === 429) nextAt = t + 900_000;
         throw new Error('HTTP ' + r.status);
       }
-      const list = (await r.json()).matches;
-      return Array.isArray(list) ? list : null;
-    } catch (e) { log(`MoviOdds: ${e.message}`); return null; }
+      const list = (await r.json()).matches || [], at = now();
+      for (const m of matches) {
+        const x = findMatch(m, list), read = x && readBackup(x, m, at);
+        if (read) out.set(Number(m.fixture.id), read);
+        log(`MoviOdds: ${m.teams?.home?.name} - ${m.teams?.away?.name} min ${m.fixture?.status?.elapsed}: ` +
+          (read ? `${read.onTarget} pe poarta, ${read.shots} suturi, ${read.corners} cornere` : x ? 'gasit, fara cifre bune' : 'negasit') + ` | ${usage.used} cereri luna asta`);
+      }
+    } catch (e) { log(`MoviOdds: ${e.message}`); }
     finally { busy = false; }
-  }
-  // matches = meciurile care au nevoie de statistici; intoarce Map(fixture_id -> citire).
-  async function readMissing(matches) {
-    const out = new Map(), list = matches.length ? await readList() : null, at = now();
-    for (const m of list ? matches : []) {
-      const x = findMatch(m, list), read = x && readBackup(x, m, at);
-      if (read) out.set(Number(m.fixture.id), read);
-      log(`MoviOdds: ${m.teams?.home?.name} - ${m.teams?.away?.name} min ${m.fixture?.status?.elapsed}: ` +
-        (read ? `${read.onTarget} pe poarta, ${read.shots} suturi, ${read.corners} cornere` : x ? 'gasit, fara cifre bune' : 'negasit') + ` | ${usage.used} cereri luna asta`);
-    }
     return out;
-  }
-  readMissing.list = readList;
-  return readMissing;
+  };
 }

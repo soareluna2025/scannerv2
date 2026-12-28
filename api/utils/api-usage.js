@@ -10,7 +10,9 @@ export function getApiUsage() {
   const used = state.requests_today, left = state.plan_end ? Date.parse(state.plan_end) - Date.now() : null;
   return { ...state, remaining: used == null ? null : Math.max(0, state.limit_day - used),
     pct_used: used == null ? null : Math.round(used / state.limit_day * 1000) / 10,
-    days_left: left == null ? null : Math.floor(left / 86_400_000), expired: left != null && left <= 0 };
+    days_left: left == null ? null : Math.floor(left / 86_400_000),
+    // după expirare contul trece singur pe Free, cu altă dată de sfârșit: și ăla înseamnă „abonament expirat”
+    expired: (left != null && left <= 0) || /^free$/i.test(state.plan || '') || state.limit_day <= 100 };
 }
 
 export function refreshApiUsage(maxAge = 0) {
@@ -41,6 +43,7 @@ export async function startApiUsage() {
   try {
     await query(`CREATE TABLE IF NOT EXISTS api_usage_daily (day DATE PRIMARY KEY, used INTEGER NOT NULL, limit_day INTEGER, updated_at TIMESTAMPTZ DEFAULT NOW())`);
     state.plan_end = (await query("SELECT value FROM app_settings WHERE key='api_plan_end'")).rows[0]?.value || null;
+    state.limit_day = Number((await query('SELECT limit_day FROM api_usage_daily WHERE limit_day IS NOT NULL ORDER BY day DESC LIMIT 1')).rows[0]?.limit_day) || LIMIT;   // /status poate refuza la pornire
   } catch (e) { console.error('[api-usage]', e.message); }
   refreshApiUsage();
   setInterval(() => refreshApiUsage(), EVERY);

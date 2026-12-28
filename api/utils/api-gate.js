@@ -11,7 +11,7 @@ let tokens = 7, back = 1, last = now(), hold = 0, holdBack = 0, lag = 0, timer =
 const q1 = [], q2 = [], sent = { 0: [], 1: [], 2: [] };
 
 const rate = () => L.perMin / 60 * 0.9;
-const burst = () => rate() * 0.4;   // cel mult atâtea cereri odată, fără vârfuri
+const burst = () => Math.max(1, rate() * 0.4);   // cel mult atâtea cereri odată, fără vârfuri; minim 1, altfel pe un plan mic (Free, 10/min) nu mai trece NICIUNA
 const backRate = () => Math.min(BACK_MAX, rate() * 0.55);
 function refill() {
   const t = now(), s = (t - last) / 1000; last = t;
@@ -38,6 +38,8 @@ export function backfillBlock() {
 function pump() {
   timer = null; refill();
   const t = now();
+  for (let i = q1.length - 1; i >= 0; i--) if (q1[i].stop?.()) q1.splice(i, 1)[0].no(Object.assign(new Error('oprit'), { stopped: true }));
+  if (dayOver()) while (q1.length) q1.shift().ok();   // cota zilei e gata: nimeni nu mai așteaptă degeaba (fetch-api.js răspunde singur)
   while (q1.length && tokens >= 1 && t >= hold) { tokens--; sentNow(1); q1.shift().ok(); }
   for (let i = q2.length - 1; i >= 0; i--) if (q2[i].stop?.()) q2.splice(i, 1)[0].no(Object.assign(new Error('oprit'), { stopped: true }));
   while (q2.length && back >= 1 && tokens >= burst() * 0.4 && !q1.length && !backfillBlock()) { tokens--; back--; sentNow(2); q2.shift().ok(); }
@@ -45,6 +47,7 @@ function pump() {
 }
 export function gate(prio = 1, stop) {
   if (prio === 0) { refill(); tokens = Math.max(-rate(), tokens - 1); sentNow(0); return Promise.resolve(); }
+  if (prio === 1 && dayOver()) return Promise.resolve();
   return new Promise((ok, no) => { (prio === 2 ? q2 : q1).push({ ok, no, stop }); if (!timer) timer = setTimeout(pump, 0); });
 }
 // Antetele fiecărui răspuns: limitele reale și cât a mai rămas.
@@ -53,12 +56,16 @@ export function noteHeaders(h) {
   const pm = n('x-ratelimit-limit'), pl = n('x-ratelimit-remaining'), d = n('x-ratelimit-requests-limit'), dl = n('x-ratelimit-requests-remaining');
   if (pm > 0) L.perMin = pm;
   if (pl != null) { L.minLeft = pl; L.minAt = now(); }
-  if (d > 0) L.day = d;
+  if (d > 0) { L.day = d; L.daySeen = d; }
   if (dl != null) { L.dayLeft = dl; L.dayKey = utcDay(); }
 }
 // Refuz pentru prea multe cereri: live-ul reîncearcă repede, restul așteaptă.
 export function noteLimited() { hold = Math.max(hold, now() + 5_000); holdBack = Math.max(holdBack, now() + 60_000); }
-export function noteDayOver() { L.dayLeft = 0; L.dayKey = utcDay(); }
+export function noteDayOver() { L.dayLeft = 0; L.over = true; L.dayKey = utcDay(); }
+export function noteDayOk() { if (L.over) { L.over = false; if (L.dayLeft === 0) L.dayLeft = null; } }   // API-ul servește din nou (zi nouă sau abonament reînnoit)
+// API-ul a refuzat azi cu „limita zilei”; scanerul live încearcă în continuare și ridică el semnul.
+export const dayOver = () => !!L.over && L.dayKey === utcDay();
+export const planDay = () => L.daySeen ?? null;   // cererile pe zi ale planului, din antetele API; null = încă necitit
 export function gateState() {
   const t = now(), n = p => sent[p].filter(x => x > t - 60_000).length;
   return { per_min: L.perMin, live: n(0), normal: n(1), backfill: n(2), waiting: q2.length, day_left: L.dayKey === utcDay() ? L.dayLeft : null, reserve: dayReserve(), block: backfillBlock() };

@@ -769,7 +769,6 @@ function redK(own,opp){return (own>1?.33:own?.6:1)*(opp>1?1.53:opp?1.38:1);}
 function liveGoalP(fid, sh, elapsed, reds){
   var v=typeof _lamBase==='function'?_lamBase(fid):null, t=_calibCache&&_calibCache.toate, m=Number(elapsed)||0;
   if(!v||!t||!t.rest||!isFinite(v[0])||!isFinite(v[1])||['1H','HT','2H','LIVE','INT'].indexOf(sh)<0)return null;
-  if(sh==='LIVE'&&m<1)return null;   // scor de rezerva fara minut: nu stim cat a ramas
   if(sh==='1H'&&m>=45)m=44;
   if(sh==='HT')m=45;
   var r=m<1?100:t.rest[m-1];

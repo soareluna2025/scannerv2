@@ -5,6 +5,7 @@ import { calibrateNgp } from './utils/ngp-calibration.js';
 import { query } from './db.js';
 import { fetchApiFootball } from './utils/fetch-api.js';
 import { isFrozenDead } from './utils/freeze-state.js';
+import { reasonOf } from './utils/live-state.js';
 
 function log(msg) {
   console.log(`[football] ${new Date().toISOString()} ${msg}`);
@@ -43,11 +44,11 @@ export default async function handler(req, res) {
 
     if (d.errors && Object.keys(d.errors).length > 0) {
       log(`af errors: ${JSON.stringify(d.errors)}`);
-      return res.status(200).json({ response: [], _debug: { error: JSON.stringify(d.errors) } });
+      return res.status(200).json({ response: [], _debug: { error: JSON.stringify(d.errors), why: reasonOf(JSON.stringify(d.errors)) } });
     }
   } catch (e) {
     log(`af error: ${e.message}`);
-    return res.status(200).json({ response: [], _debug: { error: e.message } });
+    return res.status(200).json({ response: [], _debug: { error: e.message, why: reasonOf(e.message) } });
   }
 
   // Status filter — only genuinely live statuses
@@ -83,7 +84,6 @@ export default async function handler(req, res) {
   }
 
   for (const m of filtered) {
-    if (m._src) continue;   // scor de rezerva: fara NGP, cel salvat e de dinainte
     const fid = m.fixture?.id;
     // Prefer NGP din DB (scanner.js = singura sursa autoritara)
     if (fid && snapMap[fid] && typeof snapMap[fid].ng === 'number') {

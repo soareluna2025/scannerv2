@@ -56,7 +56,6 @@ const TESTS = {
   },
   'Scanner live': async () => {
     const d = global.lastLiveData;
-    if (d?.source && Date.now() - d.ts < 60_000) return warn(`scorurile vin din ${d.source}: ${d.matches.length} meciuri · citit acum ${Math.round((Date.now() - d.read_at) / 1000)} s`);
     if (apiOffNow()) return warn('API-Football e oprit din admin (Unelte)');
     if (!d?.ts) return warn('încă nu a citit nimic de la pornire');
     const s = Math.round((Date.now() - d.ts) / 1000);

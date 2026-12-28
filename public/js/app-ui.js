@@ -26,12 +26,15 @@ function _ignoreEmpty(n){
 // Un singur semn în antet (cerut de Vlad, 26.12.2026): LIVE · Reconectare · Scoruri vechi · Fără legătură.
 // Fără argument = doar redesenează (la fiecare secundă, cât e pornit).
 var _linkUp=false,_linkDown=0,_liveOld=false;
-var _LINK={on:'LIVE',re:'Reconectare',old:'Scoruri vechi',off:'Fără legătură'};
+var _LINK={on:'LIVE',re:'Reconectare',old:'Scoruri vechi',no:'Fără scoruri',off:'Fără legătură'};
+// De ce nu vin scorurile (de la server: abonament expirat, limita zilei, oprit din admin…); null = totul e bine.
+var _liveWhy=null;
+function _setWhy(w){w=w||null;if(w===_liveWhy)return;_liveWhy=w;if(!ST.ms.length)renderMatches();}
 function updateWSState(state){
   var ind=document.getElementById('ws-indicator');
   if(!ind)return;
   if(state){_linkUp=state==='connected';if(_linkUp)_linkDown=0;else if(!_linkDown)_linkDown=Date.now();}
-  var s=!_linkUp?(navigator.onLine===false||Date.now()-_linkDown>15000?'off':'re'):(_staleMark||_liveOld?'old':'on');
+  var s=!_linkUp?(navigator.onLine===false||Date.now()-_linkDown>15000?'off':'re'):(_staleMark||_liveOld||_liveWhy?(_liveWhy&&!ST.ms.length?'no':'old'):'on');
   if(ind.className!=='ws-indicator '+s){ind.className='ws-indicator '+s;document.getElementById('ws-label').textContent=_LINK[s];}
   ind.style.display='flex';
 }
@@ -82,7 +85,7 @@ function connectWS(){
     try{
       var msg=JSON.parse(ev.data);
       if(msg.type==='TICK'&&msg.payload&&msg.payload.live){                     // la 10 s: când a primit serverul ultimele scoruri
-        _liveOld=msg.payload.ts-msg.payload.live>60000;if(!_liveOld)_staleMark=false;updateWSState();return;
+        _liveOld=msg.payload.ts-msg.payload.live>60000;if(!_liveOld)_staleMark=false;_setWhy(msg.payload.why);updateWSState();return;
       }
       if(msg.type==='LIVE_UPDATE'&&msg.payload&&Array.isArray(msg.payload.matches)){
         if(_ignoreEmpty(msg.payload.matches.length))return;
@@ -200,10 +203,13 @@ async function loadLive(cb){
     if(!r.ok)throw new Error('HTTP '+r.status);
     var d=await r.json();
     if(d&&d._debug&&d._debug.error){         // API-Football a dat eroare → NU înlocui/golește ecranul, marchează „Scoruri vechi"
-      _staleMark=true;updateWSState(_ws&&_ws.readyState===1?'connected':'connecting');
-      if(cb)cb(ST.ms.length>0);
+      _staleMark=true;_liveWhy=d._debug.why||'API-Football nu răspunde';
+      if(ST.connected)updateWSState(_ws&&_ws.readyState===1?'connected':'connecting');
+      if(!ST.ms.length)renderMatches();
+      if(cb)cb(true);                        // serverul nostru răspunde: intrăm în Live și fără meciuri, restul vine prin WS
       return;
     }
+    _liveWhy=null;
     if(_staleMark){_staleMark=false;updateWSState(_ws&&_ws.readyState===1?'connected':'connecting');}
     var raw=Array.isArray(d.response)?d.response:(Array.isArray(d)?d:[]);
     var _ed={};ST.ms.forEach(function(m){if(m.enrichData)_ed[m.fixture&&m.fixture.id]=m.enrichData;});
@@ -519,7 +525,10 @@ function renderMatches(){
 
   if(!ms.length){
     // Lista goală e REALĂ (erorile API sunt filtrate în loadLive) → curăță cardurile vechi.
-    list.innerHTML='<div class="empty"><div class="empty-icon">⚽</div><div class="empty-t">Niciun meci</div><div class="empty-s">Nu există meciuri pentru filtrele selectate</div></div>';
+    var _e=ST.ms.length?['⚽','Niciun meci','Nu există meciuri pentru filtrele selectate']
+      :_liveWhy?['⚠️',_liveWhy,'Scorurile live nu vin acum. Revin singure când se rezolvă.']
+      :['⚽','Niciun meci live acum','Aici apar când începe primul.'];
+    list.innerHTML='<div class="empty"><div class="empty-icon">'+_e[0]+'</div><div class="empty-t">'+htmlEsc(_e[1])+'</div><div class="empty-s">'+_e[2]+'</div></div>';
     return;
   }
 
