@@ -180,7 +180,7 @@ export const hashOf = data => {
   return createHash('sha1').update(stable(rest)).digest('hex');
 };
 
-export function createTransmitter({ query, fetchFixtures, getLive, getAction = () => null, readPicks, readRiskLeagues, readCups = async () => [], readLambda = async () => null, hasMarket = async () => true, onTop = () => {}, onPolymarket = async () => false, readSlugs = async () => null, readLogos = async () => null, fetchFn = fetch, env = process.env, now = () => Date.now() }) {
+export function createTransmitter({ query, fetchFixtures, getLive, getAction = () => null, readPicks, readRiskLeagues, readCups = async () => [], readLambda = async () => null, hasMarket = async () => true, onTop = () => {}, onMinute = () => {}, onPolymarket = async () => false, readSlugs = async () => null, readLogos = async () => null, fetchFn = fetch, env = process.env, now = () => Date.now() }) {
   // Siglele false de la API-Football („image not available”): id echipa -> sigla de la Polymarket, sau null = botul pune initialele.
   let logos = new Map(), logosAt = -Infinity;
   const withLogos = d => {
@@ -606,7 +606,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     });
     if (!r.ok && !(method === 'DELETE' && r.status === 404)) throw new Error('HTTP ' + r.status);
     const minute = method === 'POST' && r.json ? (await r.json().catch(() => null))?.exclude_minute : null;
-    if (Number.isInteger(minute) && minute !== lastMinute) { lastMinute = minute; console.log('[transmit] minutul din bot: ' + minute); setTimeout(rotate, 0); }
+    if (Number.isInteger(minute) && minute !== lastMinute) { lastMinute = minute; onMinute(minute); console.log('[transmit] minutul din bot: ' + minute); setTimeout(rotate, 0); }
   }
 
   async function fail(ids, e) {

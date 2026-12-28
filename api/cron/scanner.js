@@ -1083,7 +1083,7 @@ export async function setMoviodds(on) {
 
 async function fillMissingStats(actions) {
   if (!process.env.MOVIODDS_KEY || await moviSwitch()) return;
-  const t = Date.now(), last = goalOnNow() ? 55 : 70;   // cu GOAL API: până la minutul 55, limita botului (Vlad, 28.12.2026)
+  const t = Date.now(), last = global.botMinute ?? 70;   // sliderul din bot; peste 70 oricum nu se cere (backup-stats.js)
   let need = (global.lastLiveData?.matches || []).filter(m => needsBackup(m, actions.get(Number(m.fixture?.id)), apiEmpty.has(Number(m.fixture?.id)), t) && m.fixture.status.elapsed <= last);
   if (!need.length) return;
   const linked = new Set((await query('SELECT fixture_id FROM polymarket_links WHERE fixture_id = ANY($1::bigint[])',

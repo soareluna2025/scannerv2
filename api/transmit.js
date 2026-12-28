@@ -23,6 +23,7 @@ const transmitter = createTransmitter({
   },
   hasMarket: hasOver05,
   onTop: ids => { global.botTop = new Map(ids.map((id, i) => [id, i + 1])); },   // cartonasele verzi din PolyMarket
+  onMinute: minute => { global.botMinute = minute; },   // sliderul din bot: pana atunci cere scannerul suturi si cornere la MoviOdds
   onPolymarket: async id => (await query('SELECT 1 FROM polymarket_links WHERE fixture_id=$1', [id])).rows.length > 0,
   readSlugs: async ids => new Map((await query('SELECT fixture_id, slug FROM polymarket_links WHERE fixture_id = ANY($1::bigint[])',
     ['{' + ids.join(',') + '}'])).rows.map(r => [Number(r.fixture_id), r.slug])),
