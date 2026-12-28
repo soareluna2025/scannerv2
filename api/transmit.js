@@ -22,6 +22,7 @@ const transmitter = createTransmitter({
   onPolymarket: async id => (await query('SELECT 1 FROM polymarket_links WHERE fixture_id=$1', [id])).rows.length > 0,
   readSlugs: async ids => new Map((await query('SELECT fixture_id, slug FROM polymarket_links WHERE fixture_id = ANY($1::bigint[])',
     ['{' + ids.join(',') + '}'])).rows.map(r => [Number(r.fixture_id), r.slug])),
+  readLogos: async () => new Map((await query('SELECT team_id, logo FROM team_logo_check WHERE fake')).rows.map(r => [Number(r.team_id), r.logo || null])),
   // fluxul live existent (cron/scanner.js); daca s-a oprit, verificam direct prin /fixtures
   getLive: () => (Date.now() - (global.lastLiveData?.ts || 0) < 30_000 ? global.lastLiveData.matches || [] : []),
   // suturi si cornere, citite de scanner la 10 s (scanLiveStats)

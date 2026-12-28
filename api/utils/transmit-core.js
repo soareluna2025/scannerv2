@@ -150,10 +150,20 @@ export const hashOf = data => {
   return createHash('sha1').update(stable(rest)).digest('hex');
 };
 
-export function createTransmitter({ query, fetchFixtures, getLive, getAction = () => null, readPicks, readRiskLeagues, readCups = async () => [], readLambda = async () => null, onPolymarket = async () => false, readSlugs = async () => null, fetchFn = fetch, env = process.env, now = () => Date.now() }) {
-  // Starea meciului + media de actiune la minutul ei.
+export function createTransmitter({ query, fetchFixtures, getLive, getAction = () => null, readPicks, readRiskLeagues, readCups = async () => [], readLambda = async () => null, onPolymarket = async () => false, readSlugs = async () => null, readLogos = async () => null, fetchFn = fetch, env = process.env, now = () => Date.now() }) {
+  // Siglele false de la API-Football („image not available”): id echipa -> sigla de la Polymarket, sau null = botul pune initialele.
+  let logos = new Map(), logosAt = -Infinity;
+  const withLogos = d => {
+    let out = d;
+    for (const key of ['home_team', 'away_team']) {
+      const id = Number(d[key]?.id);
+      if (id > 0 && logos.has(id) && (d[key].logo ?? null) !== logos.get(id)) out = { ...out, [key]: { ...d[key], logo: logos.get(id) } };
+    }
+    return out;
+  };
+  // Starea meciului + media de actiune la minutul ei. Sigla falsa din fluxul live nu trece peste cea buna.
   const applyLive = (prev, m) => {
-    const next = applyFixture(prev, m);
+    const next = withLogos(applyFixture(prev, m));
     return { ...next, action: actionOf(next, getAction(Number(m.fixture?.id)), now()) };
   };
   let ready = null, running = null, again = false;
@@ -403,6 +413,22 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     }
   }
 
+  // Sigla buna pleaca in pachet; gasita dupa trimitere -> meciul pleaca din nou. Baza nu raspunde -> ramane ce era.
+  async function addLogos(rows) {
+    if (now() - logosAt >= 60_000) {
+      const m = await readLogos().catch(e => { console.error('[transmit] sigle:', e.message); return null; });
+      if (m) { logos = m; logosAt = now(); }
+    }
+    for (const r of rows) {
+      if (TERMINAL.has(r.data.status_short)) continue;
+      const d = withLogos(r.data);
+      if (d === r.data) continue;
+      r.data = d;
+      await query('UPDATE transmit_matches SET data=$2, data_hash=$3, kickoff=$4 WHERE fixture_id=$1',
+        [r.fixture_id, JSON.stringify(d), hashOf(d), d.kickoff_utc]);
+    }
+  }
+
   // Actualizeaza starea meciurilor: intai din fluxul live existent; ce lipseste de acolo
   // (final, amanare, meci ascuns din live) se verifica tintit prin /fixtures?ids=.
   async function refresh() {
@@ -411,6 +437,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
       .map(r => [Number(r.fixture_id), tracked.get(Number(r.fixture_id))]));
     for (const id of confirmed.keys()) if (!tracked.has(id)) confirmed.delete(id);
     await addSlugs(rows);
+    await addLogos(rows);
     const live = new Map();
     for (const m of (getLive() || [])) if (m.fixture?.id) live.set(Number(m.fixture.id), m);
     const t = now(), found = new Map(), seen = new Map(), ask = [];   // seen: cand a fost vazuta starea

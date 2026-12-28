@@ -10,14 +10,13 @@
 ## ⭐ ACUM — în ordinea datei
 
 - **28.12 — reînnoirea API-Football (Vlad):** din 27.12, 21:00 contul e pe planul Free. După reînnoire: MoviOdds pornit la loc din admin, apoi poze cu Live și Pre-meci (fără „0 analizate”).
-- **Alt furnizor de date (deschis):** Vlad vrea ceva mai bun și, dacă se poate, mai ieftin decât API-Football (~60 $). Candidat de testat: BetsAPI (30 $/lună, probă 2 $/zi); fluxul public de scoruri Polymarket ascultat pe server, de văzut ce ligi acoperă.
+- **Alt furnizor de date (deschis):** Vlad vrea ceva mai bun și, dacă se poate, mai ieftin decât API-Football (~60 $). Candidat de testat: BetsAPI (30 $/lună, probă 2 $/zi). Scorurile de la Polymarket: renunțat (Vlad, 28.12); golurile vin la bot de la AlohaScan.
 - **28.12, 09:30 și 16:00 (ora Germaniei) — MoviOdds:** verificăm că meciurile fără statistici la API-Football primesc media: Arema – Persita (09:30), apoi National League, North și South (16:00).
 - **29.12, după prânz — „măsoară regulile”:** pe `polymarket_price_history` (Over 0.5, minut cu minut), pe meciurile jucate: limita de 88¢, limita de minut, cumpărarea la pauză, un preț minim.
   Atenție: prețul salvat e cel „observat”, nu sigur best ask (de comparat cu ce a plătit botul); piețele cu volum mic se scot; minutul real se ia din `live_stats`, nu din ora de start; doar meciuri 0–0 la momentul cumpărării, cu scorul final din `fixtures_history`.
 - **Înainte de alimentarea botului — de decis de Vlad:** limita de minut (80 la 27.12), miza (pe tot soldul), eventual un preț minim de cumpărare. Botul are doar preț maxim, deci la 0–0 poate cumpăra târziu un meci ieftin.
 - **λ v2, testul pe viitor — SCADENT (era 19–26.12):** `cd /root/scannerv2 && python3 ml/lambda_v2_forward.py` (refuză singur sub 300 de meciuri; secțiunea 2b).
 - **`fixtures` rămâne „NS” după final:** 2.760 de meciuri jucate, legate de Polymarket, sunt NS în `fixtures` și FT în `fixtures_history` (27.12). `freshenFixtureFinal` din `scanner.js` ar trebui să scrie finalul: de aflat ce îl oprește sau îl suprascrie.
-- **Siglele false la bot:** AlohaScan trimite botului sigla de la API-Football, deci o echipă ca Amal Tiznit apare acolo cu „image not available”. De trimis sigla din `team_logo_check`.
 - **De confirmat cu o poză de la Vlad:** sigla Amal Tiznit, steagul Irlandei de Nord (Pre-meci), cartonașele botului pe laptop.
 - **Nehotărâte, doar dacă vrea Vlad:** „fără medie, nu cumpără”; ce face botul când are un singur meci potrivit; potrivirea numelor pe care MoviOdds le scrie altfel.
 - **~02.01.2027 — măsurătoarea `injuries`** (secțiunea 2).
