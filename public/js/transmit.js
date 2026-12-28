@@ -192,10 +192,11 @@ function h(t,n,c,x){return '<div class="tl-h"><b class="'+(c||'')+'">'+t+'</b><e
 function left(){return 'se refac în '+Math.max(0,Math.ceil((NEXT-Date.now())/1000))+' s';}
 function sentList(b){
   var pos=function(m){return m.place||99;},rank=function(x,y){return pos(x)-pos(y);};
-  var at=b.open.filter(function(m){return m.bot;}).sort(rank),lv=b.open.filter(function(m){return !m.bot&&isLive(m);}).sort(rank),next=b.open.filter(function(m){return !m.bot&&!isLive(m);});
+  var bet=b.open.filter(function(m){return m.bot&&m.held;}),at=b.open.filter(function(m){return m.bot&&!m.held;}).sort(rank),lv=b.open.filter(function(m){return !m.bot&&isLive(m);}).sort(rank),next=b.open.filter(function(m){return !m.bot&&!isLive(m);});
   var out='';
   if(!b.open.length)out+=empty('Alese e gol','Alege meciuri din Nealese. La bot ajung doar cele de aici.');
   else{
+    if(bet.length)out+=h('Pariul botului',bet.length,'bt')+cards(bet,true);
     out+=h('La bot acum',at.length,'gr',AUTO?'<i id="tx-left">'+left()+'</i>':'');
     if(at.length)out+=cards(at,true);
     else out+='<div class="tl-n">'+(lv.length?(AUTO?'Niciun meci live din Alese nu are voie la bot acum.':'Apasă „Trimite” pe un meci live.'):next.length?'Urmează '+htmlEsc(name(next[0]))+', '+nm(dkey(next[0].kickoff),next[0].kickoff)+' la '+new Date(next[0].kickoff).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'})+'.':'')+'</div>';

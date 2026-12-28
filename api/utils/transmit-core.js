@@ -35,7 +35,7 @@ export const FILTER_SQL = `ALTER TABLE transmit_settings ADD COLUMN IF NOT EXIST
 // Botul tine DOAR primele trei medii live din Alese, la preturi pe care le poate cumpara. Restul raman aici, urmarite la fel, si isi asteapta randul.
 // bot: TRUE = trebuie sa fie la bot, FALSE = asteapta aici, NULL = rand de dinainte (ramane unde e pana la prima alegere). attempted = poate fi la bot acum.
 export const TOP_MIN_LAMBDA = 2.75, TOP_COUNT = 3;   // λ minim: doar pentru cartonasele verzi din PolyMarket
-const HELD_MS = 10 * 60_000;     // meci pe care botul are pariu sau ordin: nu mai cerem scoaterea o vreme
+const HELD_MS = 60_000;          // botul tocmai a refuzat scoaterea (pariu sau ordin); apoi ne spune el, in lista held
 export const ROTATE_MS = 60_000;
 const HARD = new Set(['nu e 0-0 in joc', 'minut', 'cartonas rosu']);   // dupa ele meciul nu mai are voie la bot
 const LOST_MS = 3 * 3600_000;    // meci live disparut din fluxul live: il lasam la bot cel mult atat de la start
@@ -186,7 +186,8 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
   let asking = null, askFailedAt = -Infinity, answers = new Map();   // verificarea /fixtures ruleaza separat de trimitere
   let confirmed = new Map(), pulsing = null, pulseAt = 0;   // ce a primit botul la meciurile live (doar in memorie)
   // Setarile din bot, primite la fiecare raspuns: minutul, BUY si pretul pana la care incearca. Necunoscute inca = fara limita aici, botul le aplica oricum.
-  let rules = { minute: null, buy: null, entry: null };
+  // held = meciul cu pariu sau ordin: sta separat (primul ecran al botului) si nu se numara intre cele trei.
+  let rules = { minute: null, buy: null, entry: null, held: [] };
   let helloAt = 0;   // ultima lista goala trimisa
   let tracked = new Map();   // id meci activ -> ultima semnatura vazuta in fluxul live
 
@@ -272,6 +273,11 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     });
     const data = { ...applyLive(base, m), updated_at_utc: new Date(now()).toISOString() };
     if (data.cards.home_red + data.cards.away_red > 0) throw new Error('are cartonas rosu, botul nu cumpara');
+    if (!(await getAuto())) {
+      const n = (await query("SELECT fixture_id, data, bot, attempted FROM transmit_matches WHERE state='active' AND fixture_id<>$1 AND kickoff > now() - interval '1 day'", [fid])).rows
+        .filter(x => (x.bot ?? x.attempted) && !isHeld(Number(x.fixture_id)) && !TERMINAL.has(x.data.status_short)).length;
+      if (n >= TOP_COUNT) throw new Error('la bot sunt deja trei meciuri. Retrage unul mai intai');
+    }
     await query(
       `INSERT INTO transmit_matches (fixture_id, kickoff, data, data_hash, bot)
        VALUES ($1::bigint, $2::timestamptz, $3::jsonb, $4::text, $5::boolean)
@@ -306,6 +312,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
 
   // O trecere pe minut: cartonasele verzi din PolyMarket (toate meciurile, doar de vazut) si ce sta la bot (doar din Alese).
   const held = new Map(), pulled = new Map();   // pulled = retras de Vlad: media de atunci; Aloha il ia din nou abia cand media creste peste ea
+  const isHeld = id => held.has(id) || rules.held.includes(id);
   let seen = { place: new Map(), why: new Map() }, rotating = false, nextAt = 0;
   async function rotate() {
     if (rotating) return null;
@@ -323,7 +330,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
       const rows = (await query("SELECT fixture_id, kickoff, data, bot, attempted FROM transmit_matches WHERE state='active' AND kickoff > now() - interval '7 days'")).rows
         .filter(r => !TERMINAL.has(r.data.status_short)).map(r => ({ ...r, id: Number(r.fixture_id) }));
       const lam = new Map(rows.map(r => [r.id, r.data.lambda_total ?? null])), why = new Map(), auto = await getAuto();
-      const ranked = await rankLive(live.filter(m => lam.has(Number(m.fixture.id))), slugs, playReason, async id => lam.get(id), Infinity, why);
+      const ranked = await rankLive(live.filter(m => lam.has(Number(m.fixture.id)) && !isHeld(Number(m.fixture.id))), slugs, playReason, async id => lam.get(id), Infinity, why);
       seen = { place: new Map(ranked.map((id, i) => [id, i + 1])), why };
       for (const m of live) { const id = Number(m.fixture.id); if (pulled.has(id) && averageOf(m, t) > pulled.get(id)) pulled.delete(id); }
       const top = auto ? ranked.filter(id => !pulled.has(id)).slice(0, TOP_COUNT) : [], playing = new Set(ids);
@@ -331,7 +338,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
       for (const r of rows) {
         const at = r.bot ?? r.attempted;
         if (top.includes(r.id)) { if (!at) added.push(r.id); continue; }
-        if (!at || held.has(r.id)) continue;
+        if (!at || isHeld(r.id)) continue;
         // Pe Manual ramane ce a trimis Vlad, cat timp meciul mai are voie; pretul si lipsa mediei nu il scot.
         if (!auto && playing.has(r.id) && !HARD.has(why.get(r.id))) continue;
         // Tot fluxul live a tacut: nu golim botul din cauza asta. Un singur meci disparut iese: la bot sunt cel mult trei, plus cel cu pariu.
@@ -414,7 +421,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
       home_logo: x.data.home_team.logo ?? null, away_logo: x.data.away_team.logo ?? null,
       over: TERMINAL.has(x.data.status_short), hidden: x.hidden === true,
       bot: x.state === 'active' && (x.bot ?? x.attempted) === true,   // e (sau pleaca acum) la bot; altfel e doar ales
-      place: seen.place.get(Number(x.fixture_id)) ?? null, why: seen.why.get(Number(x.fixture_id)) ?? null, held: held.has(Number(x.fixture_id)), pulled: pulled.has(Number(x.fixture_id)),
+      place: seen.place.get(Number(x.fixture_id)) ?? null, why: seen.why.get(Number(x.fixture_id)) ?? null, held: isHeld(Number(x.fixture_id)), pulled: pulled.has(Number(x.fixture_id)),
       red: (x.data.cards?.home_red || 0) + (x.data.cards?.away_red || 0) > 0,
       sync: x.state === 'removing' ? 'removing' : (x.bot ?? x.attempted) !== true ? 'waiting' : (x.sent_hash && x.sent_hash === x.data_hash ? 'sent' : (x.last_error ? 'error' : 'pending')),
       sent_at: x.sent_at, error: x.last_error,
@@ -534,7 +541,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     if (!r.ok && !(method === 'DELETE' && r.status === 404)) throw new Error('HTTP ' + r.status);
     const b = method === 'POST' && r.json ? await r.json().catch(() => null) : null;
     if (!Number.isInteger(b?.exclude_minute)) return;
-    const next = { minute: b.exclude_minute, buy: b.buy_cents ?? null, entry: b.max_entry_cents ?? null };
+    const next = { minute: b.exclude_minute, buy: b.buy_cents ?? null, entry: b.max_entry_cents ?? null, held: (b.held_match_ids || []).map(Number) };
     if (JSON.stringify(next) === JSON.stringify(rules)) return;
     if (next.minute !== rules.minute) onMinute(next.minute);
     rules = next;
