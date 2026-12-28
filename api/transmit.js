@@ -2,6 +2,7 @@ import { readFile } from 'fs/promises';
 import { query } from './db.js';
 import { fetchApiFootball } from './utils/fetch-api.js';
 import { goalOnNow } from './utils/api-switch.js';
+import { hasOver05 } from './polymarket-prices.js';
 import { createTransmitter } from './utils/transmit-core.js';
 
 // GET (public) -> starea transmisiilor; POST {fixture_ids} / DELETE ?fixture_id -> protejate in server.js (x-api-key).
@@ -20,6 +21,8 @@ const transmitter = createTransmitter({
     const v = Number(r?.lam);
     return v > 0 ? Math.round(v * 100) / 100 : null;   // λ v2, ca pe cartonaș
   },
+  hasMarket: hasOver05,
+  onTop: ids => { global.botTop = new Map(ids.map((id, i) => [id, i + 1])); },   // cartonasele verzi din PolyMarket
   onPolymarket: async id => (await query('SELECT 1 FROM polymarket_links WHERE fixture_id=$1', [id])).rows.length > 0,
   readSlugs: async ids => new Map((await query('SELECT fixture_id, slug FROM polymarket_links WHERE fixture_id = ANY($1::bigint[])',
     ['{' + ids.join(',') + '}'])).rows.map(r => [Number(r.fixture_id), r.slug])),
@@ -43,6 +46,8 @@ export function startTransmitter() {
   global.onLiveData = (matches, readAt) => transmitter.onLive(matches, readAt);
   transmitter.sync();
   setInterval(() => transmitter.sync(), 10_000);
+  setTimeout(() => transmitter.rotate(), 30_000);
+  setInterval(() => transmitter.rotate(), 60_000);   // cerut de Vlad: din 60 in 60 de secunde
 }
 
 export default async function handler(req, res) {

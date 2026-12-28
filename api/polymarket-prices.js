@@ -45,6 +45,11 @@ async function ouTokens(slug) {
   linesCache.set(slug, { lines, at: Date.now() });
   return lines;
 }
+// Meciul are piata Over 0.5 pe Polymarket?
+export async function hasOver05(fid) {
+  const slug = (await query('SELECT slug FROM polymarket_links WHERE fixture_id=$1', [fid])).rows[0]?.slug;
+  return !!slug && !!(await ouTokens(slug))['0.5'];
+}
 async function askCents(token) {
   const hit = priceCache.get(token);
   if (hit && Date.now() - hit.at < 4000) return hit.c;

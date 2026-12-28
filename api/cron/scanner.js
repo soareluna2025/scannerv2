@@ -948,6 +948,7 @@ async function scanLive10s() {
       const st = m.fixture?.status || {};
       const read = global.liveAction?.get(Number(m.fixture?.id));
       m._act = actionOf({ status_short: st.short, minute: st.elapsed }, read, _nowSeen);
+      m._top = global.botTop?.get(Number(m.fixture?.id)) || 0;   // locul 1-3 ales la fiecare minut pentru bot (transmit-core.js)
       if (m._act && read.source) m._act.source = read.source;   // doar pe cartonas; la bot pleaca aceleasi campuri ca inainte
     }
 
@@ -964,7 +965,7 @@ async function scanLive10s() {
         // + extra (45+3→45+4) și NGP (treaptă de 2 puncte, ca să nu inundăm clienții).
         const snap = [m.goals?.home, m.goals?.away,
                       m.fixture?.status?.elapsed, m.fixture?.status?.extra, m.fixture?.status?.short,
-                      typeof m._ng === 'number' ? Math.round(m._ng / 2) : '', m._act?.points].join('|');
+                      typeof m._ng === 'number' ? Math.round(m._ng / 2) : '', m._act?.points, m._top].join('|');
         if (_lastBroadcastSnap[fid] === snap) return false;
         _lastBroadcastSnap[fid] = snap;
         return true;
