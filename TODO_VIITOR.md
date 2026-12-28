@@ -1,6 +1,6 @@
 # TODO VIITOR — ce avem de făcut (AlohaScan + Aloha-Bot)
 
-> Ultima actualizare: 27.12.2026, 17:45. Pointer în `CLAUDE.md`.
+> Ultima actualizare: 28.12.2026, 12:45. Pointer în `CLAUDE.md`.
 > **Reguli (Vlad, 27.12.2026):** (1) la începutul fiecărei sesiuni Claude citește fișierul și îi amintește lui Vlad ce e scadent sau întârziat;
 > (2) ce propunem și rămâne de făcut se notează aici; (3) ce s-a făcut SE ȘTERGE de aici (istoricul rămâne în `SESSION_CONTEXT.txt`).
 > Nimic de aici nu intră în producție fără acordul lui Vlad.
@@ -15,7 +15,7 @@
 - **29.12, după prânz — „măsoară regulile”:** pe `polymarket_price_history` (Over 0.5, minut cu minut), pe meciurile jucate: limita de 88¢, limita de minut, cumpărarea la pauză, un preț minim.
   Atenție: prețul salvat e cel „observat”, nu sigur best ask (de comparat cu ce a plătit botul); piețele cu volum mic se scot; minutul real se ia din `live_stats`, nu din ora de start; doar meciuri 0–0 la momentul cumpărării, cu scorul final din `fixtures_history`.
 - **Înainte de alimentarea botului — de decis de Vlad:** limita de minut (80 la 27.12), miza (pe tot soldul), eventual un preț minim de cumpărare. Botul are doar preț maxim, deci la 0–0 poate cumpăra târziu un meci ieftin.
-- **λ v2, testul pe viitor — SCADENT (era 19–26.12):** `cd /root/scannerv2 && python3 ml/lambda_v2_forward.py` (refuză singur sub 300 de meciuri; secțiunea 2b).
+- **λ v2 și în calculele interne — de discutat cu Vlad:** testul pe viitor e făcut și câștigat (28.12, secțiunea 2b). Atinge cod intangibil, deci doar cu decizia lui explicită, câte o schimbare pe rând, măsurată.
 - **`fixtures` rămâne „NS” după final:** 2.760 de meciuri jucate, legate de Polymarket, sunt NS în `fixtures` și FT în `fixtures_history` (27.12). `freshenFixtureFinal` din `scanner.js` ar trebui să scrie finalul: de aflat ce îl oprește sau îl suprascrie.
 - **De confirmat cu o poză de la Vlad:** sigla Amal Tiznit, steagul Irlandei de Nord (Pre-meci), cartonașele botului pe laptop.
 - **Nehotărâte, doar dacă vrea Vlad:** „fără medie, nu cumpără”; ce face botul când are un singur meci potrivit; potrivirea numelor pe care MoviOdds le scrie altfel.
@@ -106,9 +106,9 @@ fără v2 nu se afișează nimic. Backend-ul și scoring-ul folosesc în continu
 Over 1.5 −3,2%, Over 2.5 −4,5%, GG −4,4%, 1X2 −3,2%, Over 0.5 ~0; λ clasic supraestimează cu +0,31 goluri/meci. `ml/lambda_v2_vs_shipped.py` (2721 meciuri): v2 calibrat vs probabilitățile
 AFIȘATE de aplicație: Over 1.5 −1,6% (IC95 abia peste 0), Over 2.5 −3,3%, GG −2,4%, 1X2 −3,7% — toate semnificative; media aplicație+v2 câștigă aproape la fel, cu IC mai îngust.
 Observație de investigat separat: pe 1X2, λ clasic BRUT bate probabilitățile afișate de aplicație (cu 0,0066) — ceva din calculul 1X2 din aplicație le înrăutățește.
-**Pasul următor (test pe viitor, fără modificări în aplicație):** `ml/lambda_v2_forward.py` folosește λ v2 ÎNGHEȚAT din `lambda_v2` (colectat din 01.12.2026) pe meciuri terminate ulterior;
-rulează-l la ~2–3 săptămâni (când are ≥ ~1000–3000 de meciuri): `cd /root/scannerv2 && git pull -q && python3 ml/lambda_v2_forward.py`. Se uită la IC95 și la stabilitatea pe săptămâni.
-Doar după asta: ce intră în backend (înlocuire / medie / doar anumite piețe), recalibrarea pragurilor, atingerea codului intangibil.
+**Testul pe viitor, 28.12.2026** (`ml/lambda_v2_forward.py`, 2.498 de meciuri din 01.12, λ v2 înghețat înainte de meci): v2 bate probabilitățile din `predictions` pe toate piețele, IC95 fără 0.
+Brier aplicație → v2: Over 1.5 0,1862 → 0,1828; Over 2.5 0,2426 → 0,2347; GG 0,2533 → 0,2475; 1X2 0,6280 → 0,6008. V2+cal e pozitiv în toate cele 4 săptămâni. Calibrarea și media nu aduc nimic clar peste v2 simplu, deci dacă se folosește, v2 simplu.
+λ total mediu: clasic 2,89, v2 2,72, real 2,79. Nu măsoară Over 0.5.
 
 **De discutat înainte de orice schimbare:** ar îmbunătăți λ v2 scoring-ul/piețele, sau nu? Măsurat before/after pe Brier, out-of-sample temporal (regula ML din `CLAUDE.md`);
 `lambda_v2` e înghețat la startul meciului, acoperă 100% din meciurile următoarelor 3 zile (verificat 05.12). Formulele lambda Poisson sunt cod INTANGIBIL (`CLAUDE.md`) —
