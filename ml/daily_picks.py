@@ -14,7 +14,7 @@ LAMBDA = EXCLUSIV λ v2 (decizie 10.12.2026, aceeași valoare ca pe cartonașe):
 
 DOUĂ CRITERII, amândouă obligatorii (nimic altceva nu intră):
   1) meciul există pe Polymarket;
-  2) λ v2 total ≥ GATE_A_MIN_LAMBDA (normal 2.9; TEMPORAR 0.0 din 15.12.2026, teste Aloha Bot).
+  2) λ v2 total ≥ GATE_A_MIN_LAMBDA (2.75 din 28.12.2026, cerut de Vlad).
 Piața afișată: Over 0.5.
 
 READ-ONLY pe DB (doar SELECT). NU atinge enrich/ml-predict/scoring/calibrare/
@@ -47,7 +47,7 @@ import lambda_v2_daily as lv2
 _THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 DAILY_PICKS_JSON = os.path.join(os.path.dirname(_THIS_DIR), "public", "daily_picks.json")
 
-GATE_A_MIN_LAMBDA = 0.0   # poarta A: λ v2 total minim. TEMPORAR 15.12.2026 (teste Aloha Bot): 0.0 = fără prag λ (intră toate meciurile Polymarket cu λ v2). REVENIRE: 2.9
+GATE_A_MIN_LAMBDA = 2.75  # poarta A: λ v2 total minim în lista Ponturi (Vlad, 28.12.2026; înainte 0.0 pentru teste, normal 2.9)
 GATE_A_MIN_N = 30         # sub atâtea meciuri în ligă×bandă, procentul porții A vine din banda pe toate ligile
 V2_SINCE = "2021-01-01"   # identic cu lambda_v2_daily.py
 
@@ -304,7 +304,7 @@ def select_today(hist, future, poly_ids, gate_a_min=GATE_A_MIN_LAMBDA):
     out = []
     for _, row in future.iterrows():
         lam_tot = _lam_total(row)
-        if lam_tot is None or lam_tot < gate_a_min or int(row["fixture_id"]) not in poly_ids:
+        if lam_tot is None or round(lam_tot, 2) < gate_a_min or int(row["fixture_id"]) not in poly_ids:
             continue
         lid = row["league_id"]
         band = band_of(lam_tot, TOTAL_BANDS)
