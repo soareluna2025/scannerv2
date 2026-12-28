@@ -97,6 +97,7 @@ export default async function handler(req, res) {
       const fid = parseInt(req.query?.fixture_id, 10);
       if (!fid) return res.status(400).json({ ok: false, error: 'fixture_id obligatoriu' });
       const removed = await transmitter.remove(fid);
+      setTimeout(() => transmitter.rotate(), HAND_MS + 500);   // recalculat: se intoarce daca e bun
       transmitter.sync();
       return res.status(200).json({ ok: true, removed });
     }

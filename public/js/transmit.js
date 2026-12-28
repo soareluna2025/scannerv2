@@ -4,7 +4,7 @@ var SEL={},SENT={},LIST=[],CONF=true,AUTO=false,busy=false;
 var MIN=2.9,NOCUP=false,NORISK=false,PG={open:false,plan:null,seq:0};   // pragul automatului: ce e salvat + ce se încearcă acum
 var TAB='all',OPEN={};   // tab-ul din Ponturi (all | bot | new) și zilele deschise din „La bot" (implicit: doar azi)
 var STT={scheduled:'programat',live:'LIVE',half_time:'pauză',finished:'terminat',interrupted:'întrerupt',postponed:'amânat',cancelled:'anulat'};
-var SY={sent:'Transmis ✓',pending:'În așteptare',error:'Eroare, reîncerc',removing:'Se retrage',waiting:'Ales ✓'};
+var SY={sent:'La bot ✓',pending:'În așteptare',error:'Eroare, reîncerc',removing:'Se scoate',waiting:'Ales ✓'};
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v);}catch(e){return '';}}
 function say(t){try{alert(t);}catch(e){}}
 function redraw(){
@@ -42,7 +42,7 @@ function toggle(fid){
   redraw();
 }
 function remove(fid){
-  if(!window.confirm('Scot meciul din cele alese? Nu mai ajunge la bot.'))return;
+  if(!window.confirm(SENT[fid]&&SENT[fid].bot?'Scot meciul de la bot?\n\nPeste un minut Aloha îl recalculează și îl pune înapoi dacă e între cele mai bune trei.':'Scot meciul din cele alese?'+(AUTO?'\n\nCând e live, Aloha îl recalculează și îl pune înapoi dacă trece de filtre.':'')))return;
   run(function(){return api('DELETE','/api/transmit?fixture_id='+fid);});
 }
 function send(){
@@ -56,7 +56,7 @@ function send(){
 function liveBtn(m,reds){
   var f=m.fixture||{},s=f.status&&f.status.short,g=m.goals||{},x=SENT[f.id],ok=['1H','HT','2H'].indexOf(s)>=0&&!(g.home||0)&&!(g.away||0)&&!reds&&(window._pmLinks||{})[f.id];
   if(!ok)return '';
-  var at=x&&x.bot,t=!x||x.sync==='waiting'?'Trimite la bot':(x.sync==='sent'?'La bot ✓':SY[x.sync]||x.sync)+'<small>retrage</small>';
+  var at=x&&x.bot,t=!x||x.sync==='waiting'?'Trimite la bot':(x.sync==='sent'?'La bot ✓':SY[x.sync]||x.sync)+'<small>scoate</small>';
   return '<button type="button" class="tx-lv'+(at?' sent':'')+'" onclick="event.stopPropagation();txm.sendLive('+f.id+')">'+t+'</button>';
 }
 function sendLive(fid){
@@ -122,7 +122,7 @@ function setAuto(on){
 function btn(fid){
   var s=SENT[fid],on=!!SEL[fid];
   return '<button type="button" class="tx-b'+(on?' on':'')+(s?(s.bot?' sent':' wait'):'')+'" onclick="event.stopPropagation();txm.toggle('+fid+')">'+
-    (s?(SY[s.sync]||s.sync)+'<small>retrage</small>':(on?'✓ Selectat':'Selectează'))+'</button>';
+    (s?(SY[s.sync]||s.sync)+'<small>scoate</small>':(on?'✓ De ales':'Alege'))+'</button>';
 }
 // Bara de titlu din Ponturi (25.12.2026): câte meciuri sunt + comutatorul Manual/Automat;
 // butonul de trimitere plutește jos DOAR când există selecție. Întoarce avertismentul de configurare pentru pagină.
@@ -193,7 +193,7 @@ function cardHtml(m){
   if(lv||fin)o.big='<b class="bk-sc'+(z?' z':'')+'">'+sc+'</b>';
   if(lv)o.time='<div class="bk-t lv">'+(m.status==='half_time'?'PAUZĂ':m.status==='interrupted'?'STOP':'LIVE'+(m.minute?' '+m.minute+"'":''))+'</div>';
   else if(m.over||m.status!=='scheduled')o.time='<div class="bk-t">'+new Date(m.kickoff).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'})+'</div><small class="bk-n">'+st+'</small>';
-  if(m.sync==='removing')o.btn='<span class="tx-b bk-w">Se retrage…</span>';
+  if(m.sync==='removing')o.btn='<span class="tx-b bk-w">Se scoate…</span>';
   else if(m.over)o.btn='<button type="button" class="tx-b bk-d" onclick="event.stopPropagation();txm.del('+m.fixture_id+')">Șterge<small>din listă</small></button>';
   if(m.over){o.pm='';o.px=fin?'<span class="bk-r'+(z?' z':'')+'">'+(z?'0–0':'cu gol ✓')+'</span>':'<span class="bk-r n">'+st+'</span>';}
   return dpCardHtml(pickOf(m),o);
@@ -252,7 +252,7 @@ function delDay(k){
   if(!ms.length)return;
   var c=function(n,a,b){return n===1?'1 '+a:n+(n%100>=20||n%100===0?' de ':' ')+b;};
   if(!window.confirm('Șterg toată ziua: '+nm(k,d.t).join(', ')+'?\n'
-    +(up?'\n• '+c(up,'meci neînceput se scoate','meciuri neîncepute se scot')+' din cele alese. Automat nu le mai trimite.':'')
+    +(up?'\n• '+c(up,'meci neînceput se scoate','meciuri neîncepute se scot')+' din cele alese.':'')
     +(ov?'\n• '+c(ov,'meci terminat dispare','meciuri terminate dispar')+' doar din listă.':'')
     +(lv?'\n• '+c(lv,'meci live rămâne','meciuri live rămân')+' în listă.':'')))return;
   clear(ms.map(function(m){return m.fixture_id;}));
