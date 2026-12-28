@@ -326,7 +326,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
       const ranked = await rankLive(live.filter(m => lam.has(Number(m.fixture.id))), slugs, playReason, async id => lam.get(id), Infinity, why);
       seen = { place: new Map(ranked.map((id, i) => [id, i + 1])), why };
       for (const m of live) { const id = Number(m.fixture.id); if (pulled.has(id) && averageOf(m, t) > pulled.get(id)) pulled.delete(id); }
-      const top = auto ? ranked.filter(id => !pulled.has(id)).slice(0, TOP_COUNT) : [], here = new Set(all.map(m => Number(m.fixture?.id))), playing = new Set(ids);
+      const top = auto ? ranked.filter(id => !pulled.has(id)).slice(0, TOP_COUNT) : [], playing = new Set(ids);
       const added = [], removed = [];
       for (const r of rows) {
         const at = r.bot ?? r.attempted;
@@ -334,8 +334,8 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
         if (!at || held.has(r.id)) continue;
         // Pe Manual ramane ce a trimis Vlad, cat timp meciul mai are voie; pretul si lipsa mediei nu il scot.
         if (!auto && playing.has(r.id) && !HARD.has(why.get(r.id))) continue;
-        // Fluxul live a tacut: nu golim botul din cauza asta.
-        if (LIVE.has(r.data.status) && !here.has(r.id) && t - new Date(r.kickoff).getTime() < LOST_MS) continue;
+        // Tot fluxul live a tacut: nu golim botul din cauza asta. Un singur meci disparut iese: la bot sunt cel mult trei, plus cel cu pariu.
+        if (LIVE.has(r.data.status) && !all.length && t - new Date(r.kickoff).getTime() < LOST_MS) continue;
         removed.push(r.id);
       }
       await mark(removed, false); await mark(added, true);
