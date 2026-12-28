@@ -1237,6 +1237,7 @@ CREATE TABLE IF NOT EXISTS transmit_matches (
   last_error  TEXT,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   hidden      BOOLEAN NOT NULL DEFAULT FALSE,
+  bot         BOOLEAN,                          -- TRUE = printre cele trei de la bot, FALSE = ales, asteapta (NULL = vechi)
   manual      BOOLEAN                           -- trimis de mana (NULL = vechi); pragul automatului nu il atinge
 );
 -- Setarile automatului (pragul se alege din Ponturi)

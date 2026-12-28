@@ -3,7 +3,7 @@ import { query } from './db.js';
 import { fetchApiFootball } from './utils/fetch-api.js';
 import { goalOnNow } from './utils/api-switch.js';
 import { hasOver05 } from './polymarket-prices.js';
-import { createTransmitter } from './utils/transmit-core.js';
+import { createTransmitter, HAND_MS } from './utils/transmit-core.js';
 
 // GET (public) -> starea transmisiilor; POST {fixture_ids} / DELETE ?fixture_id -> protejate in server.js (x-api-key).
 const PICKS = new URL('../public/daily_picks.json', import.meta.url);
@@ -47,7 +47,7 @@ export function startTransmitter() {
   transmitter.sync();
   setInterval(() => transmitter.sync(), 10_000);
   setTimeout(() => transmitter.rotate(), 30_000);
-  setInterval(() => transmitter.rotate(), 60_000);   // cerut de Vlad: din 60 in 60 de secunde
+  setInterval(() => transmitter.rotate(), 60_000);   // cerut de Vlad: din 60 in 60 de secunde, la bot raman doar primele trei
 }
 
 export default async function handler(req, res) {
@@ -73,7 +73,7 @@ export default async function handler(req, res) {
     if (req.method === 'POST' && req.body?.live_fixture_id) {
       const fid = Number(req.body.live_fixture_id);
       if (!Number.isSafeInteger(fid) || fid <= 0) return res.status(400).json({ ok: false, error: 'live_fixture_id greșit' });
-      try { await transmitter.addLive(fid); }
+      try { await transmitter.addLive(fid); setTimeout(() => transmitter.rotate(), HAND_MS + 500); }
       catch (e) { return res.status(409).json({ ok: false, error: e.message }); }
       transmitter.sync();
       return res.status(200).json({ ok: true, configured: transmitter.configured() });

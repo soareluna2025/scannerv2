@@ -4,7 +4,7 @@ var SEL={},SENT={},LIST=[],CONF=true,AUTO=false,busy=false;
 var MIN=2.9,NOCUP=false,NORISK=false,PG={open:false,plan:null,seq:0};   // pragul automatului: ce e salvat + ce se încearcă acum
 var TAB='all',OPEN={};   // tab-ul din Ponturi (all | bot | new) și zilele deschise din „La bot" (implicit: doar azi)
 var STT={scheduled:'programat',live:'LIVE',half_time:'pauză',finished:'terminat',interrupted:'întrerupt',postponed:'amânat',cancelled:'anulat'};
-var SY={sent:'Transmis ✓',pending:'În așteptare',error:'Eroare, reîncerc',removing:'Se retrage'};
+var SY={sent:'Transmis ✓',pending:'În așteptare',error:'Eroare, reîncerc',removing:'Se retrage',waiting:'Ales ✓'};
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v);}catch(e){return '';}}
 function say(t){try{alert(t);}catch(e){}}
 function redraw(){
@@ -42,7 +42,7 @@ function toggle(fid){
   redraw();
 }
 function remove(fid){
-  if(!window.confirm('Retrag meciul din serviciul extern?'))return;
+  if(!window.confirm('Scot meciul din cele alese? Nu mai ajunge la bot.'))return;
   run(function(){return api('DELETE','/api/transmit?fixture_id='+fid);});
 }
 function send(){
@@ -56,14 +56,14 @@ function send(){
 function liveBtn(m,reds){
   var f=m.fixture||{},s=f.status&&f.status.short,g=m.goals||{},x=SENT[f.id],ok=['1H','HT','2H'].indexOf(s)>=0&&!(g.home||0)&&!(g.away||0)&&!reds&&(window._pmLinks||{})[f.id];
   if(!ok)return '';
-  var t=!x?'Trimite la bot':(x.sync==='sent'?'La bot ✓':SY[x.sync]||x.sync)+'<small>retrage</small>';
-  return '<button type="button" class="tx-lv'+(x?' sent':'')+'" onclick="event.stopPropagation();txm.sendLive('+f.id+')">'+t+'</button>';
+  var at=x&&x.bot,t=!x||x.sync==='waiting'?'Trimite la bot':(x.sync==='sent'?'La bot ✓':SY[x.sync]||x.sync)+'<small>retrage</small>';
+  return '<button type="button" class="tx-lv'+(at?' sent':'')+'" onclick="event.stopPropagation();txm.sendLive('+f.id+')">'+t+'</button>';
 }
 function sendLive(fid){
-  if(SENT[fid]){remove(fid);return;}
+  if(SENT[fid]&&SENT[fid].bot){remove(fid);return;}
   var m=ST.ms.filter(function(y){return y.fixture&&y.fixture.id===fid;})[0],t=m&&m.teams||{};
   var n=m?t.home.name+' – '+t.away.name:'meciul';
-  if(!window.confirm('Trimit la bot '+n+'?\n\nÎl poate cumpăra doar până la minutul din sliderul botului, la prețul tău BUY.'))return;
+  if(!window.confirm('Trimit la bot '+n+'?\n\nÎl poate cumpăra doar până la minutul din sliderul botului, la prețul tău BUY. După un minut rămâne acolo doar dacă e între cele mai bune trei.'))return;
   run(function(){return api('POST','/api/transmit',{live_fixture_id:fid}).then(function(j){
     if(j&&!j.configured)say('Salvat, dar legătura cu botul nu e configurată.');
   });});
@@ -107,36 +107,36 @@ function pgHtml(){
     if(p.noCups&&!NOCUP)back.push('cu cupe');
     if(p.noRisk&&!NORISK)back.push('cu risc 0–0');
     if(p.min===MIN)back[0]='revii';
-    var t=p.wait?'Se calculează…':!n&&!p.add?'La bot nu se schimbă nimic acum.':
-      (n?'Rămân <b>'+p.keep+'</b> la bot, se retrag <b class="w">'+n+'</b>.':'Toate cele <b>'+p.keep+'</b> rămân la bot.')+(p.add?' Se adaugă <b>'+p.add+'</b>.':'');
-    h+='<div class="pg-q"><p>'+t+'</p>'+(n?'<small>Cele retrase se întorc singure dacă '+back.join(' ')+'.</small>':'')
+    var t=p.wait?'Se calculează…':!n&&!p.add?'Lista aleasă nu se schimbă acum.':
+      (n?'Rămân <b>'+p.keep+'</b> alese, se scot <b class="w">'+n+'</b>.':'Toate cele <b>'+p.keep+'</b> rămân alese.')+(p.add?' Se adaugă <b>'+p.add+'</b>.':'');
+    h+='<div class="pg-q"><p>'+t+'</p>'+(n?'<small>Cele scoase se întorc singure dacă '+back.join(' ')+'.</small>':'')
       +'<div><button type="button" onclick="txm.pgCancel()">Renunță</button><button type="button" class="ok" '+(p.wait||busy?'disabled ':'')+'onclick="txm.pgApply()">'+(busy?'Se aplică…':'Aplică')+'</button></div></div>';
   }
   return h+'</div>';
 }
 function setAuto(on){
   if(on===AUTO)return;
-  if(on&&!window.confirm('Pornesc AUTOMAT? Pleacă singure toate meciurile cu λ ≥ '+lam(MIN,1)+(NOCUP?', fără cupe':'')+(NORISK?', fără risc 0–0':'')+'.'))return;
+  if(on&&!window.confirm('Pornesc AUTOMAT? Se aleg singure meciurile cu λ ≥ '+lam(MIN,1)+(NOCUP?', fără cupe':'')+(NORISK?', fără risc 0–0':'')+'. La bot ajung doar cele mai bune trei, live.'))return;
   run(function(){return api('POST','/api/transmit',{auto:on});});
 }
 function btn(fid){
   var s=SENT[fid],on=!!SEL[fid];
-  return '<button type="button" class="tx-b'+(on?' on':'')+(s?' sent':'')+'" onclick="event.stopPropagation();txm.toggle('+fid+')">'+
+  return '<button type="button" class="tx-b'+(on?' on':'')+(s?(s.bot?' sent':' wait'):'')+'" onclick="event.stopPropagation();txm.toggle('+fid+')">'+
     (s?(SY[s.sync]||s.sync)+'<small>retrage</small>':(on?'✓ Selectat':'Selectează'))+'</button>';
 }
 // Bara de titlu din Ponturi (25.12.2026): câte meciuri sunt + comutatorul Manual/Automat;
 // butonul de trimitere plutește jos DOAR când există selecție. Întoarce avertismentul de configurare pentru pagină.
 function head(){
   var sub=document.getElementById('dp-sub'),md=document.getElementById('dp-mode'),b=document.getElementById('dp-send'),ov=document.getElementById('dp-overlay');
-  if(sub)sub.textContent=AUTO?'trimite singur λ ≥ '+lam(MIN,1):'alegi tu meciurile';   // numărul de meciuri e pe tab-uri
+  if(sub)sub.textContent=AUTO?'alege singur λ ≥ '+lam(MIN,1):'alegi tu meciurile';   // numărul de meciuri e pe tab-uri
   if(md)md.innerHTML='<button type="button" class="'+(AUTO?'':'on')+'" aria-pressed="'+!AUTO+'" onclick="txm.setAuto(false)">Manual</button>'+
     '<button type="button" class="'+(AUTO?'on':'')+'" aria-pressed="'+AUTO+'" onclick="txm.setAuto(true)">Automat</button>';
   var n=Object.keys(SEL).length;
-  if(b){b.hidden=!n;b.disabled=busy;b.textContent=busy?'Se trimite…':'Trimite '+n+(n===1?' meci':' meciuri')+' la bot';}
+  if(b){b.hidden=!n;b.disabled=busy;b.textContent=busy?'Se salvează…':'Alege '+n+(n===1?' meci':' meciuri');}
   if(ov)ov.classList.toggle('has-sel',n>0);
   return CONF?'':'<div class="tx-warn">Serviciul extern nu e configurat încă.</div>';
 }
-// ── Tab-uri: Toate / La bot / Netrimise ──
+// ── Tab-uri: Toate / Alese / Nealese ──
 // Scorul și minutul vin din aceeași listă live ca în restul aplicației (WebSocket); fără ea, din starea trimisă botului.
 var LS={'1H':'live','2H':'live',ET:'live',P:'live',LIVE:'live',HT:'half_time',BT:'half_time',SUSP:'interrupted',INT:'interrupted'};
 function fresh(m,L){
@@ -152,12 +152,12 @@ function vis(){
 function show(p){return TAB!=='new'||!SENT[p.fixture_id];}
 function tabs(){
   var P=_dpPolyOnly(),n=P.filter(function(p){return !SENT[p.fixture_id];}).length;
-  return '<div class="tx-tabs">'+[['all','Toate',P.length],['bot','La bot',vis().length],['new','Netrimise',n]].map(function(t){
+  return '<div class="tx-tabs">'+[['all','Toate',P.length],['bot','Alese',vis().length],['new','Nealese',n]].map(function(t){
     return '<button type="button" class="'+(TAB===t[0]?'on':'')+'" aria-pressed="'+(TAB===t[0])+'" onclick="txm.setTab(\''+t[0]+'\')">'+t[1]+' <b>'+t[2]+'</b></button>';
   }).join('')+'</div>';
 }
 function setTab(t){TAB=t;dpRenderPage();document.getElementById('dp-page-body').scrollTop=0;}
-// ── Lista „La bot": 0–0 azi/ieri, apoi Live, Azi, zilele următoare, Ieri și mai vechi ──
+// ── Lista „Alese": 0–0 azi/ieri, cele trei de la bot, apoi Live, Azi, zilele următoare, Ieri și mai vechi ──
 function dkey(t){var d=new Date(t);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
 function rel(n){var d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()+n);return dkey(d);}
 function isLive(m){return !m.over&&(m.status==='live'||m.status==='half_time'||m.status==='interrupted');}
@@ -165,7 +165,7 @@ function isFin(m){return m.over&&m.status==='finished';}
 function isZero(m){return isFin(m)&&m.score.home===0&&m.score.away===0;}
 function days(){
   var g={};
-  vis().forEach(function(m){if(isLive(m))return;var k=dkey(m.kickoff);(g[k]=g[k]||[]).push(m);});
+  vis().forEach(function(m){if(isLive(m)||(m.bot&&!m.over))return;var k=dkey(m.kickoff);(g[k]=g[k]||[]).push(m);});
   var t0=new Date();t0.setHours(0,0,0,0);
   return Object.keys(g).map(function(k){return {k:k,t:new Date(g[k][0].kickoff).getTime(),ms:g[k]};}).sort(function(a,b){
     var pa=a.t<t0.getTime(),pb=b.t<t0.getTime();
@@ -189,7 +189,7 @@ function sentPick(fid){var m=LIST.filter(function(x){return x.fixture_id==fid;})
 function cardHtml(m){
   var lv=isLive(m),fin=isFin(m),z=isZero(m),o={},sc=m.score.home+'–'+m.score.away,st=STT[m.status]||m.status;
   o.open=m.home_id&&m.away_id?'txm.open('+m.fixture_id+')':'';
-  o.cls=(lv?' bk-lv':z?' bk-z':'')+(PG.plan&&PG.plan.remove.indexOf(m.fixture_id)>=0?' off':'');
+  o.cls=(m.bot&&!m.over?' bk-top':lv?' bk-lv':z?' bk-z':'')+(PG.plan&&PG.plan.remove.indexOf(m.fixture_id)>=0?' off':'');
   if(lv||fin)o.big='<b class="bk-sc'+(z?' z':'')+'">'+sc+'</b>';
   if(lv)o.time='<div class="bk-t lv">'+(m.status==='half_time'?'PAUZĂ':m.status==='interrupted'?'STOP':'LIVE'+(m.minute?' '+m.minute+"'":''))+'</div>';
   else if(m.over||m.status!=='scheduled')o.time='<div class="bk-t">'+new Date(m.kickoff).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'})+'</div><small class="bk-n">'+st+'</small>';
@@ -203,9 +203,10 @@ function zero(l,k){
   return '<div class="'+(z?'z':'')+'"><span>'+l+'</span><b>'+z+'</b><small>din '+f.length+'</small></div>';
 }
 function sentList(){
-  var out=pgHtml()+'<div class="tl-0" aria-label="Meciuri terminate 0–0"><strong>0–0</strong>'+zero('azi',rel(0))+zero('ieri',rel(-1))+'</div>',L=vis().filter(isLive);
-  if(!vis().length)return out+'<div class="empty"><div class="empty-t">Niciun meci la bot</div></div>';
-  if(L.length)out+='<div class="tl-h"><b class="lv">Live acum</b><em>'+L.length+'</em></div>'+L.map(cardHtml).join('');
+  var out=pgHtml()+'<div class="tl-0" aria-label="Meciuri terminate 0–0"><strong>0–0</strong>'+zero('azi',rel(0))+zero('ieri',rel(-1))+'</div>',A=vis(),B=A.filter(function(m){return m.bot&&!m.over;}),L=A.filter(function(m){return isLive(m)&&!m.bot;});
+  if(!vis().length)return out+'<div class="empty"><div class="empty-t">Niciun meci ales</div></div>';
+  out+='<div class="tl-h"><b class="gr">La bot acum</b><em>'+B.length+'</em></div>'+(B.length?B.map(cardHtml).join(''):'<div class="tl-n">Cele mai bune trei intră singure când încep meciurile și apar suturile.</div>');
+  if(L.length)out+='<div class="tl-h"><b class="lv">Celelalte live</b><em>'+L.length+'</em></div>'+L.map(cardHtml).join('');
   days().forEach(function(d){
     var n=nm(d.k,d.t),o=OPEN[d.k]!=null?OPEN[d.k]:d.k===rel(0),z=d.ms.filter(isZero).length;
     out+='<div class="tl-h dd" onclick="txm.day(\''+d.k+'\')"><b>'+n[0]+'</b><span>'+n[1]+'</span>'+(z?'<span class="tl-z">'+z+'× 0–0</span>':'')+'<em>'+d.ms.length+'</em>'
@@ -227,7 +228,7 @@ function prices(){
 var SIG='';
 setInterval(function(){
   var ov=document.getElementById('dp-overlay');if(TAB!=='bot'||busy||document.hidden||!ov||!ov.classList.contains('open'))return;
-  var k=vis().filter(isLive).map(function(m){return [m.fixture_id,m.status,m.minute,m.score.home,m.score.away].join(':');}).join('|');
+  var k=vis().filter(isLive).map(function(m){return [m.fixture_id,m.status,m.minute,m.score.home,m.score.away,m.bot].join(':');}).join('|');
   if(k!==SIG){SIG=k;redraw();}
 },2000);
 function openMatch(fid){
@@ -236,7 +237,7 @@ function openMatch(fid){
   var ov=document.getElementById('md-overlay');if(ov)ov.style.zIndex='520';
 }
 function clear(ids){run(function(){return api('DELETE','/api/transmit?fixture_ids='+ids.join(',')).then(function(j){
-  if(j&&j.skipped)say(j.skipped===1?'Un meci a început deja, așa că a rămas la bot.':j.skipped+' meciuri au început deja, așa că au rămas la bot.');
+  if(j&&j.skipped)say(j.skipped===1?'Un meci a început deja, așa că a rămas în listă.':j.skipped+' meciuri au început deja, așa că au rămas în listă.');
 });});}
 // Terminat → doar dispare din listă (botul nu e anunțat); altfel se retrage de la bot, ca „retrage" de pe cartonaș.
 function del(fid){
@@ -251,9 +252,9 @@ function delDay(k){
   if(!ms.length)return;
   var c=function(n,a,b){return n===1?'1 '+a:n+(n%100>=20||n%100===0?' de ':' ')+b;};
   if(!window.confirm('Șterg toată ziua: '+nm(k,d.t).join(', ')+'?\n'
-    +(up?'\n• '+c(up,'meci neînceput se retrage','meciuri neîncepute se retrag')+' de la bot. Automat nu le mai trimite.':'')
+    +(up?'\n• '+c(up,'meci neînceput se scoate','meciuri neîncepute se scot')+' din cele alese. Automat nu le mai trimite.':'')
     +(ov?'\n• '+c(ov,'meci terminat dispare','meciuri terminate dispar')+' doar din listă.':'')
-    +(lv?'\n• '+c(lv,'meci live rămâne','meciuri live rămân')+' la bot.':'')))return;
+    +(lv?'\n• '+c(lv,'meci live rămâne','meciuri live rămân')+' în listă.':'')))return;
   clear(ms.map(function(m){return m.fixture_id;}));
 }
 // Tras în jos în Ponturi: zilele se strâng (ca în restul aplicației), apoi se reîncarcă ponturile și starea.

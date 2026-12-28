@@ -285,3 +285,7 @@ nav.nav .nav-dk,#dk-empty,.dk{display:none}
 .pmr-h{display:flex;align-items:baseline;gap:8px;margin:22px 4px 4px}
 .pmr-h b{font-size:16px;font-weight:800;color:var(--tx)}.pmr-h span{font-size:12px;color:var(--mu2)}
 @media (max-width:374px){.pmr-c{gap:4px;font-size:11px}.pmr-c span{padding:0 5px}.pmr-c u{margin-right:0}.pmr-s{gap:5px}.pmr-s b{font-size:16px}}
+/* La bot stau doar cele mai bune trei (28.12.2026): verzi, primele în „Alese” */
+.wc-pont.pk.bk-top{border-color:#22c55e;box-shadow:0 0 0 1px rgba(34,197,94,.45)}
+.tl-h b.gr{color:#22c55e}
+.tl-n{padding:2px 4px 10px;font-size:13px;line-height:1.4;color:var(--mu2)}

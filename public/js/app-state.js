@@ -298,7 +298,7 @@ function _dpKo(p){return p.kickoff?Date.parse(p.kickoff):NaN;}
 function _dpCd(d){var s=Math.max(0,Math.floor(d/1000));var h=Math.floor(s/3600);var m=Math.floor(s%3600/60);s=s%60;var f=function(n){return (n<10?"0":"")+n;};return f(h)+":"+f(m)+":"+f(s);}
 function _dpTimeHtml(p){var t=_dpKo(p);if(isNaN(t))return "";var d=t-Date.now();var st="font-size:22px;font-weight:800;line-height:1;text-align:center;width:100%;";if(d<=0)return "<div style="+st+"color:#ef4444>LIVE</div>";var c=d<1800000?"#ef4444":"#3b82f6";return "<div class=dp-cd data-ko="+t+" style="+st+"color:"+c+">"+_dpCd(d)+"</div>";}
 function _dpPolyOnly(){var m=window._pmLinks||{};return _dpPicks.filter(function(q){return m[q.fixture_id];}).sort(function(a,b){return (_dpKo(a)||9e15)-(_dpKo(b)||9e15);});}   // ordine cronologica: cele care incep mai repede sunt primele
-// Cartonașul din Ponturi, folosit și la „Toate”/„Netrimise”, și la „La bot” (transmit.js trimite în o ce diferă: scor, stare, buton).
+// Cartonașul din Ponturi, folosit și la „Toate”/„Nealese”, și la „Alese” (transmit.js trimite în o ce diferă: scor, stare, buton).
 // Sus ligă + steluță; mijloc echipe | procent + piață + λ; jos countdown + Polymarket | transmitere | preț live (public/css/ponturi.css).
 function dpCardHtml(p,o){
   o=o||{};var open=o.open!=null?o.open:_dpCanOpen(p)?'dpMatch('+p.fixture_id+')':'';

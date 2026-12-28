@@ -70,9 +70,9 @@ const TESTS = {
   },
   'Trimitere la bot': async () => {
     if (!process.env.TRANSMIT_BASE_URL || !process.env.TRANSMIT_TOKEN) return bad('adresa sau cheia botului lipsesc');
-    const { rows } = await query(`SELECT count(*)::int n, count(*) FILTER (WHERE last_error IS NOT NULL)::int e, max(last_error) err, max(sent_at) s FROM transmit_matches WHERE state='active' AND kickoff > NOW() - INTERVAL '3 hours'`);
+    const { rows } = await query(`SELECT count(*)::int n, count(*) FILTER (WHERE bot)::int b, count(*) FILTER (WHERE last_error IS NOT NULL)::int e, max(last_error) err FROM transmit_matches WHERE state='active' AND kickoff > NOW() - INTERVAL '3 hours'`);
     const r = rows[0];
-    return r.e ? bad(`${r.e} meciuri nu ajung la bot: ${r.err}`) : ok(`${r.n} meciuri la bot, fără erori`);
+    return r.e ? bad(`${r.e} meciuri nu ajung la bot: ${r.err}`) : ok(`${r.b} la bot din ${r.n} alese, fără erori`);
   },
   'Copia de rezervă': async () => {
     const h = (Date.now() - (await stat('/var/log/alohascan-backup.log')).mtimeMs) / 3_600_000;

@@ -97,7 +97,7 @@ var PAGES = {
         row({ t: 'Trimitere la bot', s: !b.known ? 'nu pot citi starea' : (b.auto ? 'automat, λ minim ' + b.min.toFixed(1).replace('.', ',') + (b.no_cups ? ', fără cupe' : '') + (b.no_risk ? ', fără risc 0–0' : '') : 'manual, alegi tu meciurile'), e: b.failing ? b.failing + ' meciuri nu ajung: ' + b.last_error : '', v: !b.configured || !b.known ? 'Nelegat' : b.failing ? 'Eroare' : 'Merge', vc: b.failing || !b.configured || !b.known ? 'e' : '', d: b.failing || !b.configured || !b.known ? 'error' : 'ok' }) +
         row({ t: 'Joburi cu probleme', s: 'în ultimele 24 de ore' + (w ? ' · ' + w + ' reușite parțial' : ''), v: d.problems ? n : '—', vc: n ? 'e' : '', d: n ? 'error' : w ? 'warn' : 'ok', go: 'erori' }));
       h += sec('API-Football azi', row({ t: num(u.requests_today) + ' cereri', s: 'din ' + num(u.limit_day), v: pct(u.pct_used), vc: u.pct_used > 90 ? 'e' : '', go: 'trend' }) + bar(u.pct_used));
-      return h + '<h2>Azi</h2>' + card('<div class="q"><div><b>' + num(a[1]) + '</b><small>meciuri</small></div><div><b>' + num(d.today.picks) + '</b><small>ponturi</small></div><div><b>' + num(d.today.bot) + '</b><small>la bot</small></div></div>');
+      return h + '<h2>Azi</h2>' + card('<div class="q"><div><b>' + num(a[1]) + '</b><small>meciuri</small></div><div><b>' + num(d.today.picks) + '</b><small>ponturi</small></div><div><b>' + num(d.today.bot) + '</b><small>alese</small></div></div>');
     } },
   erori: { nav: 'acasa', up: 'acasa', days: [1, 7, 30],
     load: function (d) { return api('/api/admin/errors?days=' + d); },
