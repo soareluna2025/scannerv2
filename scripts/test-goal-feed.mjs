@@ -70,6 +70,13 @@ test('ora din pachet rămâne cea a citirii: date vechi nu par proaspete, după 
   r.fail = 500; await r.at(T0 + 5 * M); assert.equal(r.feed.live()[0]._at, T0 + 3 * M);
   await r.at(T0 + 9 * M); assert.throws(() => r.feed.live(), /GOAL API: HTTP 500/);
 });
+test('pornit la pauză: cifrele se cer o singură dată, iar media nu mai lipsește', async () => {
+  const r = rig([ours(1, 'Woking', 'Yeovil Town')]); r.one.statistics = { match: { fullTime: STATS }, hasStatistics: true };
+  r.list = [rest('a', 'Woking', 'Yeovil', 0, 0, 45, T0 + 47 * M, 'HALF_TIME')]; await r.at(T0 + 50 * M); assert.equal(r.feed.stats(1), null);
+  for (let i = 1; i < 20; i++) await r.at(T0 + 50 * M + i * 15_000);
+  assert.deepEqual({ ...r.feed.stats(1), at: 0 }, { onTarget: 2, shots: 3, corners: 1, at: 0 }); assert.ok(r.t - r.feed.stats(1).at < 180_000);
+  assert.equal(r.calls.filter(u => u.endsWith('/statistics')).length, 1);
+});
 test('golul scos de VAR se întoarce la 0–0', async () => {
   const r = rig([ours(1, 'Woking', 'Yeovil Town')]);
   r.list = [rest('a', 'Woking', 'Yeovil', 1, 0, 3, T0 + 3 * M)]; await r.at(T0 + 3 * M); await r.at(T0 + 3 * M + 2000);

@@ -108,7 +108,7 @@ export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now
     for (const [f, id] of picks) {
       // Același meci GOAL cerut de două meciuri ale noastre = nesigur, nu legăm niciunul.
       if (byGoal.has(id) || [...picks.values()].filter(v => v === id).length > 1) { unfound.push(f); continue; }
-      const g = { f, goalId: id, st: null, at: 0, statsAt: 0, goalAt: 0, gone: 0, asked: 0, askAt: 0 };
+      const g = { f, goalId: id, st: null, at: 0, statsAt: 0, goalAt: 0, gone: 0, asked: 0, askAt: 0, linkedAt: now(), statsAsked: false };
       games.set(f.fixture.id, g); byGoal.set(id, g);
       log(`GOAL: ${f.teams.home.name} - ${f.teams.away.name} legat`);
     }
@@ -159,6 +159,18 @@ export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now
     }
   }
 
+  // Canalul trimite cifrele abia la următorul minut jucat, iar la pauză tace: după o pornire, meciul ar sta fără medie.
+  // O singură cerere pe meci, doar dacă după 20 de secunde tot nu avem cifre.
+  async function askStats() {
+    for (const g of games.values()) {
+      if (g.statsAsked || !playing(g) || !fresh(g) || g.st.stats?.length || !(g.st.elapsed >= 5) || now() - g.linkedAt < 20_000) continue;
+      g.statsAsked = true;
+      const d = await get(`/fixtures/${encodeURIComponent(g.goalId)}/statistics`), list = d?.match?.fullTime;
+      if (Array.isArray(list) && list.length && !g.st.stats?.length) { g.st.stats = list; g.statsAt = now(); }
+      return;
+    }
+  }
+
   function every() {
     const t = now(), start = f => Date.parse(f.fixture.date);
     const waiting = [...games.values()].some(g => playing(g) && !subs.has(g.goalId)) || ours.some(f => !games.has(f.fixture.id) && t >= start(f) - MIN && t < start(f) + 15 * MIN);
@@ -183,6 +195,7 @@ export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now
         if (!Array.isArray(list)) throw new Error('răspuns neașteptat');
         okAt = now(); link(list); await askGone();
       }
+      await askStats();
       error = null;
     } catch (e) { if (error !== e.message) log('GOAL: ' + e.message); error = e.message; }
     finally { busy = false; }
