@@ -3,6 +3,7 @@ import { predictAllMarkets, predictLiveMarketsV2 } from './ml-predict.js';
 import { query } from './db.js';
 import { logPrediction } from './log-prediction.js';
 import { fetchApiFootball } from './utils/fetch-api.js';
+import { goalOn, goalOnNow } from './utils/api-switch.js';
 import { getWeight } from './weights.js';
 import { timingBody } from './utils/goal-timing-sql.js';
 import { seasonForDate } from './utils/season.js';
@@ -910,6 +911,8 @@ async function getInjuries(fixtureId) {
   const c = _injuriesCache.get(fid);
   if (c && Date.now() - c.ts < INJURIES_TTL) return c.data;
 
+  if (goalOnNow()) return getInjuriesFromDB(fid);   // GOAL API nu are accidentări: rămân cele salvate
+
   try {
     const r = await fetchApiFootball(`/injuries?fixture=${fid}`);
     const data = await r.json();
@@ -1256,6 +1259,7 @@ export default async function handler(req, res) {
   }
 
   try {
+    const _dbOnly = await goalOn();   // GOAL API pornit: analiza merge doar pe baza noastră, fără cereri
     // --- Batch 1: DB queries + team strengths + injuries + match_stats + venue in parallel ---
     const _avgDate = dt || new Date().toISOString();
     const [sbHForm, sbAForm, sbH2H, teamStrengths, injuries, matchStats, leagueStats, refereeStats, venueInfo, stnH, stnA, apiPred, topScorerFactorH, topScorerFactorA, squadCntH, squadCntA, lineupFactor, dbLambda, mshAvg, msaAvg, mehAvg, meaAvg, gthAvg, gtaAvg] = await Promise.all([
@@ -1291,9 +1295,9 @@ export default async function handler(req, res) {
     const havePred = dbLambda && dbLambda.lambda_home != null && dbLambda.lambda_away != null;
 
     // --- Batch 2: API-Football fallbacks only where DB had insufficient data ---
-    const needHForm = !havePred && sbHForm.length  < 3;
-    const needAForm = !havePred && sbAForm.length  < 3;
-    const needH2H   = !havePred && sbH2H.length    < 3;
+    const needHForm = !_dbOnly && !havePred && sbHForm.length  < 3;
+    const needAForm = !_dbOnly && !havePred && sbAForm.length  < 3;
+    const needH2H   = !_dbOnly && !havePred && sbH2H.length    < 3;
 
     const [apiFbHForm, apiFbAForm, apiFbH2H, injuredScores] = await Promise.all([
       needHForm ? fetchApiFootball(`/fixtures?team=${h}&last=20&status=FT`).then(r => r.json()) : null,
@@ -1322,6 +1326,8 @@ export default async function handler(req, res) {
           getTeamStatsFromDB(aId, lgid),
         ])
       : [null, null];
+    if (_dbOnly && !havePred && ((hGames.length < 3 && !tsH) || (aGames.length < 3 && !tsA)))
+      return res.status(503).json({ error: 'prea puține meciuri în bază pentru analiză' });   // nu inventăm cifre
 
     // --- Calculations ---
     const lgHome = parseFloat(leagueStats?.avg_home_goals) || 1.2;

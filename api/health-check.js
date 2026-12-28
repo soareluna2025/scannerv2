@@ -7,7 +7,7 @@ import { cronHealth } from './admin.js';
 import { refreshApiUsage } from './utils/api-usage.js';
 import { checkTableFreshness } from './utils/table-freshness.js';
 import { NOT_JOBS } from './utils/job-catalog.js';
-import { apiOffNow } from './utils/api-switch.js';
+import { apiOffNow, goalOnNow } from './utils/api-switch.js';
 
 const ROOT = new URL('../', import.meta.url);
 const src = f => readFile(new URL(f, ROOT), 'utf8');
@@ -56,7 +56,7 @@ const TESTS = {
   },
   'Scanner live': async () => {
     const d = global.lastLiveData;
-    if (apiOffNow()) return warn('API-Football e oprit din admin (Unelte)');
+    if (apiOffNow() && !goalOnNow()) return warn('API-Football e oprit din admin (Unelte)');
     if (!d?.ts) return warn('încă nu a citit nimic de la pornire');
     const s = Math.round((Date.now() - d.ts) / 1000);
     return s > 60 ? bad(`ultima citire acum ${s} s`) : ok(`${d.matches.length} meciuri · citit acum ${s} s`);

@@ -7,8 +7,8 @@ import { query }    from './db.js';
 import { execFile } from 'node:child_process';
 import { open, readFile, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { getMoviodds, setMoviodds } from './cron/scanner.js';
-import { apiOff, setApiOn } from './utils/api-switch.js';
+import { getMoviodds, setMoviodds, goalStatus, goalReset } from './cron/scanner.js';
+import { apiOff, apiOffNow, goalOnNow, setApiOn, setGoalOn } from './utils/api-switch.js';
 import { fetchApiFootball } from './utils/fetch-api.js';
 import { checkTableFreshness } from './utils/table-freshness.js';
 import { clientIp, blocked, fail, success } from './utils/scan-auth.js';
@@ -144,7 +144,7 @@ const COMMIT = new Promise(ok => execFile('git', ['rev-parse', '--short', 'HEAD'
 router.get('/home', async (req, res) => {
   const errors = [];
   const q = (sql, p) => query(sql, p).then(r => r.rows).catch(e => { errors.push(e.message); return null; });
-  const [db, set, tr, err, api, picks, commit, moviodds, off] = await Promise.all([
+  const [db, set, tr, err, api, picks, commit, moviodds] = await Promise.all([
     q('SELECT 1 AS ok'),
     q('SELECT auto, min_lambda, no_cups, no_risk FROM transmit_settings WHERE id=1'),
     q(`SELECT COUNT(*) FILTER (WHERE (kickoff AT TIME ZONE 'Europe/Berlin')::date = (NOW() AT TIME ZONE 'Europe/Berlin')::date)::int AS today,
@@ -162,7 +162,7 @@ router.get('/home', async (req, res) => {
   res.json({
     ok: true, ts: Date.now(), errors,
     server: { uptime_s: Math.round(process.uptime()), commit, db: !!db },
-    api_on: !off,
+    api_on: !apiOffNow(), goal: { on: goalOnNow(), ...goalStatus() },
     scanner: { live: live?.matches?.length ?? null, age_s: live?.ts ? Math.round((Date.now() - live.ts) / 1000) : null },
     bot: { configured: !!(process.env.TRANSMIT_BASE_URL && process.env.TRANSMIT_TOKEN), known: !!(set && tr), auto: set?.[0]?.auto === true,
       min: Number(set?.[0]?.min_lambda ?? 2.9), no_cups: set?.[0]?.no_cups === true, no_risk: set?.[0]?.no_risk === true, ...(tr?.[0] || {}) },
@@ -802,6 +802,15 @@ router.post('/api-football', async (req, res) => {
   catch (e) { res.status(500).json({ ok: false, error: e.message }); }
 });
 
+// ── POST /api/admin/goal {on} — GOAL API ca sursă live provizorie; oprit = API-Football, exact ca înainte ──
+router.post('/goal', async (req, res) => {
+  if (typeof req.body?.on !== 'boolean') return res.status(400).json({ ok: false, error: 'on: true sau false' });
+  try {
+    if (req.body.on && !goalStatus().key) return res.status(409).json({ ok: false, error: 'cheia GOAL API nu e pe server' });
+    await setGoalOn(req.body.on); goalReset(); res.json({ ok: true, on: req.body.on });
+  } catch (e) { res.status(500).json({ ok: false, error: e.message }); }
+});
+
 // ── POST /api/admin/moviodds {on} — statisticile live de rezervă: pornit/oprit, rămâne așa până îl schimbi ──
 router.post('/moviodds', async (req, res) => {
   if (typeof req.body?.on !== 'boolean') return res.status(400).json({ ok: false, error: 'on: true sau false' });
@@ -815,7 +824,7 @@ router.get('/api-trend', async (req, res) => {
     const now = await refreshApiUsage(60_000);   // /status nu consumă din cotă
     const { rows } = await query(`SELECT to_char(day, 'YYYY-MM-DD') AS day, used, limit_day FROM api_usage_daily
                                    WHERE day > (NOW() AT TIME ZONE 'UTC')::date - 62 ORDER BY day`);
-    res.json({ ok: true, on: !await apiOff(), today: new Date().toISOString().slice(0, 10), used: now.requests_today, limit: now.limit_day, data: rows });
+    res.json({ ok: true, on: (await apiOff(), !apiOffNow()), today: new Date().toISOString().slice(0, 10), used: now.requests_today, limit: now.limit_day, data: rows });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
   }

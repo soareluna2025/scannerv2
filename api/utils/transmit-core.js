@@ -388,7 +388,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
       try {
         for (let i = 0; i < ids.length; i += 20) {
           const batch = ids.slice(i, i + 20), list = await fetchFixtures(batch), at = now();
-          for (const m of list) answers.set(Number(m.fixture?.id), { m, at });
+          for (const m of list) answers.set(Number(m.fixture?.id), { m, at: m._at || at });
           got = true;
           await query('UPDATE transmit_matches SET checked_at=$2 WHERE fixture_id = ANY($1::bigint[])', ['{' + batch.join(',') + '}', new Date(at).toISOString()]);
         }
@@ -445,7 +445,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     for (const r of rows) {
       const id = Number(r.fixture_id), d = r.data;
       if (TERMINAL.has(d.status_short)) continue;
-      if (live.has(id)) { found.set(id, live.get(id)); seen.set(id, t); continue; }
+      if (live.has(id)) { found.set(id, live.get(id)); seen.set(id, live.get(id)._at || t); continue; }   // _at (GOAL API) = când a venit cu adevărat citirea
       const got = fresh.get(id);
       if (got && t - got.at < ASK_FRESH_MS) { found.set(id, got.m); seen.set(id, got.at); continue; }
       const age = r.checked_at ? t - new Date(r.checked_at).getTime() : Infinity;
@@ -466,7 +466,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
         }
         continue;
       }
-      next.updated_at_utc = new Date(at).toISOString();
+      next.updated_at_utc = new Date(Math.max(at, Date.parse(r.data.updated_at_utc) || 0)).toISOString();   // botul refuză o oră mai veche decât cea dinainte
       await query('UPDATE transmit_matches SET data=$2, data_hash=$3, kickoff=$4 WHERE fixture_id=$1',
         [r.fixture_id, JSON.stringify(next), hashOf(next), next.kickoff_utc]);
     }
@@ -558,7 +558,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     for (const m of matches || []) {
       const c = confirmed.get(Number(m.fixture?.id));
       if (!c) continue;
-      if (hashOf(applyLive(c.data, m)) === c.hash) out.push({ ...c.data, updated_at_utc: at }); else changed = true;
+      if (hashOf(applyLive(c.data, m)) === c.hash) out.push({ ...c.data, updated_at_utc: m._at ? new Date(Math.max(m._at, Date.parse(c.data.updated_at_utc) || 0)).toISOString() : at }); else changed = true;
     }
     if (!out.length || pulsing) return changed;
     pulseAt = readAt;

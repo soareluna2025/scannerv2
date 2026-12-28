@@ -115,7 +115,7 @@ import { logCronRun, ensureCronLogColumns } from './api/utils/cron-log.js';
 import { newWatch, runWatched, judge } from './api/utils/api-watch.js';
 import { startApiUsage } from './api/utils/api-usage.js';
 import { liveWhy } from './api/utils/live-state.js';
-import { apiOffNow } from './api/utils/api-switch.js';
+import { apiOffNow, goalOnNow } from './api/utils/api-switch.js';
 
 // [P19] Rute moarte eliminate: players, db-stats, backfill-stats, debug-live (0 referințe
 // UI — fișierele șterse) + elo, monte-carlo, match-momentum (fără apel HTTP; fișierele
@@ -408,4 +408,4 @@ global.wsBroadcast = function (type, payload) {
 // (control frame-urile ping/pong nu sunt vizibile în JS-ul din browser).
 // live = ultima listă live primită de la API; veche de peste un minut → antetul spune „Scoruri vechi”.
 const STARTED = Date.now();
-setInterval(() => { global.wsBroadcast('TICK', { ts: Date.now(), live: global.lastLiveData?.ts || STARTED, why: apiOffNow() ? 'API-Football e oprit din admin' : liveWhy() }); }, 10000);
+setInterval(() => { global.wsBroadcast('TICK', { ts: Date.now(), live: global.lastLiveData?.ts || STARTED, why: apiOffNow() && !goalOnNow() ? 'API-Football e oprit din admin' : liveWhy() }); }, 10000);

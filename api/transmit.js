@@ -1,6 +1,7 @@
 import { readFile } from 'fs/promises';
 import { query } from './db.js';
 import { fetchApiFootball } from './utils/fetch-api.js';
+import { goalOnNow } from './utils/api-switch.js';
 import { createTransmitter } from './utils/transmit-core.js';
 
 // GET (public) -> starea transmisiilor; POST {fixture_ids} / DELETE ?fixture_id -> protejate in server.js (x-api-key).
@@ -28,6 +29,7 @@ const transmitter = createTransmitter({
   // suturi si cornere, citite de scanner la 10 s (scanLiveStats)
   getAction: id => global.liveAction?.get(id) || null,
   fetchFixtures: async ids => {
+    if (goalOnNow()) return global.goalByIds?.(ids) || [];   // GOAL API: finalul și ce lipsește din Live, din memorie, fără cereri
     // Cel mult 10 s, cu tot cu reincercarile din fetchApiFootball: fara limita, o cerere agatata astepta pana la 5 minute.
     const signal = AbortSignal.timeout(10_000);
     const late = new Promise((_, no) => signal.addEventListener('abort', () => no(new Error('fara raspuns in 10 s')), { once: true }));

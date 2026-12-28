@@ -5,7 +5,8 @@ import { calibrateNgp } from './utils/ngp-calibration.js';
 import { query } from './db.js';
 import { fetchApiFootball } from './utils/fetch-api.js';
 import { isFrozenDead } from './utils/freeze-state.js';
-import { reasonOf } from './utils/live-state.js';
+import { reasonOf, liveWhy } from './utils/live-state.js';
+import { goalOnNow } from './utils/api-switch.js';
 
 function log(msg) {
   console.log(`[football] ${new Date().toISOString()} ${msg}`);
@@ -36,8 +37,9 @@ export default async function handler(req, res) {
   let raw = [];
   try {
     // Scanner-ul citește deja live=all la 2s: folosim lista lui (în memorie), fără apel extern.
-    const own = global.lastLiveData;
-    const fresh = own && Array.isArray(own.matches) && own.matches.length > 0 && Date.now() - own.ts < SCANNER_FRESH_MS;
+    const own = global.lastLiveData, goal = goalOnNow();
+    const fresh = own && Array.isArray(own.matches) && (goal || own.matches.length > 0) && Date.now() - own.ts < SCANNER_FRESH_MS;
+    if (goal && !fresh) return res.status(200).json({ response: [], _debug: { why: liveWhy() } });   // GOAL API: doar scannerul citește
     const d = fresh ? { response: own.matches.map(m => ({ ...m })) } : await fetchLiveShared();
     raw = d.response || [];
     log(`${fresh ? 'scanner' : 'af'} raw live: ${raw.length}`);

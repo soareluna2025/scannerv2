@@ -8,6 +8,8 @@
 //
 // scan.js rămâne neschimbat (disponibil manual la /api/cron/scan).
 
+import { readFileSync } from 'node:fs';
+import WebSocket from 'ws';
 import { query } from '../db.js';
 import { gate, noteHeaders, noteLimited } from '../utils/api-gate.js';
 import { warnCatch } from '../utils/warn.js';
@@ -15,7 +17,8 @@ import { logPrediction } from '../log-prediction.js';
 import { ALLOWED_LEAGUE_IDS } from '../leagues.js';
 import { isAllowedMatch } from '../utils/league-filter.js';
 import { guardUrl } from '../utils/blacklist.js';
-import { apiOff } from '../utils/api-switch.js';
+import { apiOff, goalOn, goalOnNow } from '../utils/api-switch.js';
+import { createGoalFeed } from '../utils/goal-feed.js';
 import { noteLiveOk, noteLiveFail } from '../utils/live-state.js';
 import { readAction, actionOf } from '../utils/action-score.js';
 import { createBackup, needsBackup, localDay, MONTH_LIMIT } from '../utils/backup-stats.js';
@@ -25,6 +28,53 @@ import { resolveThreshold } from '../adaptive-threshold.js';
 import { trackElapsed, freezeReason, maybeLogFrozen, clearFreeze, snapshotFreeze, restoreFreeze } from '../utils/freeze-state.js';
 
 const FOOTBALL_KEY = process.env.FOOTBALL_API_KEY || process.env.APIFOOTBALL_KEY || process.env.API_FOOTBALL_KEY;
+
+// ── GOAL API: sursa live provizorie, doar meciurile de pe Polymarket (utils/goal-feed.js) ──
+// Cheia stă în /root/.goal-api, pusă de Vlad; nu intră în repo, în .env sau în jurnal.
+let _goalKey = '', _goalKeyAt = 0;
+function goalKey() {
+  if (Date.now() - _goalKeyAt > 60_000) {
+    _goalKeyAt = Date.now();
+    try { _goalKey = readFileSync(process.env.GOAL_KEY_FILE || '/root/.goal-api', 'utf8').trim().split(/\s+/).pop(); } catch { _goalKey = ''; }
+  }
+  return _goalKey;
+}
+async function polymarketNow() {
+  const { rows } = await query(
+    `SELECT f.fixture_id, f.match_date, f.league_id, f.home_team_id, f.away_team_id, l.name AS league, l.country, l.logo AS flag,
+            COALESCE(th.name, f.home_team_name) AS home, th.logo AS home_logo, COALESCE(ta.name, f.away_team_name) AS away, ta.logo AS away_logo
+       FROM fixtures f JOIN polymarket_links p ON p.fixture_id = f.fixture_id
+       LEFT JOIN leagues l ON l.league_id = f.league_id
+       LEFT JOIN teams th ON th.team_id = f.home_team_id LEFT JOIN teams ta ON ta.team_id = f.away_team_id
+      WHERE f.match_date BETWEEN NOW() - INTERVAL '3 hours 30 minutes' AND NOW() + INTERVAL '10 minutes'
+        AND f.status_short NOT IN ('FT','AET','PEN','PST','CANC','ABD','AWD','WO')
+        AND NOT EXISTS (SELECT 1 FROM fixtures_history h WHERE h.fixture_id = f.fixture_id AND h.status_short = 'FT')`);
+  return rows.map(r => ({
+    fixture: { id: Number(r.fixture_id), date: new Date(r.match_date).toISOString(), referee: null },
+    league: { id: r.league_id, name: r.league || '', country: r.country || '', flag: r.flag || '' },
+    teams: { home: { id: r.home_team_id, name: r.home, logo: r.home_logo || null }, away: { id: r.away_team_id, name: r.away, logo: r.away_logo || null } },
+  })).filter(m => isAllowedMatch(m, ALLOWED_LEAGUE_IDS));
+}
+const goalFeed = createGoalFeed({ key: goalKey, loadFixtures: polymarketNow, Socket: WebSocket, log });
+global.goalByIds = ids => goalFeed.byIds(ids);
+export const goalStatus = () => goalFeed.status();
+export function goalReset() { _goalKeyAt = 0; goalFeed.stop(); global.liveAction?.clear(); global._emptyLiveStreak = 99; }   // schimbarea sursei: nimic din cea veche nu rămâne
+async function readLive() {
+  if (!await goalOn()) return fetchWithRetry('/fixtures?live=all');
+  goalFeed.work().catch(e => log(`GOAL: ${e.message}`));   // în fundal: o cerere lentă nu ține scannerul pe loc
+  return goalFeed.live();
+}
+// Media vine de pe canalul GOAL; meciurile fără șuturi și cornere acolo trec la MoviOdds, ca până acum.
+async function scanGoalStats() {
+  const actions = (global.liveAction ||= new Map());
+  for (const [id, a] of actions) if (Date.now() - a.at > 600_000) actions.delete(id);
+  apiEmpty.clear();
+  for (const id of Object.keys(liveCache)) {
+    const s = goalFeed.stats(id);
+    if (s) actions.set(Number(id), s); else apiEmpty.add(Number(id));
+  }
+  fillMissingStats(actions).catch(e => log(`fillMissingStats: ${e.message}`));
+}
 
 const LIVE_STATUS = new Set(['1H', '2H', 'HT', 'ET', 'BT', 'P', 'LIVE', 'INT']);
 const DONE_STATUS = new Set(['FT', 'AET', 'PEN']);
@@ -514,7 +564,7 @@ async function scanLive10s() {
   if (!FOOTBALL_KEY) return;
   _scanCounter++;
   try {
-    const rawAll = await fetchWithRetry('/fixtures?live=all').catch(e => { noteLiveFail(e.message); throw e; });
+    const rawAll = await readLive().catch(e => { noteLiveFail(e.message); throw e; });
     noteLiveOk();
     const raw = rawAll.filter(m => isAllowedMatch(m, ALLOWED_LEAGUE_IDS));
     log(`live10s: ${rawAll.length} din API → ${raw.length} după filtrare`);
@@ -987,8 +1037,8 @@ export async function setMoviodds(on) {
 
 async function fillMissingStats(actions) {
   if (!process.env.MOVIODDS_KEY || await moviSwitch()) return;
-  const t = Date.now();
-  let need = (global.lastLiveData?.matches || []).filter(m => needsBackup(m, actions.get(Number(m.fixture?.id)), apiEmpty.has(Number(m.fixture?.id)), t));
+  const t = Date.now(), last = goalOnNow() ? 55 : 70;   // cu GOAL API: până la minutul 55, limita botului (Vlad, 28.12.2026)
+  let need = (global.lastLiveData?.matches || []).filter(m => needsBackup(m, actions.get(Number(m.fixture?.id)), apiEmpty.has(Number(m.fixture?.id)), t) && m.fixture.status.elapsed <= last);
   if (!need.length) return;
   const linked = new Set((await query('SELECT fixture_id FROM polymarket_links WHERE fixture_id = ANY($1::bigint[])',
     [need.map(m => m.fixture.id)])).rows.map(r => Number(r.fixture_id)));
@@ -1117,28 +1167,29 @@ export function startScanner() {
 
   // Cât API-Football e oprit din admin, scannerul stă (nu adună erori la 2 s)
   // max = câte treceri pot fi în lucru odată: când serverul e încet, trecerile nu se mai adună una peste alta.
-  function runIfActive(fn, name, max = 1) {
+  // Cu GOAL API pornit merg doar citirea live și media, din sursa aceea.
+  function runIfActive(fn, name, max = 1, onGoal = null) {
     let active = 0;
     return async function() {
       if (active >= max) return;
       active++;
-      try { if (!await apiOff()) await fn(); } catch (e) { console.error(`[scanner/${name}]`, e.message); }
+      try { if (!await apiOff()) await fn(); else if (goalOnNow() && onGoal) await onGoal(); } catch (e) { console.error(`[scanner/${name}]`, e.message); }
       finally { active--; }
     };
   }
 
   // Rulare imediată la startup
-  runIfActive(scanLive10s, 'live10s')();
-  runIfActive(scanPreMatch, 'preMatch')();
+  runIfActive(scanLive10s, 'live10s', 1, scanLive10s)();
+  runIfActive(scanPreMatch, 'preMatch', 1, scanPreMatch)();
 
   // FIX 1: scanLive10s la 2s (paritate sub-FlashScore, ~5s la ei).
   //        Cost: 1 call/2s = 1800/h = 43.2k/zi pentru /live=all.
   // FIX 2: scanLiveStats la 10s (statistici xG/pose/SOT mai proaspete).
   //        Cost: ~20 meciuri × 6 calls/min × 60 min × 24h ≈ 173k/zi.
   //        Total scanner ~216k/zi din 300k (72%) — sustenabil.
-  setInterval(runIfActive(scanLive10s,    'live10s', 3),  2_000);
-  setInterval(runIfActive(scanLiveStats,  'liveStats'),  10_000);
-  setInterval(runIfActive(scanPreMatch,   'preMatch'),  3_600_000);
+  setInterval(runIfActive(scanLive10s,    'live10s', 3, scanLive10s),  2_000);
+  setInterval(runIfActive(scanLiveStats,  'liveStats', 1, scanGoalStats),  10_000);
+  setInterval(runIfActive(scanPreMatch,   'preMatch', 1, scanPreMatch),  3_600_000);
 
   console.log('[scanner] Started — live/10s, stats/60s, prematch/1h');
 }

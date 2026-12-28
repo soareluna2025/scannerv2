@@ -13,6 +13,7 @@ export function planExpired() {
 }
 export function reasonOf(msg) {
   const s = String(msg || '');
+  if (/^GOAL API/.test(s)) return s;
   if (/oprit din admin/i.test(s)) return 'API-Football e oprit din admin';
   if (planExpired()) return 'Abonament API-Football expirat';
   if (/request limit for the day|"requests"/i.test(s)) return 'Limita de cereri pe azi e atinsă';

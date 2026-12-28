@@ -1,7 +1,11 @@
 import { calcPoisson6x6, parseOddsItem, calcEV } from './calc-utils.js';
 import { predictAllMarkets } from './ml-predict.js';
 import { query } from './db.js';
-import { fetchApiFootball } from './utils/fetch-api.js';
+import { fetchApiFootball as fetchReal } from './utils/fetch-api.js';
+import { goalOnNow } from './utils/api-switch.js';
+
+// GOAL API pornit: pagina meciului se face din baza noastră și din scanarea live; restul lipsește, nu dă eroare.
+const fetchApiFootball = url => (goalOnNow() ? Promise.resolve({ json: async () => ({ response: [] }) }) : fetchReal(url));
 
 const matchCache = new Map();
 // Pauza (HT) și întreruperile sunt tot LIVE. Până la 25.12.2026 lipseau: meciul la pauză rămânea 10 minute în cache.
@@ -366,9 +370,9 @@ export default async function handler(req, res) {
       getCoachesFromDB(id),
     ]);
 
-    const needH2H   = dbH2H.rows.length   < 3;
-    const needHForm = sbHForm.length      < 3;
-    const needAForm = sbAForm.length      < 3;
+    const needH2H   = !goalOnNow() && dbH2H.rows.length   < 3;
+    const needHForm = !goalOnNow() && sbHForm.length      < 3;
+    const needAForm = !goalOnNow() && sbAForm.length      < 3;
     const needOdds  = dbOddsRows.rows.length === 0;
     // Meci FT/AET/PEN deja colectat de collect-finished → folosim DB, NU mai
     // lovim /fixtures/players (economie call API). player_stats e populată doar
@@ -439,7 +443,7 @@ export default async function handler(req, res) {
     }
     const lineups = dLineups.response || [];
     const players = useDbPlayers ? [] : (dPlayers.response || []);
-    const events  = dEvents.response  || [];
+    const events  = (goalOnNow() && liveNow(id)?.events) || dEvents.response || [];
 
     // FIX gold: salvează formațiile (4-3-3 etc.) în fixtures_history din lineups-ul
     // DEJA cerut. Doar salvare (UPDATE dacă rândul există); nimic nu intră în model.
@@ -577,8 +581,8 @@ export default async function handler(req, res) {
     const evData        = calcEV(poissonResult, oddsRaw);
     const enrich        = { ...poissonResult, ...evData };
 
-    // Fire-and-forget prediction save
-    if (fixture) {
+    // Fire-and-forget prediction save (cu GOAL API meciul e reconstruit din bază, fără ligă: salvează doar enrich.js)
+    if (fixture && !goalOnNow()) {
       query(
         `INSERT INTO predictions (fixture_id, home_team, away_team, league_name, league_id, match_date,
           lambda_home, lambda_away, lambda_total, over15_prob, over25_prob, gg_prob,
