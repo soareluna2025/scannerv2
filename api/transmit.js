@@ -44,6 +44,7 @@ const transmitter = createTransmitter({
 });
 
 export function startTransmitter() {
+  global.botPriority = () => transmitter.priority();   // cine are întâietate la locurile de pe canalul GOAL (scanner.js)
   global.onLiveData = (matches, readAt) => transmitter.onLive(matches, readAt);
   transmitter.sync();
   setInterval(() => transmitter.sync(), 10_000);

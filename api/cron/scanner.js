@@ -56,7 +56,8 @@ const toMatch = r => ({
 const polymarketBetween = async (from, to) => (await query(`${OURS_SQL} AND f.match_date BETWEEN NOW() - $1::interval AND NOW() + $2::interval ORDER BY f.match_date`, [from, to]))
   .rows.map(toMatch).filter(m => isAllowedMatch(m, ALLOWED_LEAGUE_IDS));
 const poly = createPolyScores({ Socket: WebSocket, log });
-const goalFeed = createGoalFeed({ key: goalKey, loadFixtures: () => polymarketBetween('3 hours 30 minutes', '10 minutes'), Socket: WebSocket, log, poly });
+const goalFeed = createGoalFeed({ key: goalKey, loadFixtures: () => polymarketBetween('3 hours 30 minutes', '10 minutes'), Socket: WebSocket, log, poly,
+  priority: () => global.botPriority?.() || null });   // Alese și meciul cu pariu (api/transmit.js)
 // Pentru bot: întâi ce știe canalul, apoi finalurile deja salvate în bază.
 global.goalByIds = async ids => {
   const out = goalFeed.byIds(ids), have = new Set(out.map(m => Number(m.fixture.id))), rest = ids.map(Number).filter(id => !have.has(id));

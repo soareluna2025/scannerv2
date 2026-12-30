@@ -13,7 +13,7 @@ const rest = (id, home, away, h, a, min, t, period = 'FIRST_HALF') => ({ id, hom
 const push = (id, h, a, min, t, x = {}) => ({ id, clock: { minute: String(min), elapsed: min, extra: null, period: 'FIRST_HALF', updatedAt: iso(t) }, match_hometeam_score: String(h), match_awayteam_score: String(a), goalscorer: [], cards: [], statistics: [], ...x });
 const STATS = [{ type: 'Corners', home: '1', away: '0' }, { type: 'On Target', home: '2', away: '0' }, { type: 'Off Target', home: '1', away: '0' }];
 
-function rig(fixtures, { slots = 25, left = 995 } = {}) {
+function rig(fixtures, { slots = 25, left = 995, priority } = {}) {
   const r = { t: T0, list: [], calls: [], sockets: [], left, one: {}, fail: null };
   class Socket extends EventEmitter {
     constructor(url, o) { super(); r.auth = o?.headers?.Authorization; this.sent = []; r.sockets.push(this); queueMicrotask(() => this.emit('open')); }
@@ -21,7 +21,7 @@ function rig(fixtures, { slots = 25, left = 995 } = {}) {
     msg(m) { this.emit('message', JSON.stringify(m)); }
     close() { this.closed = true; this.emit('close'); }
   }
-  r.feed = createGoalFeed({ key: () => 'k', loadFixtures: async () => fixtures, Socket, now: () => r.t,
+  r.feed = createGoalFeed({ key: () => 'k', loadFixtures: async () => fixtures, Socket, now: () => r.t, priority,
     fetchFn: async url => { r.calls.push(url); if (r.fail) return new Response('{}', { status: r.fail }); r.left--;
       return new Response(JSON.stringify({ data: url.endsWith('/live') ? r.list : r.one[url.split('/').pop()] }), { headers: { 'x-ratelimit-remaining': String(r.left), 'x-ratelimit-limit': '1000' } }); } });
   r.ws = () => r.sockets.at(-1);
@@ -105,6 +105,32 @@ test('peste 25 de meciuri: 0–0 stau pe canal, cele cu gol vechi eliberează lo
   r.ws().msg({ type: 'match_update', data: push(gone, 1, 0, 2, r.t + 1) }); await r.at(T0 + 3 * M); assert.ok(r.subs().includes(gone));   // gol proaspăt: rămâne (VAR)
   r.list = names.map((n, i) => rest('g' + i, n, 'Rival' + n, 'g' + i === gone ? 1 : 0, 0, 9, T0 + 9 * M)); await r.at(T0 + 9 * M);
   assert.ok(!r.subs().includes(gone)); assert.ok(r.subs().includes(rest3));
+});
+test('meciurile din Alese și cel cu pariu au loc pe canal; fără listă rămâne ordinea veche; nicio cerere în plus', async () => {
+  const names = ['Arsenal', 'Bologna', 'Cadiz', 'Dortmund'], who = { v: null }, g = i => 'g' + i;
+  const r = rig(names.map((n, i) => ours(i + 1, n, 'Rival' + n)), { slots: 2, priority: () => { if (who.v === 'cade') throw new Error('baza'); return who.v; } });
+  const list = (min, goals = {}) => names.map((n, i) => rest(g(i), n, 'Rival' + n, goals[i] || 0, 0, min, T0 + min * M));
+  r.list = list(1); await r.at(T0 + M); await r.at(T0 + M + 2000);
+  const before = r.subs(), out = [0, 1, 2, 3].filter(i => !before.includes(g(i))), calls = r.calls.length;
+  assert.equal(before.length, 2);
+  who.v = 'cade'; await r.at(r.t + 2000); assert.deepEqual(r.subs(), before);                     // lista nu se citește: nimeni nu e mutat
+  who.v = { chosen: new Set([out[0] + 1]), held: new Set() }; await r.at(r.t + 2000);             // tocmai ales: loc la următoarea trecere
+  assert.ok(r.subs().includes(g(out[0]))); assert.equal(r.subs().length, 2); assert.equal(r.calls.length, calls);
+  who.v = null; const now2 = r.subs(); await r.at(r.t + 2000); assert.deepEqual(r.subs(), now2);
+  // Ales cu gol vechi: nu mai are întâietate. Cu pariu: are loc oricum.
+  const bet = out[1], old = out[0]; r.list = list(3, { [bet]: 1, [old]: 1 }); await r.at(T0 + 4 * M);
+  who.v = { chosen: new Set([old + 1]), held: new Set([bet + 1]) }; r.list = list(12, { [bet]: 1, [old]: 1 }); await r.at(T0 + 12 * M);
+  assert.ok(r.subs().includes(g(bet))); assert.ok(!r.subs().includes(g(old))); assert.equal(r.subs().length, 2);
+});
+test('loc refuzat: meciul ales reîncearcă după un minut, celelalte după zece', async () => {
+  for (const [chosen, back] of [[true, true], [false, false]]) {
+    const r = rig([ours(1, 'Woking', 'Yeovil Town')], { priority: () => ({ chosen: new Set(chosen ? [1] : []), held: new Set() }) });
+    r.list = [rest('a', 'Woking', 'Yeovil', 0, 0, 3, T0 + 3 * M)]; await r.at(T0 + 3 * M); await r.at(T0 + 3 * M + 2000);
+    r.ws().msg({ type: 'subscribe_response', success: false, data: { matchId: 'a' } });
+    const asked = () => r.ws().sent.filter(m => m.type === 'subscribe').length, n = asked();
+    await r.at(r.t + 30_000); assert.equal(asked(), n); await r.at(r.t + 40_000); await r.at(r.t + 2000);
+    assert.equal(r.sockets.reduce((t, s) => t + s.sent.filter(m => m.type === 'subscribe').length, 0) > n, back);
+  }
 });
 test('finalul: apare o dată, rămâne pentru bot; „final” la minutul 30 nu e crezut', async () => {
   const r = rig([ours(1, 'Woking', 'Yeovil Town')]);

@@ -11,6 +11,7 @@ function rig(status) {
   const data = { ...fromPick(pick), updated_at_utc: '2026-12-27T13:00:00.000Z' };
   const row = s.row = { fixture_id: 7, state: 'active', data, data_hash: hashOf(data), sent_hash: null, sent_at: null, checked_at: new Date(clock) };
   const query = async (sql, p = []) => {
+    if (s.down) throw new Error('baza');
     if (/^SELECT fixture_id, data, checked_at/.test(sql)) return { rows: [structuredClone(row)] };
     if (/^SELECT fixture_id, data, data_hash/.test(sql)) return { rows: row.sent_hash === row.data_hash ? [] : [structuredClone(row)] };
     if (/SET data=\$2, data_hash/.test(sql)) Object.assign(row, { data: JSON.parse(p[1]), data_hash: p[2] });
@@ -43,4 +44,11 @@ test('prima trimitere are deja legatura', async () => {
   const s = rig('1H'); s.slugs.set(7, 'x-2026-12-27');
   await s.beat();
   assert.equal(s.posts[0].polymarket_slug, 'x-2026-12-27');
+});
+test('canalul GOAL afla ce e in Alese; baza cade = null, nu o lista veche', async () => {
+  const s = rig('1H');
+  assert.equal(s.tr.priority().chosen, null);
+  await s.beat(); assert.deepEqual([...s.tr.priority().chosen], [7]);
+  s.down = true; await s.beat(); assert.equal(s.tr.priority().chosen, null);
+  s.down = false; await s.beat(); assert.deepEqual([...s.tr.priority().chosen], [7]);
 });

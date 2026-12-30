@@ -56,7 +56,8 @@ export function toEvents(st, homeId, awayId) {
 }
 
 // loadFixtures = meciurile noastre de pe Polymarket care se pot juca acum; Socket = clasa din pachetul „ws”.
-export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now = Date.now, log = () => {}, poly = null, base = BASE, socketUrl = SOCKET }) {
+// priority() = { chosen, held }: codurile meciurilor din Alese și ale celor cu pariu; null = lista nu se poate citi acum.
+export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now = Date.now, log = () => {}, poly = null, priority = () => null, base = BASE, socketUrl = SOCKET }) {
   let ours = [], oursAt = -Infinity, listAt = -Infinity, okAt = 0, busy = false, error = null, unfound = [];
   let left = null, limit = null, resetAt = 0;
   let ws = null, ready = false, chError = null, max = 25, wsTry = 0, wsNext = 0, heard = 0;
@@ -116,11 +117,14 @@ export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now
     for (const x of list) { const g = byGoal.get(String(x.id)); if (g) apply(g, x, false); }
   }
 
-  // Cine stă pe canal: întâi 0–0 și golurile proaspete (VAR), apoi restul. Cât e loc, nimeni nu e scos.
+  // Cine stă pe canal: pariul botului, apoi 0–0 și golurile proaspete (VAR) din Alese, apoi celelalte la fel, apoi restul. Cât e loc, nimeni nu e scos.
+  // Fără loc pe canal nu se știu cartonașele, deci meciul nu poate ajunge la bot. Lista Alese nu se citește = ordinea fără ea.
+  const first = () => { try { return priority() || {}; } catch { return {}; } };
   function wanted() {
-    const rank = g => (scoreOf(g).home + scoreOf(g).away === 0 || now() - g.goalAt < VAR_MS ? 0 : 1);
-    return [...games.values()].filter(g => playing(g) && !(denied.get(g.goalId) > now()))
-      .sort((a, b) => rank(a) - rank(b) || subs.has(b.goalId) - subs.has(a.goalId) || (a.st.elapsed ?? 0) - (b.st.elapsed ?? 0)).slice(0, max);
+    const { chosen, held } = first(), id = g => Number(g.f.fixture.id);
+    const rank = new Map([...games.values()].filter(g => playing(g) && !(denied.get(g.goalId) > now())).map(g => [g,
+      held?.has(id(g)) ? 0 : !(scoreOf(g).home + scoreOf(g).away === 0 || now() - g.goalAt < VAR_MS) ? 3 : chosen?.has(id(g)) ? 1 : 2]));
+    return [...rank.keys()].sort((a, b) => rank.get(a) - rank.get(b) || subs.has(b.goalId) - subs.has(a.goalId) || (a.st.elapsed ?? 0) - (b.st.elapsed ?? 0)).slice(0, max);
   }
   const send = o => { try { ws.send(JSON.stringify(o)); } catch { /* închiderea canalului tratează */ } };
   function channel() {
@@ -143,7 +147,10 @@ export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now
       let m; try { m = JSON.parse(String(raw)); } catch { return; }
       if (m.type === 'auth_success') { ready = true; chError = null; wsTry = 0; heard = now(); if (m.data?.maxSubscriptions > 0) max = m.data.maxSubscriptions; log(`GOAL: canal deschis, ${max} locuri`); return channel(); }
       if (m.type === 'match_update') { const g = byGoal.get(String(m.data?.id)); if (g) apply(g, m.data, true); return; }
-      if (m.type === 'subscribe_response' && m.success === false) { const id = String(m.data?.matchId ?? ''); subs.delete(id); denied.set(id, now() + 10 * MIN); return; }
+      if (m.type === 'subscribe_response' && m.success === false) { const id = String(m.data?.matchId ?? ''); subs.delete(id);
+        const fid = Number(byGoal.get(id)?.f.fixture.id), { chosen, held } = first();
+        denied.set(id, now() + (chosen?.has(fid) || held?.has(fid) ? 1 : 10) * MIN); return;   // locul abia eliberat poate fi încă ocupat la ei: cele alese reîncearcă repede
+      }
       if (m.type === 'error') { chError = m.error?.code || 'eroare'; log(`GOAL canal: ${m.error?.code || 'eroare'}`); if (!ready || m.error?.category === 'authentication') { wsNext = now() + 5 * MIN; shut(); } }
     });
     s.on('error', e => { if (ws === s) chError = String(e?.message || 'eroare').slice(0, 80); });

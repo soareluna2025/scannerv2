@@ -189,7 +189,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
   // held = meciul cu pariu sau ordin: sta separat (primul ecran al botului) si nu se numara intre cele trei.
   let rules = { minute: null, buy: null, entry: null, held: [] };
   let helloAt = 0;   // ultima lista goala trimisa
-  let tracked = new Map();   // id meci activ -> ultima semnatura vazuta in fluxul live
+  let tracked = new Map(), listOk = false;   // id meci activ -> ultima semnatura vazuta in fluxul live; listOk = Alese s-a citit din baza
 
   const ensureTable = () => (ready ||= (async () => {
     await query(TABLE_SQL);
@@ -484,6 +484,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     const rows = (await query("SELECT fixture_id, data, checked_at, sent_hash, sent_at, bot, attempted FROM transmit_matches WHERE state='active' AND kickoff > now() - interval '7 days'")).rows;
     tracked = new Map(rows.filter(r => !TERMINAL.has(r.data.status_short))
       .map(r => [Number(r.fixture_id), tracked.get(Number(r.fixture_id))]));
+    listOk = true;
     for (const id of confirmed.keys()) if (!tracked.has(id)) confirmed.delete(id);
     await addSlugs(rows);
     await addLogos(rows);
@@ -610,7 +611,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
       try {
         await ensureTable();
         do { again = false; await timed('stare', refresh); await timed('trimitere', push); } while (again);
-      } catch (e) { console.error('[transmit]', e.message); }
+      } catch (e) { listOk = false; console.error('[transmit]', e.message); }
       finally { running = null; }
     })();
     return running;
@@ -657,5 +658,8 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     return changed;
   }
 
-  return { add, addLive, remove, withdraw, clear, list, sync, onLive, rotate, getAuto, setAuto, getFilter, setFilter, rules: () => ({ ...rules, nextIn: Math.max(0, nextAt - now()) }), configured: () => !!config() };
+  // Pentru canalul GOAL: meciurile din Alese (null = nu se pot citi acum) si cele cu pariu sau ordin.
+  const priority = () => ({ chosen: listOk ? new Set(tracked.keys()) : null, held: new Set([...rules.held, ...[...held].filter(([, until]) => until > now()).map(([id]) => id)]) });
+
+  return { priority, add, addLive, remove, withdraw, clear, list, sync, onLive, rotate, getAuto, setAuto, getFilter, setFilter, rules: () => ({ ...rules, nextIn: Math.max(0, nextAt - now()) }), configured: () => !!config() };
 }
