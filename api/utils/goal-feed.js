@@ -86,7 +86,8 @@ export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now
     if (old && (st.clockAt < old.clockAt)) return;                        // citire mai veche decât ce avem
     if (st.period === 'FINISHED' && !((old?.elapsed ?? st.elapsed) >= 85)) return;   // „final” trimis din greșeală în timpul meciului
     if (Number.isNaN(st.clockAt) && old) st.clockAt = old.clockAt;
-    for (const k of ['cards', 'goals', 'stats']) if (!st[k] || (k === 'stats' && !st[k].length)) st[k] = old?.[k] ?? null;   // lista nu le are: rămân cele de pe canal
+    for (const k of ['cards', 'goals']) if (!st[k]) st[k] = old?.[k] ?? null;   // lista nu le are: rămân cele de pe canal
+    if (!st.stats?.length || !readStats(st.stats, st.elapsed)) st.stats = old?.stats ?? null; // nu înlocuim statistici complete cu un payload incomplet
     if (x.statistics?.length) g.statsAt = now();
     if (old && old.home + old.away !== st.home + st.away) { g.goalAt = now(); g.rise = st.home + st.away > old.home + old.away; }
     if (st.period === 'FINISHED') { g.finalAt = now(); g.after = old?.period; if (st.elapsed === null) st.elapsed = old?.elapsed ?? 90; }
@@ -109,7 +110,7 @@ export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now
     for (const [f, id] of picks) {
       // Același meci GOAL cerut de două meciuri ale noastre = nesigur, nu legăm niciunul.
       if (byGoal.has(id) || [...picks.values()].filter(v => v === id).length > 1) { unfound.push(f); continue; }
-      const g = { f, goalId: id, st: null, at: 0, statsAt: 0, goalAt: 0, gone: 0, asked: 0, askAt: 0, linkedAt: now(), statsAsked: false };
+      const g = { f, goalId: id, st: null, at: 0, statsAt: 0, goalAt: 0, gone: 0, asked: 0, askAt: 0, linkedAt: now(), statsAsked: false, statsAskAt: 0 };
       games.set(f.fixture.id, g); byGoal.set(id, g);
       log(`GOAL: ${f.teams.home.name} - ${f.teams.away.name} legat`);
     }
@@ -164,10 +165,12 @@ export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now
   // O singură cerere pe meci, doar dacă după 20 de secunde tot nu avem cifre.
   async function askStats() {
     for (const g of games.values()) {
-      if (g.statsAsked || !playing(g) || !fresh(g) || g.st.stats?.length || !(g.st.elapsed >= 5) || now() - g.linkedAt < 20_000) continue;
-      g.statsAsked = true;
+      if (g.statsAsked || !playing(g) || !fresh(g) || readStats(g.st.stats, g.st.elapsed) || !(g.st.elapsed >= 5) || now() - g.linkedAt < 20_000 || now() < g.statsAskAt) continue;
+      g.statsAskAt = now() + 60_000; // eroare sau răspuns incomplet: reîncercăm după 60s, fără buclă de cereri
       const d = await get(`/fixtures/${encodeURIComponent(g.goalId)}/statistics`), list = d?.match?.fullTime;
-      if (Array.isArray(list) && list.length && !g.st.stats?.length) { g.st.stats = list; g.statsAt = now(); }
+      if (Array.isArray(list) && list.length && !readStats(g.st.stats, g.st.elapsed) && readStats(list, g.st.elapsed)) {
+        g.st.stats = list; g.statsAt = now(); g.statsAsked = true;
+      }
       return;
     }
   }
