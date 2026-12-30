@@ -5,7 +5,15 @@ var SENT={},LIST=[],CONF=true,AUTO=false,busy=0;
 var MIN=2.9,NOCUP=false,NORISK=false,LAST=null,NEXT=0;   // filtrele din Toate + minutul din bot + când se refac primele trei
 var TAB='all',PG=false,DONE=false,OPEN={},TOAST=null;
 var STT={scheduled:'programat',live:'LIVE',half_time:'pauză',finished:'terminat',interrupted:'întrerupt',postponed:'amânat',cancelled:'anulat'};
-var WHY={pret:'peste BUY','fara medie':'fără șuturi încă','fara piata':'fără piață Over 0.5','nu e pe Polymarket':'fără Polymarket','cartonase necunoscute':'cartonașe neștiute'};
+var WHY={pret:'peste BUY','fara medie':'fără șuturi încă','fara piata':'fără piață Over 0.5','nu e pe Polymarket':'fără Polymarket','cartonase necunoscute':'cartonașe neștiute','pret necunoscut':'preț necunoscut',minut:'peste minutul din bot'};
+// De ce nu e la bot, pe scurt. lost = [media lui, media ultimului intrat].
+function why(m){
+  var c=function(v){return Number(v).toFixed(2).replace('.',',');};
+  if(m.pulled)return 'retras de tine';
+  if(WHY[m.why])return WHY[m.why];
+  if(m.lost)return m.lost[0]===m.lost[1]?'medie egală, λ mai mic':'locuri ocupate: '+c(m.lost[0])+' sub '+c(m.lost[1]);
+  return m.place?'locul '+m.place:'se verifică';
+}
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v);}catch(e){return '';}}
 function say(t){try{alert(t);}catch(e){}}
 function isOpen(){var ov=document.getElementById('dp-overlay');return !!ov&&ov.classList.contains('open');}
@@ -77,7 +85,7 @@ function sendLive(fid){
   var m=ST.ms.filter(function(y){return y.fixture&&y.fixture.id===fid;})[0],t=m&&m.teams||{};
   if(!window.confirm((AUTO?'Trimit în Alese ':'Trimit la bot ')+(m?t.home.name+' – '+t.away.name:x?name(x):'meciul')+'?'+(AUTO?'\n\nAloha îl pune la bot dacă e între cele mai bune trei.':'')))return;
   run(function(){return api('POST','/api/transmit',{live_fixture_id:fid}).then(function(j){if(j&&!j.configured)say('Salvat, dar legătura cu botul nu e configurată.');return j;});}).then(function(j){
-    var y=SENT[fid];if(j&&AUTO&&y&&!y.bot)say('E în Alese. Acum nu intră la bot: '+(WHY[y.why]||(y.place?'e pe locul '+y.place:'Aloha îl verifică'))+'.');
+    var y=SENT[fid];if(j&&AUTO&&y&&!y.bot)say('E în Alese. Acum nu intră la bot: '+why(y)+'.');
   });
 }
 function lam(v){return Number(v)===2.75?'2,75':Number(v).toFixed(1).replace('.',',');}
@@ -159,7 +167,7 @@ function middle(m,mine){
   if(m.bot)return big('Retrage','','sendLive('+f+')','sent');
   if(!isLive(m))return note('Ales ✓','așteaptă startul');
   if(!AUTO)return big('Trimite','','sendLive('+f+')');
-  return note('Așteaptă',m.pulled?'retras de tine':WHY[m.why]||(m.place?'locul '+m.place:'se verifică'));
+  return note('Așteaptă',why(m));
 }
 function cardHtml(m,mine){
   var lv=isLive(m),end=isDone(m)&&!m.held,z=m.over&&m.status==='finished'&&!m.score.home&&!m.score.away,o={},st=STT[m.status]||m.status;

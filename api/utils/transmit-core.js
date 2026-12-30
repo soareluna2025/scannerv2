@@ -332,7 +332,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
   // O trecere pe minut: cartonasele verzi din PolyMarket (toate meciurile, doar de vazut) si ce sta la bot (doar din Alese).
   const held = new Map(), pulled = new Map();   // pulled = retras de Vlad: media de atunci; Aloha il ia din nou abia cand media creste peste ea
   const isHeld = id => held.has(id) || rules.held.includes(id);
-  let seen = { place: new Map(), why: new Map() }, rotating = false, nextAt = 0;
+  let seen = { place: new Map(), why: new Map(), lost: new Map() }, rotating = false, nextAt = 0;
   async function rotate() {
     if (rotating) return null;
     rotating = true;
@@ -352,7 +352,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
       const found = await rankLive(live.filter(m => lam.has(Number(m.fixture.id)) && !isHeld(Number(m.fixture.id))), slugs, playReason, async id => lam.get(id), Infinity, why);
       for (const id of pricedAt.keys()) if (!ids.includes(id)) pricedAt.delete(id);
       const good = withPrice(found, new Set(rows.filter(r => r.bot ?? r.attempted).map(r => r.id)), why), ranked = good.map(g => g.id);
-      seen = { place: new Map(ranked.map((id, i) => [id, i + 1])), why };
+      seen = { place: new Map(ranked.map((id, i) => [id, i + 1])), why, lost: new Map() };
       for (const m of live) { const id = Number(m.fixture.id); if (pulled.has(id) && averageOf(m, t) > pulled.get(id)) pulled.delete(id); }
       const top = auto ? ranked.filter(id => !pulled.has(id)).slice(0, TOP_COUNT) : [], playing = new Set(ids);
       const added = [], removed = [];
@@ -367,10 +367,29 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
         removed.push(r.id);
       }
       await mark(removed, false); await mark(added, true);
+      const last = good.find(g => g.id === top.at(-1));   // ultimul intrat: cu el se compara cele ramase pe dinafara
+      if (auto) for (const g of good) if (!top.includes(g.id) && !pulled.has(g.id)) seen.lost.set(g.id, [g.average, last.average]);
+      if (all.length) logOut(rows.filter(r => !top.includes(r.id) && !isHeld(r.id) && (!(r.bot ?? r.attempted) || removed.includes(r.id))), all, auto);
       if (added.length || removed.length) { console.log(`[transmit] la bot: intra ${added.join(', ') || '-'} | ies ${removed.join(', ') || '-'}`); sync(); }
       return { top, added, removed };
     } catch (e) { console.error('[transmit] primele trei:', e.message); return null; }
     finally { rotating = false; }
+  }
+  // De ce nu e la bot fiecare meci live din Alese. Un rand in jurnal doar cand motivul se schimba.
+  const SAY = { pret: 'pretul e peste BUY', minut: 'a trecut de minutul din bot', 'fara medie': 'fara medie: nu are inca suturi si cornere' };
+  let logged = new Map();   // id -> ultimul motiv scris
+  function logOut(rows, all, auto) {
+    const next = new Map();
+    for (const r of rows) {
+      const m = all.find(x => Number(x.fixture?.id) === r.id), lost = seen.lost.get(r.id);
+      if (!m && !LIVE.has(r.data.status)) continue;   // inca neinceput
+      const no = !m ? 'nu apare acum in scorurile live' : !nilNil(m) ? 'nu e 0-0 in joc' : seen.why.get(r.id) || (!auto ? 'manual: netrimis' : pulled.has(r.id) ? 'retras de Vlad' : lost ? 'locuri ocupate' : 'se verifica');
+      next.set(r.id, no);
+      if (logged.get(r.id) === no) continue;
+      const how = !lost ? '' : lost[0] === lost[1] ? `: medie egala (${lost[0]}), a pierdut la lambda` : `: a pierdut la medie (${lost[0]}, ultimul intrat ${lost[1]})`;
+      console.log(`[transmit] ${r.data.home_team.name} - ${r.data.away_team.name} (${r.id}) nu e la bot: ${SAY[no] || no}${no === 'locuri ocupate' ? how : ''}`);
+    }
+    logged = next;
   }
   const mark = async (list, on) => {
     if (!list.length) return;
@@ -442,7 +461,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
       home_logo: x.data.home_team.logo ?? null, away_logo: x.data.away_team.logo ?? null,
       over: TERMINAL.has(x.data.status_short), hidden: x.hidden === true,
       bot: x.state === 'active' && (x.bot ?? x.attempted) === true,   // e (sau pleaca acum) la bot; altfel e doar ales
-      place: seen.place.get(Number(x.fixture_id)) ?? null, why: seen.why.get(Number(x.fixture_id)) ?? null, held: isHeld(Number(x.fixture_id)), pulled: pulled.has(Number(x.fixture_id)),
+      place: seen.place.get(Number(x.fixture_id)) ?? null, why: seen.why.get(Number(x.fixture_id)) ?? null, lost: seen.lost.get(Number(x.fixture_id)) ?? null, held: isHeld(Number(x.fixture_id)), pulled: pulled.has(Number(x.fixture_id)),
       red: (x.data.cards?.home_red || 0) + (x.data.cards?.away_red || 0) > 0,
       sync: x.state === 'removing' ? 'removing' : (x.bot ?? x.attempted) !== true ? 'waiting' : (x.sent_hash && x.sent_hash === x.data_hash ? 'sent' : (x.last_error ? 'error' : 'pending')),
       sent_at: x.sent_at, error: x.last_error,

@@ -62,6 +62,30 @@ test('o singura cerere cazuta nu inseamna sursa cazuta', async () => {
   s.price[1] = 'cazut'; assert.deepEqual(await s.turn(), [2, 3, 4]);
 });
 
+test('motivul fiecarui meci live din Alese: in jurnal cu numele lui, doar cand se schimba, si pe cartonas', async () => {
+  const s = rig(['Arsenal', 'Burnley', 'Cardiff', 'Derby', 'Everton', 'Fulham']), out = () => s.fresh.filter(l => /nu e la bot/.test(l)).join('\n');
+  s.src[5] = 'goal-api-no-cards'; s.avg[6] = null;
+  assert.deepEqual(await s.turn(), [1, 2, 3]);
+  assert.match(out(), /Derby - Rival4 \(4\) nu e la bot: locuri ocupate: a pierdut la medie \(0\.46, ultimul intrat 0\.47\)/);
+  assert.match(out(), /Everton - Rival5 \(5\) nu e la bot: cartonase necunoscute/); assert.match(out(), /Fulham - Rival6 \(6\) nu e la bot: fara medie/);
+  assert.equal(out().split('\n').length, 3);
+  await s.turn(); assert.equal(out(), '');                                                        // neschimbat = nimic nou in jurnal
+  s.avg[4] = 0.2; await s.turn(); assert.equal(out(), '');
+  s.src[5] = undefined; s.avg[5] = 0.9; s.price[4] = null;
+  assert.deepEqual(await s.turn(), [1, 2, 5]);
+  assert.match(out(), /Cardiff .* nu e la bot: locuri ocupate: a pierdut la medie \(0\.47, ultimul intrat 0\.48\)/); assert.match(out(), /Derby .* pret necunoscut/); assert.equal(out().split('\n').length, 2);
+  assert.deepEqual((await s.why(3)).lost, [0.47, 0.48]); assert.equal((await s.why(1)).lost, null);
+  s.goals[4] = 1; await s.turn(); assert.match(out(), /Derby .* nu e 0-0 in joc/);
+  await s.tr.withdraw(1); await s.turn(); assert.match(out(), /Arsenal .* retras de Vlad/);
+  s.auto = false; await s.turn(); assert.match(out(), /Arsenal .* manual: netrimis/);
+});
+test('pretul peste BUY apare ca motiv; meciul cu pariu nu apare', async () => {
+  const s = rig(['Arsenal', 'Burnley', 'Cardiff'], { entry: 88 }); s.held = [3]; s.price[2] = 91;
+  s.auto = false; await s.turn(); s.auto = true; await s.turn();                             // prima trecere: botul isi spune setarile
+  assert.deepEqual(s.rows.map(r => r.bot), [true, false, false]);
+  assert.ok(s.logs.some(l => /Burnley - Rival2 \(2\) nu e la bot: pretul e peste BUY/.test(l))); assert.equal((await s.why(2)).why, 'pret'); s.fresh = []; await s.turn(); assert.ok(!s.fresh.some(l => /Cardiff.*nu e la bot/.test(l)));
+});
+
 let net, slug = 'epl-bur-lin-2026-12-29';
 mock.module('../api/db.js', { namedExports: { query: async () => ({ rows: [{ slug }] }) } });
 globalThis.fetch = async url => net(String(url));
