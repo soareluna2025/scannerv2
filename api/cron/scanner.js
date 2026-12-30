@@ -965,7 +965,7 @@ async function scanLive10s() {
         // + extra (45+3→45+4) și NGP (treaptă de 2 puncte, ca să nu inundăm clienții).
         const snap = [m.goals?.home, m.goals?.away,
                       m.fixture?.status?.elapsed, m.fixture?.status?.extra, m.fixture?.status?.short,
-                      typeof m._ng === 'number' ? Math.round(m._ng / 2) : '', m._act?.points, m._top].join('|');
+                      typeof m._ng === 'number' ? Math.round(m._ng / 2) : '', m._act?.points, m._act?.average, m._act?.source, m._top].join('|');
         if (_lastBroadcastSnap[fid] === snap) return false;
         _lastBroadcastSnap[fid] = snap;
         return true;
