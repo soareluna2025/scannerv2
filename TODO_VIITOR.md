@@ -1,6 +1,6 @@
 # TODO VIITOR — ce avem de făcut (AlohaScan + Aloha-Bot)
 
-> Ultima actualizare: 28.12.2026, 14:00. Pointer în `CLAUDE.md`.
+> Ultima actualizare: 31.12.2026, 01:30. Pointer în `CLAUDE.md`.
 > **Reguli (Vlad, 27.12.2026):** (1) la începutul fiecărei sesiuni Claude citește fișierul și îi amintește lui Vlad ce e scadent sau întârziat;
 > (2) ce propunem și rămâne de făcut se notează aici; (3) ce s-a făcut SE ȘTERGE de aici (istoricul rămâne în `SESSION_CONTEXT.txt`).
 > Nimic de aici nu intră în producție fără acordul lui Vlad.
@@ -9,6 +9,11 @@
 
 ## ⭐ ACUM — în ordinea datei
 
+- **PASUL 1 DIN 3 — de instalat de Vlad (31.12.2026):** cele 6 reparații sunt pe ramura `claude/reparatii-pas-1`, în ambele repo-uri. Se instalează după acordul lui, fără poziție deschisă.
+  După instalare, tot el: `scripts/fix-old-results.py` din aloha-bot (întâi doar arată; scrie numai cu `--aplica`).
+- **PASUL 2 (cerut de Vlad, neconstruit):** botul nu cumpără înainte de minutul 15 (slider în bot, implicit 15). Clasament după acțiunea din ultimele 10 minute jucate, fără minutele de pauză.
+  La egalitate, meciul mai nou, apoi λ. Cumpără doar dacă are de comparat cel puțin 2 meciuri. Meciurile sub minutul 15 nu ocupă loc la bot.
+- **PASUL 3 (cerut de Vlad, neconstruit):** trei pariuri simultane pe meciuri diferite, bani împărțiți egal, câteva minute între cumpărări. Dacă o treime e sub minimul Polymarket, trece la două pariuri, apoi la unul.
 - **28.12 — reînnoirea API-Football (Vlad):** din 27.12, 21:00 contul e pe planul Free. După reînnoire: MoviOdds pornit la loc din admin, apoi poze cu Live și Pre-meci (fără „0 analizate”).
 - **GOAL API, provizoriu până la reînnoirea API-Football (plan fix, Vlad, 28.12.2026), doar pentru meciurile Polymarket:**
   pasul 1 = GOAL + MoviOdds în AlohaScan și Pre-meci din baza noastră (pe `main` și pornit din 28.12, verificat pe National League și South: medii și scoruri bune);
