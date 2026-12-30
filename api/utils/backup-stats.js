@@ -12,10 +12,10 @@ export const LAST_MINUTE = 70;            // cerut de Vlad: dupa minutul 70 nici
 const PLAYING = new Set(['1H', 'HT', '2H']);
 const OTHER_TEAM = /\((w|women|r|res)\)|\b(women|ladies|reserves?|u ?-?\d{2}|esoccer)\b|\b(ii|b)$/i;
 
-// Meciul are nevoie de rezerva? Doar in joc, pana in minutul 70, 0-0 (dupa gol nu mai conteaza la Over 0.5) si fara statistici de la API-Football.
+// Meciul are nevoie de rezerva? Orice scor, in joc pana in minutul 70, fara statistici valide de la API-Football.
 export function needsBackup(m, read, apiEmpty, t) {
-  const st = m.fixture?.status || {}, g = m.goals || {};
-  if (!PLAYING.has(st.short) || !(st.elapsed >= 3 && st.elapsed <= LAST_MINUTE) || (g.home || 0) + (g.away || 0) > 0) return false;
+  const st = m.fixture?.status || {};
+  if (!PLAYING.has(st.short) || !(st.elapsed >= 3 && st.elapsed <= LAST_MINUTE)) return false;
   if (read && !read.source) return t - read.at > API_LATE_MS;
   return apiEmpty || !!read;
 }
