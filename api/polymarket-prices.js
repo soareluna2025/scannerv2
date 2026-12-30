@@ -9,7 +9,7 @@ import { overToken, fullMatchLine } from './utils/polymarket-over.js';
 //   g  = golurile cerute                    line = linia curenta ("1.5")      lc = cenți pe linia curenta (null = linia nu exista / nu are ask)
 const GAMMA = 'https://gamma-api.polymarket.com', CLOB = 'https://clob.polymarket.com';
 const linesCache = new Map();   // slug -> { lines: { "0.5": token, "1.5": token, ... }, at }   (15 min; gol 2 min)
-const priceCache = new Map();   // token -> { c, at }      (4 s)
+const priceCache = new Map();   // token -> { c, exact, failed, at }      (4 s); failed = Polymarket nu a raspuns, nu „fara oferta”
 // Conexiunile către Polymarket rămân deschise 30s (implicit 4s → un handshake TLS nou la fiecare pas de 5s din UI).
 let agent;
 function keepAliveAgent() {
@@ -26,7 +26,7 @@ const j = async (u) => { const dispatcher = keepAliveAgent(); const r = await fe
 async function ouTokens(slug) {
   const hit = linesCache.get(slug);
   if (hit && Date.now() - hit.at < (Object.keys(hit.lines).length ? 15 * 60e3 : 2 * 60e3)) return hit.lines;
-  const lines = {};
+  let lines = {}, failed = false;
   try {
     const ev = await j(`${GAMMA}/events?slug=${encodeURIComponent(slug + '-more-markets')}`);
     const markets = ev[0]?.markets || [];
@@ -41,28 +41,29 @@ async function ouTokens(slug) {
       const t = m && overToken(m);
       if (t) lines['0.5'] = t;
     }
-  } catch { /* ramane gol */ }
-  linesCache.set(slug, { lines, at: Date.now() });
+  } catch { failed = true; if (hit) lines = hit.lines; }   // pietele unui meci nu se schimba: raman cele stiute
+  linesCache.set(slug, { lines, failed, at: Date.now() });
   return lines;
 }
-// Piata Over 0.5 a meciului si pretul ei exact de cumparare, in centi (null = nu se stie acum).
+// Piata Over 0.5 a meciului si pretul ei exact de cumparare, in centi (null = nu se stie acum; failed = Polymarket nu a raspuns).
 export async function over05(fid) {
   const slug = (await query('SELECT slug FROM polymarket_links WHERE fixture_id=$1', [fid])).rows[0]?.slug;
   const token = slug && (await ouTokens(slug))['0.5'];
-  if (!token) return { market: false, cents: null };
+  if (!token) { const failed = !!slug && linesCache.get(slug)?.failed === true; return { market: failed, cents: null, failed }; }
   await askCents(token);
-  return { market: true, cents: priceCache.get(token)?.exact ?? null };
+  const p = priceCache.get(token);
+  return { market: true, cents: p?.exact ?? null, failed: p?.failed === true };
 }
 async function askCents(token) {
   const hit = priceCache.get(token);
   if (hit && Date.now() - hit.at < 4000) return hit.c;
-  let c = null, exact = null;
+  let c = null, exact = null, failed = false;
   try {
     const b = await j(`${CLOB}/book?token_id=${token}`);
     const asks = (b.asks || []).map(a => Number(a.price)).filter(Number.isFinite);
     if (asks.length) { exact = Math.round(Math.min(...asks) * 10000) / 100; c = Math.round(exact); }
-  } catch { /* ramane null */ }
-  priceCache.set(token, { c, exact, at: Date.now() });
+  } catch (e) { failed = e.message !== '404'; }   // 404 = piata nu are carte de ordine, deci e un raspuns
+  priceCache.set(token, { c, exact, failed, at: Date.now() });
   return c;
 }
 

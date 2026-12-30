@@ -37,6 +37,7 @@ export const FILTER_SQL = `ALTER TABLE transmit_settings ADD COLUMN IF NOT EXIST
 export const TOP_MIN_LAMBDA = 2.75, TOP_COUNT = 3;   // λ minim: doar pentru cartonasele verzi din PolyMarket
 const HELD_MS = 60_000;          // botul tocmai a refuzat scoaterea (pariu sau ordin); apoi ne spune el, in lista held
 export const ROTATE_MS = 60_000;
+const PRICE_KEEP_MS = 2 * ROTATE_MS - 5_000;   // un meci de la bot ramane cel mult 2 minute fara pret (a doua trecere la rand il scoate)
 const HARD = new Set(['nu e 0-0 in joc', 'minut', 'cartonas rosu']);   // dupa ele meciul nu mai are voie la bot
 const LOST_MS = 3 * 3600_000;    // meci live disparut din fluxul live: il lasam la bot cel mult atat de la start
 export const BOT_SQL = 'ALTER TABLE transmit_matches ADD COLUMN IF NOT EXISTS bot BOOLEAN';
@@ -166,7 +167,7 @@ export const hashOf = data => {
   return createHash('sha1').update(stable(rest)).digest('hex');
 };
 
-export function createTransmitter({ query, fetchFixtures, getLive, getAction = () => null, readPicks, readRiskLeagues, readCups = async () => [], readLambda = async () => null, priceOf = async () => ({ market: true, cents: null }), onTop = () => {}, onMinute = () => {}, onPolymarket = async () => false, readSlugs = async () => null, readLogos = async () => null, fetchFn = fetch, env = process.env, now = () => Date.now() }) {
+export function createTransmitter({ query, fetchFixtures, getLive, getAction = () => null, readPicks, readRiskLeagues, readCups = async () => [], readLambda = async () => null, priceOf = async () => ({ market: true, cents: null, failed: false }), onTop = () => {}, onMinute = () => {}, onPolymarket = async () => false, readSlugs = async () => null, readLogos = async () => null, fetchFn = fetch, env = process.env, now = () => Date.now() }) {
   // Siglele false de la API-Football („image not available”): id echipa -> sigla de la Polymarket, sau null = botul pune initialele.
   let logos = new Map(), logosAt = -Infinity;
   const withLogos = d => {
@@ -301,13 +302,31 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     good.sort((a, b) => b.average - a.average || (b.lambda ?? 0) - (a.lambda ?? 0));
     for (const g of good) {
       if (ranked.length === max) break;
-      const { market, cents } = await priceOf(g.id);
+      const { market, cents, failed } = await priceOf(g.id);
       if (!market) why.set(g.id, 'fara piata');
-      // Pretul necunoscut nu opreste: botul il verifica oricum pe al lui.
+      // Pretul necunoscut trece de aici: pentru bot hotaraste withPrice().
       else if (cents != null && rules.entry != null && cents > rules.entry) why.set(g.id, 'pret');
-      else ranked.push(g.id);
+      else ranked.push({ ...g, cents: cents ?? null, failed: failed === true });
     }
     return ranked;
+  }
+
+  // Meciul fara pret cunoscut nu ocupa loc la bot si revine singur cand apare pretul. Doua exceptii: unul deja la bot ramane pana la 2 minute,
+  // iar cand Polymarket nu raspunde pentru niciun meci, toate raman ca si cum pretul ar fi bun (botul il verifica oricum pe al lui).
+  const pricedAt = new Map();   // id -> ultima trecere cu pret cunoscut
+  let pricesDown = false;
+  function withPrice(list, atBot, why) {
+    const t = now(), down = list.length > 0 && list.every(g => g.cents == null && g.failed) && ![...why.values()].includes('pret');
+    if (down !== pricesDown && (down || list.length)) {
+      pricesDown = down;
+      console.log(down ? '[transmit] preturi: Polymarket nu raspunde pentru niciun meci, alegerea merge fara pret' : '[transmit] preturi: Polymarket raspunde din nou');
+    }
+    return list.filter(g => {
+      if (g.cents != null || down || !pricedAt.has(g.id)) pricedAt.set(g.id, t);
+      if (g.cents != null || down || (atBot.has(g.id) && t - pricedAt.get(g.id) < PRICE_KEEP_MS)) return true;
+      why.set(g.id, 'pret necunoscut');
+      return false;
+    });
   }
 
   // O trecere pe minut: cartonasele verzi din PolyMarket (toate meciurile, doar de vazut) si ce sta la bot (doar din Alese).
@@ -330,7 +349,9 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
       const rows = (await query("SELECT fixture_id, kickoff, data, bot, attempted FROM transmit_matches WHERE state='active' AND kickoff > now() - interval '7 days'")).rows
         .filter(r => !TERMINAL.has(r.data.status_short)).map(r => ({ ...r, id: Number(r.fixture_id) }));
       const lam = new Map(rows.map(r => [r.id, r.data.lambda_total ?? null])), why = new Map(), auto = await getAuto();
-      const ranked = await rankLive(live.filter(m => lam.has(Number(m.fixture.id)) && !isHeld(Number(m.fixture.id))), slugs, playReason, async id => lam.get(id), Infinity, why);
+      const found = await rankLive(live.filter(m => lam.has(Number(m.fixture.id)) && !isHeld(Number(m.fixture.id))), slugs, playReason, async id => lam.get(id), Infinity, why);
+      for (const id of pricedAt.keys()) if (!ids.includes(id)) pricedAt.delete(id);
+      const good = withPrice(found, new Set(rows.filter(r => r.bot ?? r.attempted).map(r => r.id)), why), ranked = good.map(g => g.id);
       seen = { place: new Map(ranked.map((id, i) => [id, i + 1])), why };
       for (const m of live) { const id = Number(m.fixture.id); if (pulled.has(id) && averageOf(m, t) > pulled.get(id)) pulled.delete(id); }
       const top = auto ? ranked.filter(id => !pulled.has(id)).slice(0, TOP_COUNT) : [], playing = new Set(ids);
@@ -361,7 +382,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     if (!live.length) return onTop([]);
     const f = await getFilter(), cups = f.noCups ? new Set(await readCups()) : null, risk = f.noRisk ? new Set(await readRiskLeagues()) : null;
     if ((cups && !cups.size) || (risk && !risk.size)) throw new Error('lista de cupe sau de risc 0-0 este goala');
-    onTop(await rankLive(live, slugs, (m, x) => topReason(m, { ...x, cups, risk }), readLambda, TOP_COUNT));
+    onTop((await rankLive(live, slugs, (m, x) => topReason(m, { ...x, cups, risk }), readLambda, TOP_COUNT)).map(g => g.id));
   }
 
   // „Retrage": pleaca doar de la bot, ramane in Alese. Selectia lui Vlad nu se pierde.
