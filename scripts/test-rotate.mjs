@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import { createTransmitter, fromPick } from '../api/utils/transmit-core.js';
 
 const KO = '2026-12-29T19:45:00Z', MIN = 60_000;
-// avg: id -> media ceruta; price: id -> centi, null (fara oferta), 'cazut' (Polymarket nu raspunde) sau 'fara' (fara piata)
+// pts: id -> puncte in ultimele 10 minute (null = fara statistici, 'aduna' = inca nu are 10 minute); age: minute jucate; price: id -> centi, null (fara oferta), 'cazut' (Polymarket nu raspunde) sau 'fara' (fara piata)
 function rig(names, { auto = true, entry = null } = {}) {
-  const s = { t: Date.parse('2026-12-29T20:06:00Z'), avg: {}, price: {}, src: {}, goals: {}, minute: 20, auto, gone: new Set(), logs: [] };
+  const s = { t: Date.parse('2026-12-29T20:06:00Z'), pts: {}, age: {}, price: {}, src: {}, goals: {}, minute: 20, auto, gone: new Set(), logs: [] };
   s.rows = names.map((home, i) => ({ fixture_id: i + 1, kickoff: KO, bot: false, attempted: false, data: fromPick({ fixture_id: i + 1, home, away: 'Rival' + (i + 1), kickoff: KO, lambda_total: 3 }) }));
-  for (const r of s.rows) { s.avg[r.fixture_id] = 0.5 - r.fixture_id / 100; s.price[r.fixture_id] = 85; }
+  for (const r of s.rows) { s.pts[r.fixture_id] = 50 - r.fixture_id; s.price[r.fixture_id] = 85; }
   const query = async (sql, p = []) => {
     if (/^SELECT fixture_id, (kickoff|data), /.test(sql) && /state='active' AND kickoff/.test(sql)) return { rows: structuredClone(s.rows) };
     if (/^SELECT fixture_id, state, kickoff/.test(sql)) return { rows: s.rows.map(r => ({ ...structuredClone(r), state: 'active' })) };
@@ -20,7 +20,8 @@ function rig(names, { auto = true, entry = null } = {}) {
   const getLive = () => s.rows.filter(r => !s.gone.has(r.fixture_id)).map(r => ({ fixture: { id: r.fixture_id, date: KO, status: { short: '1H', elapsed: s.minute } }, teams: {}, league: { id: 43 }, events: [],
     goals: { home: s.goals[r.fixture_id] || 0, away: 0 }, _src: s.src[r.fixture_id] }));
   s.tr = createTransmitter({ query, getLive, fetchFixtures: async () => [], readPicks: async () => [], readRiskLeagues: async () => [1], now: () => s.t,
-    getAction: id => (s.avg[id] == null ? null : { onTarget: 0, shots: Math.round(s.avg[id] * 1000) / 1000 * s.minute, corners: 0, at: s.t }),
+    getAction: id => (s.pts[id] == null ? null : { onTarget: 0, shots: 60, corners: 0, at: s.t }),
+    getRecent: id => ({ last10: s.pts[id] === 'aduna' ? null : s.pts[id], played: s.age[id] ?? s.minute }),
     readSlugs: async ids => new Map(ids.map(id => [id, 'slug-' + id])),
     priceOf: async id => { const p = s.price[id]; return { market: p !== 'fara', cents: typeof p === 'number' ? p : null, failed: p === 'cazut' }; },
     env: entry == null ? {} : { TRANSMIT_BASE_URL: 'https://bot.test', TRANSMIT_TOKEN: 't' },
@@ -64,17 +65,17 @@ test('o singura cerere cazuta nu inseamna sursa cazuta', async () => {
 
 test('motivul fiecarui meci live din Alese: in jurnal cu numele lui, doar cand se schimba, si pe cartonas', async () => {
   const s = rig(['Arsenal', 'Burnley', 'Cardiff', 'Derby', 'Everton', 'Fulham']), out = () => s.fresh.filter(l => /nu e la bot/.test(l)).join('\n');
-  s.src[5] = 'goal-api-no-cards'; s.avg[6] = null;
+  s.src[5] = 'goal-api-no-cards'; s.pts[6] = null;
   assert.deepEqual(await s.turn(), [1, 2, 3]);
-  assert.match(out(), /Derby - Rival4 \(4\) nu e la bot: locuri ocupate: a pierdut la medie \(0\.46, ultimul intrat 0\.47\)/);
-  assert.match(out(), /Everton - Rival5 \(5\) nu e la bot: cartonase necunoscute/); assert.match(out(), /Fulham - Rival6 \(6\) nu e la bot: fara medie/);
+  assert.match(out(), /Derby - Rival4 \(4\) nu e la bot: locuri ocupate: 46 puncte in ultimele 10 minute, ultimul intrat 47/);
+  assert.match(out(), /Everton - Rival5 \(5\) nu e la bot: cartonase necunoscute/); assert.match(out(), /Fulham - Rival6 \(6\) nu e la bot: nu are inca suturi si cornere/);
   assert.equal(out().split('\n').length, 3);
   await s.turn(); assert.equal(out(), '');                                                        // neschimbat = nimic nou in jurnal
-  s.avg[4] = 0.2; await s.turn(); assert.equal(out(), '');
-  s.src[5] = undefined; s.avg[5] = 0.9; s.price[4] = null;
+  s.pts[4] = 20; await s.turn(); assert.equal(out(), '');
+  s.src[5] = undefined; s.pts[5] = 90; s.price[4] = null;
   assert.deepEqual(await s.turn(), [1, 2, 5]);
-  assert.match(out(), /Cardiff .* nu e la bot: locuri ocupate: a pierdut la medie \(0\.47, ultimul intrat 0\.48\)/); assert.match(out(), /Derby .* pret necunoscut/); assert.equal(out().split('\n').length, 2);
-  assert.deepEqual((await s.why(3)).lost, [0.47, 0.48]); assert.equal((await s.why(1)).lost, null);
+  assert.match(out(), /Cardiff .* nu e la bot: locuri ocupate: 47 puncte in ultimele 10 minute, ultimul intrat 48/); assert.match(out(), /Derby .* pret necunoscut/); assert.equal(out().split('\n').length, 2);
+  assert.deepEqual((await s.why(3)).lost, [[47, 20], [48, 20]]); assert.equal((await s.why(1)).lost, null);
   s.goals[4] = 1; await s.turn(); assert.match(out(), /Derby .* nu e 0-0 in joc/);
   await s.tr.withdraw(1); await s.turn(); assert.match(out(), /Arsenal .* retras de Vlad/);
   s.auto = false; await s.turn(); assert.match(out(), /Arsenal .* manual: netrimis/);
@@ -84,6 +85,20 @@ test('pretul peste BUY apare ca motiv; meciul cu pariu nu apare', async () => {
   s.auto = false; await s.turn(); s.auto = true; await s.turn();                             // prima trecere: botul isi spune setarile
   assert.deepEqual(s.rows.map(r => r.bot), [true, false, false]);
   assert.ok(s.logs.some(l => /Burnley - Rival2 \(2\) nu e la bot: pretul e peste BUY/.test(l))); assert.equal((await s.why(2)).why, 'pret'); s.fresh = []; await s.turn(); assert.ok(!s.fresh.some(l => /Cardiff.*nu e la bot/.test(l)));
+});
+
+test('clasamentul: puncte in ultimele 10 minute, apoi meciul mai nou, apoi λ; fara 10 minute de date nu intra', async () => {
+  const s = rig(['Arsenal', 'Burnley', 'Cardiff', 'Derby', 'Everton']);
+  Object.assign(s.pts, { 1: 2, 2: 9, 3: 9, 4: 'aduna', 5: 9 }); Object.assign(s.age, { 1: 16, 2: 60, 3: 16, 5: 60 }); s.rows[4].data.lambda_total = 3.4;
+  assert.deepEqual(await s.turn(), [2, 3, 5]);
+  assert.deepEqual(await Promise.all([3, 5, 2, 1].map(async id => (await s.why(id)).place)), [1, 2, 3, 4]);
+  assert.equal((await s.why(4)).why, 'se aduna date'); assert.ok(s.logs.some(l => /Derby .* se aduna date/.test(l)));
+});
+test('zero puncte: ultimul la rand, cu motivul lui; retras de Vlad revine abia cand are mai multe puncte', async () => {
+  const s = rig(['Arsenal', 'Burnley', 'Cardiff', 'Derby']); s.pts[1] = 0;
+  assert.deepEqual(await s.turn(), [2, 3, 4]); assert.equal((await s.why(1)).why, 'fara actiune acum');
+  await s.tr.withdraw(2); s.rows[1].bot = false; assert.deepEqual(await s.turn(), [1, 3, 4]);
+  s.pts[2] = 49; assert.deepEqual(await s.turn(), [2, 3, 4]);
 });
 
 let net, slug = 'epl-bur-lin-2026-12-29';

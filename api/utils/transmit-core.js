@@ -3,7 +3,7 @@
 //   POST   {TRANSMIT_BASE_URL}/api/v1/integration/aloha/matches
 //   DELETE {TRANSMIT_BASE_URL}/api/v1/integration/aloha/matches/{source_match_id}
 import { createHash } from 'crypto';
-import { actionOf } from './action-score.js';
+import { actionOf, byAction } from './action-score.js';
 
 export const TABLE_SQL = `CREATE TABLE IF NOT EXISTS transmit_matches (
   fixture_id  BIGINT PRIMARY KEY,
@@ -32,7 +32,7 @@ export const MIN_LAMBDAS = [2.75, 2.9, 3.0, 3.1, 3.3];
 export const FILTER_SQL = `ALTER TABLE transmit_settings ADD COLUMN IF NOT EXISTS min_lambda NUMERIC NOT NULL DEFAULT 2.9,
   ADD COLUMN IF NOT EXISTS no_cups BOOLEAN NOT NULL DEFAULT FALSE,
   ADD COLUMN IF NOT EXISTS no_risk BOOLEAN NOT NULL DEFAULT FALSE`;
-// Botul tine DOAR primele trei medii live din Alese, la preturi pe care le poate cumpara. Restul raman aici, urmarite la fel, si isi asteapta randul.
+// Botul tine DOAR primele trei meciuri live din Alese (byAction, action-score.js), la preturi pe care le poate cumpara. Restul raman aici, urmarite la fel, si isi asteapta randul.
 // bot: TRUE = trebuie sa fie la bot, FALSE = asteapta aici, NULL = rand de dinainte (ramane unde e pana la prima alegere). attempted = poate fi la bot acum.
 export const TOP_MIN_LAMBDA = 2.75, TOP_COUNT = 3;   // λ minim: doar pentru cartonasele verzi din PolyMarket
 const HELD_MS = 60_000;          // botul tocmai a refuzat scoaterea (pariu sau ordin); apoi ne spune el, in lista held
@@ -43,7 +43,7 @@ const LOST_MS = 3 * 3600_000;    // meci live disparut din fluxul live: il lasam
 export const BOT_SQL = 'ALTER TABLE transmit_matches ADD COLUMN IF NOT EXISTS bot BOOLEAN';
 const hasRed = m => (m.events || []).some(e => e.type === 'Card' && /red|second yellow/i.test(e.detail || ''));
 const nilNil = m => ['1H', 'HT', '2H'].includes(m.fixture?.status?.short) && (m.goals?.home ?? 0) === 0 && (m.goals?.away ?? 0) === 0;
-// De ce nu poate intra un meci live, dupa regulile lui Vlad; null = poate. x = { lambda, average, linked, cups, risk }
+// De ce nu poate intra un meci live, dupa regulile lui Vlad; null = poate. x = { lambda, action, linked, cups, risk }
 export function playReason(m, x) {   // tine de joc: valabil si pentru meciurile alese
   const minute = m.fixture?.status?.elapsed;
   // lastMinute = sliderul din bot, singurul loc unde se alege minutul
@@ -52,12 +52,13 @@ export function playReason(m, x) {   // tine de joc: valabil si pentru meciurile
   if (m._src === 'goal-api-no-cards') return 'cartonase necunoscute';
   if (hasRed(m)) return 'cartonas rosu';
   if (!x.linked) return 'nu e pe Polymarket';
-  return x.average == null ? 'fara medie' : null;
+  if (!x.action) return 'fara statistici';
+  return x.action.last10 == null ? 'se aduna date' : null;
 }
 export function topReason(m, x) {   // cartonasele verzi din PolyMarket: si regulile din Ponturi, plus λ minim
   if (!(x.lambda >= TOP_MIN_LAMBDA)) return 'lambda';
   if (x.cups?.has(m.league?.id) || x.risk?.has(m.league?.id)) return 'liga oprita';
-  return playReason(m, x);
+  return playReason(m, x) || (x.action.last10 > 0 ? null : 'fara actiune acum');   // zero puncte = nu se cumpara, deci nu e verde
 }
 
 const PATH = '/api/v1/integration/aloha/matches';
@@ -167,7 +168,7 @@ export const hashOf = data => {
   return createHash('sha1').update(stable(rest)).digest('hex');
 };
 
-export function createTransmitter({ query, fetchFixtures, getLive, getAction = () => null, readPicks, readRiskLeagues, readCups = async () => [], readLambda = async () => null, priceOf = async () => ({ market: true, cents: null, failed: false }), onTop = () => {}, onMinute = () => {}, onPolymarket = async () => false, readSlugs = async () => null, readLogos = async () => null, fetchFn = fetch, env = process.env, now = () => Date.now() }) {
+export function createTransmitter({ query, fetchFixtures, getLive, getAction = () => null, getRecent = () => null, readPicks, readRiskLeagues, readCups = async () => [], readLambda = async () => null, priceOf = async () => ({ market: true, cents: null, failed: false }), onTop = () => {}, onMinute = () => {}, onPolymarket = async () => false, readSlugs = async () => null, readLogos = async () => null, fetchFn = fetch, env = process.env, now = () => Date.now() }) {
   // Siglele false de la API-Football („image not available”): id echipa -> sigla de la Polymarket, sau null = botul pune initialele.
   let logos = new Map(), logosAt = -Infinity;
   const withLogos = d => {
@@ -178,10 +179,11 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     }
     return out;
   };
-  // Starea meciului + media de actiune la minutul ei. Sigla falsa din fluxul live nu trece peste cea buna.
+  const actionFor = (state, id, t = now()) => actionOf(state, getAction(id), t, getRecent(id));
+  // Starea meciului + actiunea lui. Sigla falsa din fluxul live nu trece peste cea buna.
   const applyLive = (prev, m) => {
     const next = withLogos(applyFixture(prev, m));
-    return { ...next, action: actionOf(next, getAction(Number(m.fixture?.id)), now()) };
+    return { ...next, action: actionFor(next, Number(m.fixture?.id)) };
   };
   let ready = null, running = null, again = false;
   let asking = null, askFailedAt = -Infinity, answers = new Map();   // verificarea /fixtures ruleaza separat de trimitere
@@ -289,17 +291,19 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     return true;
   }
 
-  const averageOf = (m, t = now()) => actionOf({ status_short: m.fixture?.status?.short, minute: m.fixture?.status?.elapsed }, getAction(Number(m.fixture?.id)), t)?.average ?? null;
+  const liveAction = (m, t = now()) => actionFor({ status_short: m.fixture?.status?.short, minute: m.fixture?.status?.elapsed }, Number(m.fixture?.id), t);
 
   // Meciurile live care trec de reason, in ordinea in care le-ar lua botul; opreste dupa max. why = de ce nu intra celelalte (pe cartonas).
   async function rankLive(live, slugs, reason, lambdaOf, max, why = new Map()) {
     const t = now(), good = [], ranked = [];
     for (const m of live) {
-      const id = Number(m.fixture.id), linked = !!slugs.get(id), average = averageOf(m, t), lambda = linked ? await lambdaOf(id) : null;
-      const no = reason(m, { average, linked, lambda, lastMinute: rules.minute });
-      if (no) why.set(id, no); else good.push({ id, average, lambda });
+      const id = Number(m.fixture.id), linked = !!slugs.get(id), action = liveAction(m, t), lambda = linked ? await lambdaOf(id) : null;
+      const no = reason(m, { action, linked, lambda, lastMinute: rules.minute });
+      if (no) { why.set(id, no); continue; }
+      if (action.last10 === 0) why.set(id, 'fara actiune acum');   // ramane ultimul la rand: botul nu il cumpara cat e pe zero
+      good.push({ id, last10: action.last10, played: action.played, lambda });
     }
-    good.sort((a, b) => b.average - a.average || (b.lambda ?? 0) - (a.lambda ?? 0));
+    good.sort(byAction);
     for (const g of good) {
       if (ranked.length === max) break;
       const { market, cents, failed } = await priceOf(g.id);
@@ -330,7 +334,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
   }
 
   // O trecere pe minut: cartonasele verzi din PolyMarket (toate meciurile, doar de vazut) si ce sta la bot (doar din Alese).
-  const held = new Map(), pulled = new Map();   // pulled = retras de Vlad: media de atunci; Aloha il ia din nou abia cand media creste peste ea
+  const held = new Map(), pulled = new Map();   // pulled = retras de Vlad: punctele din ultimele 10 minute de atunci; Aloha il ia din nou abia cand sunt mai multe
   const isHeld = id => held.has(id) || rules.held.includes(id);
   let seen = { place: new Map(), why: new Map(), lost: new Map() }, rotating = false, nextAt = 0;
   async function rotate() {
@@ -353,14 +357,14 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
       for (const id of pricedAt.keys()) if (!ids.includes(id)) pricedAt.delete(id);
       const good = withPrice(found, new Set(rows.filter(r => r.bot ?? r.attempted).map(r => r.id)), why), ranked = good.map(g => g.id);
       seen = { place: new Map(ranked.map((id, i) => [id, i + 1])), why, lost: new Map() };
-      for (const m of live) { const id = Number(m.fixture.id); if (pulled.has(id) && averageOf(m, t) > pulled.get(id)) pulled.delete(id); }
+      for (const m of live) { const id = Number(m.fixture.id); if (pulled.has(id) && (liveAction(m, t)?.last10 ?? -1) > pulled.get(id)) pulled.delete(id); }
       const top = auto ? ranked.filter(id => !pulled.has(id)).slice(0, TOP_COUNT) : [], playing = new Set(ids);
       const added = [], removed = [];
       for (const r of rows) {
         const at = r.bot ?? r.attempted;
         if (top.includes(r.id)) { if (!at) added.push(r.id); continue; }
         if (!at || isHeld(r.id)) continue;
-        // Pe Manual ramane ce a trimis Vlad, cat timp meciul mai are voie; pretul si lipsa mediei nu il scot.
+        // Pe Manual ramane ce a trimis Vlad, cat timp meciul mai are voie; pretul si lipsa statisticilor nu il scot.
         if (!auto && playing.has(r.id) && !HARD.has(why.get(r.id))) continue;
         // Tot fluxul live a tacut: nu golim botul din cauza asta. Un singur meci disparut iese: la bot sunt cel mult trei, plus cel cu pariu.
         if (LIVE.has(r.data.status) && !all.length && t - new Date(r.kickoff).getTime() < LOST_MS) continue;
@@ -368,7 +372,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
       }
       await mark(removed, false); await mark(added, true);
       const last = good.find(g => g.id === top.at(-1));   // ultimul intrat: cu el se compara cele ramase pe dinafara
-      if (auto) for (const g of good) if (!top.includes(g.id) && !pulled.has(g.id)) seen.lost.set(g.id, [g.average, last.average]);
+      if (auto) for (const g of good) if (!top.includes(g.id) && !pulled.has(g.id)) seen.lost.set(g.id, [[g.last10, g.played], [last.last10, last.played]]);
       if (all.length) logOut(rows.filter(r => !top.includes(r.id) && !isHeld(r.id) && (!(r.bot ?? r.attempted) || removed.includes(r.id))), all, auto);
       if (added.length || removed.length) { console.log(`[transmit] la bot: intra ${added.join(', ') || '-'} | ies ${removed.join(', ') || '-'}`); sync(); }
       return { top, added, removed };
@@ -376,7 +380,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     finally { rotating = false; }
   }
   // De ce nu e la bot fiecare meci live din Alese. Un rand in jurnal doar cand motivul se schimba.
-  const SAY = { pret: 'pretul e peste BUY', minut: 'a trecut de minutul din bot', 'fara medie': 'fara medie: nu are inca suturi si cornere' };
+  const SAY = { pret: 'pretul e peste BUY', minut: 'a trecut de minutul din bot', 'fara statistici': 'nu are inca suturi si cornere', 'se aduna date': 'se aduna date: inca nu are 10 minute de statistici' };
   let logged = new Map();   // id -> ultimul motiv scris
   function logOut(rows, all, auto) {
     const next = new Map();
@@ -386,7 +390,8 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
       const no = !m ? 'nu apare acum in scorurile live' : !nilNil(m) ? 'nu e 0-0 in joc' : seen.why.get(r.id) || (!auto ? 'manual: netrimis' : pulled.has(r.id) ? 'retras de Vlad' : lost ? 'locuri ocupate' : 'se verifica');
       next.set(r.id, no);
       if (logged.get(r.id) === no) continue;
-      const how = !lost ? '' : lost[0] === lost[1] ? `: medie egala (${lost[0]}), a pierdut la lambda` : `: a pierdut la medie (${lost[0]}, ultimul intrat ${lost[1]})`;
+      const [[mine, age], [other, otherAge]] = lost || [[], []];
+      const how = !lost ? '' : mine !== other ? `: ${mine} puncte in ultimele 10 minute, ultimul intrat ${other}` : `: puncte egale (${mine}), a pierdut la ` + (age !== otherAge ? 'minut' : 'lambda');
       console.log(`[transmit] ${r.data.home_team.name} - ${r.data.away_team.name} (${r.id}) nu e la bot: ${SAY[no] || no}${no === 'locuri ocupate' ? how : ''}`);
     }
     logged = next;
@@ -408,7 +413,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
   async function withdraw(fid) {
     await ensureTable();
     const m = (getLive() || []).find(x => Number(x.fixture?.id) === Number(fid));
-    pulled.set(Number(fid), (m && averageOf(m)) ?? 0);
+    pulled.set(Number(fid), (m && liveAction(m)?.last10) ?? 0);
     await mark([Number(fid)], false);
     return true;
   }

@@ -32,6 +32,7 @@ const transmitter = createTransmitter({
   getLive: () => (Date.now() - (global.lastLiveData?.ts || 0) < 30_000 ? global.lastLiveData.matches || [] : []),
   // suturi si cornere, citite de scanner la 10 s (scanLiveStats)
   getAction: id => global.liveAction?.get(id) || null,
+  getRecent: id => global.recentAction?.(id) || null,   // punctele din ultimele 10 minute jucate (scanner.js)
   fetchFixtures: async ids => {
     if (goalOnNow()) return global.goalByIds?.(ids) || [];   // GOAL API: finalul și ce lipsește din Live, din memorie, fără cereri
     // Cel mult 10 s, cu tot cu reincercarile din fetchApiFootball: fara limita, o cerere agatata astepta pana la 5 minute.
