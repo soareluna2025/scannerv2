@@ -11,7 +11,7 @@ test('intra doar ce respecta toate regulile', () => {
   for (const [a, b] of [[{ st: { short: 'NS', elapsed: null } }, {}], [{ g: { home: 0, away: 1 } }, {}], [{ st: { elapsed: 55 } }, {}], [{ ev: [{ type: 'Card', detail: 'Red Card' }] }, {}], [{ src: 'goal-api-no-cards' }, {}],
     [{}, { lambda: 2.74 }], [{}, { lambda: null }], [{}, { action: null }], [{}, { action: { last10: null } }], [{}, { action: { last10: 0 } }], [{}, { linked: false }], [{ lg: 7 }, { cups: new Set([7]) }], [{ lg: 7 }, { risk: new Set([7]) }]]) assert.ok(topReason(m(a), { ...ok, ...b }), JSON.stringify([a, b]));
 });
-test('pentru botul cu trei meciuri conteaza jocul: λ si liga au fost deja hotarate la alegere', () => {
+test('pentru meciurile de la bot conteaza jocul: λ si liga au fost deja hotarate la alegere', () => {
   for (const x of [{ lambda: null }, { lambda: 2.1 }]) assert.equal(playReason(m({ lg: 7 }), { ...ok, ...x, cups: new Set([7]) }), null);
   for (const [a, b] of [[{ g: { home: 0, away: 1 } }, {}], [{ st: { elapsed: 55 } }, {}], [{ ev: [{ type: 'Card', detail: 'Red Card' }] }, {}], [{}, { action: null }], [{}, { action: { last10: null } }], [{}, { linked: false }]]) assert.ok(playReason(m(a), { ...ok, ...b }));
 });

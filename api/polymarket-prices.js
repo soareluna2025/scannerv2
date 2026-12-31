@@ -5,11 +5,11 @@ import { overToken, fullMatchLine } from './utils/polymarket-over.js';
 // GET /api/polymarket-prices?ids=1,2,3            -> Over 0.5 (comportament vechi; il foloseste si overlay-ul de ponturi)
 // GET /api/polymarket-prices?ids=1:0,2:1,3:2      -> id:goluri — pentru fiecare meci linia (goluri+0.5): 0->0.5, 1->1.5, 2->2.5 ...
 // Raspuns: { ok, prices: { "<fixture_id>": { c, t, ts, g, line, lc } } }
-//   c  = cenți Over 0.5 (neschimbat)        t  = token Over 0.5 pentru WebSocket-ul Polymarket (neschimbat)
+//   c  = cenți Over 0.5, prețul exact (87.5)        t  = token Over 0.5 pentru WebSocket-ul Polymarket (neschimbat)
 //   g  = golurile cerute                    line = linia curenta ("1.5")      lc = cenți pe linia curenta (null = linia nu exista / nu are ask)
 const GAMMA = 'https://gamma-api.polymarket.com', CLOB = 'https://clob.polymarket.com';
 const linesCache = new Map();   // slug -> { lines: { "0.5": token, "1.5": token, ... }, at }   (15 min; gol 2 min)
-const priceCache = new Map();   // token -> { c, exact, failed, at }      (4 s); failed = Polymarket nu a raspuns, nu „fara oferta”
+const priceCache = new Map();   // token -> { exact, failed, at }      (4 s); failed = Polymarket nu a raspuns, nu „fara oferta”
 // Conexiunile către Polymarket rămân deschise 30s (implicit 4s → un handshake TLS nou la fiecare pas de 5s din UI).
 let agent;
 function keepAliveAgent() {
@@ -56,15 +56,15 @@ export async function over05(fid) {
 }
 async function askCents(token) {
   const hit = priceCache.get(token);
-  if (hit && Date.now() - hit.at < 4000) return hit.c;
-  let c = null, exact = null, failed = false;
+  if (hit && Date.now() - hit.at < 4000) return hit.exact;
+  let exact = null, failed = false;
   try {
     const b = await j(`${CLOB}/book?token_id=${token}`);
     const asks = (b.asks || []).map(a => Number(a.price)).filter(Number.isFinite);
-    if (asks.length) { exact = Math.round(Math.min(...asks) * 10000) / 100; c = Math.round(exact); }
+    if (asks.length) exact = Math.round(Math.min(...asks) * 10000) / 100;
   } catch (e) { failed = e.message !== '404'; }   // 404 = piata nu are carte de ordine, deci e un raspuns
-  priceCache.set(token, { c, exact, failed, at: Date.now() });
-  return c;
+  priceCache.set(token, { exact, failed, at: Date.now() });
+  return exact;
 }
 
 export default async function handler(req, res) {

@@ -2879,15 +2879,14 @@ function _pmLiveC(fid,g){
   return (e&&e.g===g&&e.c!=null)?e.c:null;
 }
 function _pmLiveTxt(fid,g){
-  var c=_pmLiveC(fid,g);
-  return c==null?'—':c+'c';
+  return centTxt(_pmLiveC(fid,g));
 }
 function _pmLiveCls(fid,g){
   var c=_pmLiveC(fid,g);
   if(c==null)return 'pm-lpx na';
   if(!g)return window._buyC!=null&&c<=window._buyC?'pm-lpx ok':'pm-lpx';   // Over 0.5: verde = la pretul BUY din bot sau sub el
   // Celelalte linii: 86-99c = albastru FIX; 78-85c = verde intermitent; 77c sau sub = rosu intermitent (cardurile LIVE/Polymarket; Ponturi are regula proprie _dpPxClass)
-  return c>=86?'pm-lpx':(c>=78?'pm-lpx gr':'pm-lpx lo');
+  c=Math.round(c);return c>=86?'pm-lpx':(c>=78?'pm-lpx gr':'pm-lpx lo');
 }
 function _pmLivePx(fid,goals){
   if(goals===undefined)return '';   // doar pe cardurile live (primesc numarul de goluri)

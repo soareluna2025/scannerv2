@@ -1,8 +1,8 @@
 // AlohaScan — Ponturi în trei containere: Toate = Alese + Nealese (api/transmit.js). Doar din Alese pleacă meciuri la bot.
-// Toate: ponturile care trec de filtre + ce e ales deja. Alese: doar ce alege Vlad. Automat: Aloha ține la bot primele trei; Manual: trimite și retrage el.
+// Toate: ponturile care trec de filtre + ce e ales deja. Alese: doar ce alege Vlad. Automat: Aloha ține la bot primele șase; Manual: trimite și retrage el.
 (function(){
 var SENT={},LIST=[],CONF=true,AUTO=false,busy=0;
-var MIN=2.9,NOCUP=false,NORISK=false,LAST=null,NEXT=0;   // filtrele din Toate + minutul din bot + când se refac primele trei
+var MIN=2.9,NOCUP=false,NORISK=false,LAST=null,NEXT=0;   // filtrele din Toate + minutul din bot + când se refac primele șase
 var TAB='all',PG=false,DONE=false,OPEN={},TOAST=null;
 var STT={scheduled:'programat',live:'LIVE',half_time:'pauză',finished:'terminat',interrupted:'întrerupt',postponed:'amânat',cancelled:'anulat'};
 var WHY={pret:'peste BUY','fara statistici':'fără șuturi încă','se aduna date':'se adună date','fara actiune acum':'fără acțiune acum','fara piata':'fără piață Over 0.5','nu e pe Polymarket':'fără Polymarket','cartonase necunoscute':'cartonașe neștiute','pret necunoscut':'preț necunoscut',minut:'peste minutul din bot'};
@@ -84,7 +84,7 @@ function sendLive(fid){
     return;
   }
   var m=ST.ms.filter(function(y){return y.fixture&&y.fixture.id===fid;})[0],t=m&&m.teams||{};
-  if(!window.confirm((AUTO?'Trimit în Alese ':'Trimit la bot ')+(m?t.home.name+' – '+t.away.name:x?name(x):'meciul')+'?'+(AUTO?'\n\nAloha îl pune la bot dacă e între cele mai bune trei.':'')))return;
+  if(!window.confirm((AUTO?'Trimit în Alese ':'Trimit la bot ')+(m?t.home.name+' – '+t.away.name:x?name(x):'meciul')+'?'+(AUTO?'\n\nAloha îl pune la bot dacă e între cele mai bune șase.':'')))return;
   run(function(){return api('POST','/api/transmit',{live_fixture_id:fid}).then(function(j){if(j&&!j.configured)say('Salvat, dar legătura cu botul nu e configurată.');return j;});}).then(function(j){
     var y=SENT[fid];if(j&&AUTO&&y&&!y.bot)say('E în Alese. Acum nu intră la bot: '+why(y)+'.');
   });
@@ -110,12 +110,12 @@ function pgHtml(){
 function passes(p){var r=RISK00_LEAGUES[p.league_id];return p.lambda_total>=MIN&&!(NOCUP&&r===2)&&!(NORISK&&r===1);}
 function setAuto(on){
   if(on===AUTO)return;
-  if(!window.confirm(on?'Pornesc AUTOMAT? Aloha trimite la bot cele mai bune trei meciuri live din Alese și le reface la fiecare minut.':'Trec pe MANUAL? Aloha nu mai trimite nimic singură. Ce e la bot rămâne acolo până îl retragi, până la gol sau până la minutul din bot.'))return;
+  if(!window.confirm(on?'Pornesc AUTOMAT? Aloha trimite la bot cele mai bune șase meciuri live din Alese și le reface la fiecare minut.':'Trec pe MANUAL? Aloha nu mai trimite nimic singură. Ce e la bot rămâne acolo până îl retragi, până la gol sau până la minutul din bot.'))return;
   AUTO=on;run(function(){return api('POST','/api/transmit',{auto:on});});
 }
 function head(){
   var sub=document.getElementById('dp-sub'),md=document.getElementById('dp-mode');
-  if(sub)sub.textContent=AUTO?'Aloha trimite primele 3':'trimiți tu la bot';
+  if(sub)sub.textContent=AUTO?'Aloha trimite primele 6':'trimiți tu la bot';
   if(md)md.innerHTML='<button type="button" class="'+(AUTO?'':'on')+'" aria-pressed="'+!AUTO+'" onclick="txm.setAuto(false)">Manual</button>'+
     '<button type="button" class="'+(AUTO?'on':'')+'" aria-pressed="'+AUTO+'" onclick="txm.setAuto(true)">Automat</button>';
   return CONF?'':'<div class="tx-warn">Legătura cu botul nu e configurată încă.</div>';
@@ -166,7 +166,7 @@ function middle(m,mine){
   if(!mine)return s?big('Ales ✓','scoate','drop('+f+')','on'):big('Alege','','choose('+f+')');
   if(m.held)return note('La bot ✓','are pariu',true);
   if(m.bot)return big('Retrage','','sendLive('+f+')','sent');
-  if(!isLive(m))return note('Ales ✓','așteaptă startul');
+  if(!isLive(m))return note('Ales ✓',AUTO?'așteaptă startul':'îl trimiți tu când e live');
   if(!AUTO)return big('Trimite','','sendLive('+f+')');
   return note('Așteaptă',why(m).replace(/^așteaptă /,''));
 }
@@ -207,6 +207,7 @@ function sentList(b){
   else{
     if(bet.length)out+=h(bet.length>1?'Pariurile boților':'Pariul botului',bet.length,'bt')+cards(bet,true);
     out+=h('La bot acum',at.length,'gr',AUTO?'<i id="tx-left">'+left()+'</i>':'');
+    if(at.some(function(m){return m.alone;}))out+='<div class="tl-n">Un singur meci trece regulile: botul așteaptă al doilea meci.</div>';
     if(at.length)out+=cards(at,true);
     else out+='<div class="tl-n">'+(lv.length?(AUTO?'Niciun meci live din Alese nu are voie la bot acum.':'Apasă „Trimite” pe un meci live.'):next.length?'Urmează '+htmlEsc(name(next[0]))+', '+nm(dkey(next[0].kickoff),next[0].kickoff)+' la '+new Date(next[0].kickoff).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'})+'.':'')+'</div>';
     if(lv.length)out+=h(AUTO?'Live, așteaptă':'Live, le poți trimite',lv.length,'pk')+cards(lv,true);

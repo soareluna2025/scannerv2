@@ -21,7 +21,7 @@
     return _pmList().filter(function(m){return m.fixture&&m.fixture.date&&m.teams&&m.teams.home&&m.teams.away&&Date.parse(m.fixture.date)>now&&day(m.fixture.date)===d;});
   }
   function col(p){return p>=.7?'#22c55e':p>=.5?'#f59e0b':'#ff6b78';}
-  function price(k){return px[k]==null?'':px[k]+'c';}
+  function price(k){return px[k]==null?'':centTxt(px[k]);}
   function row(x,mk){
     var m=x.m,f=m.fixture.id,h=m.teams.home,a=m.teams.away,fav=isFav(f),k=f+':'+mk[3];
     return '<div class="to-r" onclick="mdOpen('+f+','+h.id+','+a.id+',this)"><span class="tl-t">'+new Date(m.fixture.date).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit',hour12:false})+'</span>'

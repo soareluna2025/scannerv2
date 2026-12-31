@@ -41,7 +41,7 @@
       +'<div class="gn-p"><b style="color:'+col(m.p)+'">'+pc(m.p)+'</b>'+(!L&&m.pm&&mk[3]!=null?'<small data-gp="'+m.id+':'+mk[3]+'">'+price(m.id+':'+mk[3])+'</small>':'')+'</div>'
       +(L?'':'<button type="button" class="gn-c" data-pick="'+m.id+'" aria-pressed="'+!!sel+'" aria-label="'+(sel?'Scoate din':'Adaugă la')+' compus: '+htmlEsc((m.h||'')+' – '+(m.a||''))+'">'+(sel?OK:PL)+'</button>')+'</div>';
   }
-  function price(k){return px[k]==null?'—':px[k]+'c';}
+  function price(k){return centTxt(px[k]);}
   function empty(t,s,b){return '<div class="empty"><div class="empty-t">'+t+'</div><div class="empty-s">'+s+'</div>'+(b||'')+'</div>';}
   function draw(){
     if(!on())return;
@@ -79,7 +79,7 @@
       var clash=c.filter(function(x,i){return i&&Date.parse(x.ko)-Date.parse(c[i-1].ko)<2*36e5;}).length;
       h='<div class="gn-l">'+c.map(function(x){return '<div><time>'+(dayOf(x)==='maine'?'mâine ':'')+hm(x.ko)+'</time><span>'+htmlEsc(x.h+' – '+x.a)+'<small>'+x.mk+' · '+pc(x.p)+'</small></span><button type="button" data-pick="'+x.id+'" aria-label="Scoate meciul">×</button></div>';}).join('')+'</div>';
       var r=window.psChain&&psChain(c.length);
-      if(r)h+='<p>Cu '+r.cap+' USDC, cumpărând la '+r.buy+'c și vânzând la '+r.sell+'c de fiecare dată, ajungi la <b>'+r.fin+' USDC</b>. Valorile sunt cele din Simulator → Compus.</p>';
+      if(r)h+='<p>Cu '+r.cap+' USDC, cumpărând la '+r.buy+'¢ și vânzând la '+r.sell+'¢ de fiecare dată, ajungi la <b>'+r.fin+' USDC</b>. Valorile sunt cele din Simulator → Compus.</p>';
       if(c.length>1)h+='<p>Dacă reinvestești tot, un singur meci pierdut ia toată suma.'+(clash?' <em>'+(clash===1?'Două meciuri se suprapun':'Unele meciuri se suprapun')+', deci nu poți pune banii pe rând.</em>':'')+'</p>';
       h+='<div class="gn-b2"><button type="button" data-clear>Golește</button><button type="button" data-sim>Deschide Simulatorul</button></div>';
     }

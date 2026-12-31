@@ -218,6 +218,8 @@ function dpOpen(){ var ov=document.getElementById('dp-overlay'); if(!ov)return; 
 var _dpPx={}, _dpPxT=null, _dpWs=null, _dpWsTok={}, _dpWsLast=0, _dpWsNext=0, _dpWsFail=0, _dpWsN=0, _dpRest=0;
 var _dpWsDiag={close:null,reason:'',err:'',opens:0,msgs:0,connectAt:0};
 var DP_WS_URL='wss://ws-subscriptions-clob.polymarket.com/ws/market';
+// Prețul Polymarket, scris la fel peste tot și ca în bot: 87¢, iar cu zecimale 87,5¢.
+function centTxt(c){return c==null?'—':String(Math.round(c*10)/10).replace('.',',')+'¢';}
 function _dpPxClass(c){return c==null?'dp-px na':(window._buyC!=null&&c<=window._buyC?'dp-px':'dp-px ov');}   // verde = la pretul BUY din bot sau sub el, ca in bot; alb = peste
 function _dpWsOk(){return !!(_dpWs&&_dpWs.readyState===1&&Date.now()-_dpWsLast<25000);}
 function dpWsInfo(ev){
@@ -227,16 +229,16 @@ function dpWsInfo(ev){
   try{alert('WebSocket Polymarket\nStare: '+st+(_dpWsOk()?' (OK)':' (NU merge)')+'\nTokenuri: '+Object.keys(_dpWsTok).length+'\nConectări reușite: '+d.opens+'\nMesaje primite: '+d.msgs+'\nUltimul mesaj: acum '+ago+'\nUltima închidere: '+(d.close==null?'—':d.close+' '+d.reason)+'\nEroare: '+(d.err||'—')+'\nÎncercări eșuate la rând: '+_dpWsFail);}catch(e){}
 }
 function _dpWsDotHtml(){var ok=_dpWsOk();return '<span class="dp-ws '+(ok?'ok':'bad')+'" data-ws onclick="dpWsInfo(event)" title="'+(ok?'WebSocket Polymarket: conectat':'WebSocket Polymarket: deconectat')+'"></span>';}
-function _dpPxHtml(fid){var c=_dpPx[fid];return '<span class="'+_dpPxClass(c)+'" data-px="'+fid+'" aria-label="Preț Polymarket">'+(c==null?'—':c+'c')+'</span>';}
+function _dpPxHtml(fid){var c=_dpPx[fid];return '<span class="'+_dpPxClass(c)+'" data-px="'+fid+'" aria-label="Preț Polymarket">'+centTxt(c)+'</span>';}
 function _dpPxPaint(){
   var els=document.querySelectorAll('#dp-page-body [data-px]');
-  for(var i=0;i<els.length;i++){var c=_dpPx[els[i].getAttribute('data-px')];els[i].className=_dpPxClass(c);els[i].textContent=(c==null?'—':c+'c');}
+  for(var i=0;i<els.length;i++){var c=_dpPx[els[i].getAttribute('data-px')];els[i].className=_dpPxClass(c);els[i].textContent=centTxt(c);}
   var ok=_dpWsOk(),ds=document.querySelectorAll('#dp-page-body [data-ws]');
   for(var j=0;j<ds.length;j++){ds[j].className='dp-ws '+(ok?'ok':'bad');ds[j].title=ok?'WebSocket Polymarket: conectat':'WebSocket Polymarket: deconectat';}
 }
 function _dpSetAsk(token,ask){
   var fids=_dpWsTok[token];if(!fids||ask==null||!isFinite(ask))return;
-  var c=Math.round(Number(ask)*100);
+  var c=Math.round(Number(ask)*10000)/100;
   for(var i=0;i<fids.length;i++)_dpPx[fids[i]]=c;
 }
 function _dpWsMsg(m){

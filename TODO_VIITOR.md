@@ -9,9 +9,9 @@
 
 ## ⭐ ACUM — în ordinea datei
 
-- **Rămas din Pasul 1 (Vlad):** `scripts/fix-old-results.py` din aloha-bot (întâi doar arată; scrie numai cu `--aplica`), dacă nu a fost rulat.
-- **PASUL 2 (construit 31.12, NEinstalat, ramura `claude/pas-2` în ambele repo-uri):** alegerea după acțiunea din ultimele 10 minute jucate, „Cumpără de la minutul”, comparat cel puțin 2 meciuri. Întâi botul, apoi AlohaScan.
-- **PASUL 3 (construit 31.12, NEinstalat, ramura `claude/pas-3` în ambele repo-uri):** trei boți (A, B, C) în același cont, fiecare cu banii, miza și butonul lui. Se instalează separat, după Pasul 2, cu botul pe STOP și fără nimic deschis; după instalare Vlad dă bani boților și îi pornește.
+- **PASUL 2 (INSTALAT 31.12, de confirmat la primul pariu):** alegerea după acțiunea din ultimele 10 minute jucate, „Cumpără de la minutul”, comparat cel puțin 2 meciuri.
+- **PASUL 3 (INSTALAT 31.12, de confirmat la primul pariu):** trei boți (A, B, C) în același cont, fiecare cu banii, miza și butonul lui.
+- **PASUL 4 (construit 31.12, NEinstalat, ramura `claude/pas-4` în ambele repo-uri):** șase meciuri la bot, primul SELL refuzat se reia după 3 s, textele și prețurile din ambele aplicații. Întâi botul, apoi AlohaScan.
 - **28.12 — reînnoirea API-Football (Vlad):** din 27.12, 21:00 contul e pe planul Free. După reînnoire: MoviOdds pornit la loc din admin, apoi poze cu Live și Pre-meci (fără „0 analizate”).
 - **GOAL API, provizoriu până la reînnoirea API-Football (plan fix, Vlad, 28.12.2026), doar pentru meciurile Polymarket:**
   pasul 1 = GOAL + MoviOdds în AlohaScan și Pre-meci din baza noastră (pe `main` și pornit din 28.12, verificat pe National League și South: medii și scoruri bune);
