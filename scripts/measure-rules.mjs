@@ -110,13 +110,13 @@ function bots(list, n, { lam = 3, max, a = 15, b = 75 }) {
   }
   const free = Array(n).fill(0), used = new Set(), out = [];
   for (const x of [...slots.keys()].sort((p, q) => p - q)) {
-    const cand = slots.get(x).filter(c => !used.has(c.m.id) && c.s.p + SLIP <= max + 1e-6).sort((p, q) => (q.s.act ?? -1) - (p.s.act ?? -1) || p.s.k - q.s.k);
+    const once = new Set(), cand = slots.get(x).filter(c => !once.has(c.m.id) && once.add(c.m.id) && !used.has(c.m.id) && c.s.p + SLIP <= max + 1e-6).sort((p, q) => (q.s.act ?? -1) - (p.s.act ?? -1) || p.s.k - q.s.k);
     for (let i = 0; i < n && cand.length; i++) {
       if (free[i] > x * 60) continue;
       const { m, s } = cand.shift(); used.add(m.id);
       const end = m.win ? (m.goalT ?? timeOf(m, Math.min(m.goal, 90)) ?? 7200) + 60 : (timeOf(m, 90) ?? 6900) + 420;
       free[i] = m.k0 + Math.max(end, s.t + 60);
-      out.push({ ...bet(s.p, m.win), k: s.k, p: s.p + SLIP, ko: m.k0 });
+      out.push({ ...bet(s.p, m.win), k: s.k, p: s.p + SLIP, ko: m.k0, day: new Date(m.k0 * 1000).toISOString().slice(0, 10) });
     }
   }
   return out;
@@ -129,6 +129,15 @@ if (process.argv.includes('--boti')) {
   title('TREI BOTI, minutele 15-75, preturile platite cu BUY 94c');
   const o = bots(LIQ, 3, { max: .94 });
   for (const [lo, hi] of [[0, .8], [.8, .86], [.86, .9], [.9, .92], [.92, .95]]) line(lo ? `${Math.round(100 * lo)}-${Math.round(100 * hi)}c` : 'sub 80c', o.filter(x => x.p >= lo && x.p < hi));
+} else if (process.argv.includes('--cati')) {
+  // Câți boți trebuie? Aceeași regulă, tot mai mulți boți; apoi doar zilele cu multe meciuri.
+  const perDay = new Map(); for (const m of LIQ) if (m.l >= 3) { const d = new Date(m.k0 * 1000).toISOString().slice(0, 10); perDay.set(d, (perDay.get(d) || 0) + 1); }
+  const busy = new Set([...perDay].sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => x[0]));
+  console.log('\nzilele cele mai pline (meciuri cu lambda 3+): ' + [...perDay].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([d, n]) => d.slice(8) + '.12: ' + n).join(', '));
+  for (const [t, max] of [['BUY 88c', .88], ['BUY 94c', .94]]) for (const [z, f] of [['toata luna', () => true], ['doar cele 8 zile pline', x => busy.has(x.day)]]) {
+    title(`${t}, lambda 3+, minutele 15-45, ${z}`);
+    for (const n of [1, 2, 3, 5, 8, 50]) line(n === 50 ? 'oricati' : n + (n === 1 ? ' bot' : ' boti'), bots(LIQ, n, { max, b: 45 }).filter(f));
+  }
 } else {
 title('1. LAMBDA (BUY 88c, min 15-75)');
 for (const lam of [0, 2.5, 2.75, 2.9, 3, 3.1, 3.3]) line(lam ? 'lambda ' + lam + '+' : 'orice lambda', run(LIQ, { lam, max: .88 }));
