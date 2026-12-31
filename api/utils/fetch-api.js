@@ -11,6 +11,7 @@ function apiKey() {
       || process.env.APIFOOTBALL_KEY;
 }
 
+const LIMIT_MS = 30_000;   // o cerere fără răspuns se oprește și se reia; înainte putea ține jobul pe loc la nesfârșit
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 export const hasErrors = e => !!e && (Array.isArray(e) ? e.length > 0 : typeof e === 'object' ? Object.keys(e).length > 0 : true);
 
@@ -32,7 +33,8 @@ export async function fetchApiFootball(url, options = {}) {
   for (let attempt = 0; ; attempt++) {
     try {
       await gate(prio, stop);
-      const res = await fetch(fullUrl, { ...opt, headers });
+      const limit = AbortSignal.timeout(prio === 0 ? LIMIT_MS / 2 : LIMIT_MS);
+      const res = await fetch(fullUrl, { ...opt, headers, signal: opt.signal ? AbortSignal.any([opt.signal, limit]) : limit });
       noteHeaders(res.headers);
       let limited = res.status === 429, data;
       if (!limited) {

@@ -26,15 +26,18 @@ test('două surse, un scor', () => {
   assert.deepEqual(combine(s(0, 0, 9, false), s(1, 0, 5)), { home: 0, away: 0 }); // VAR anunțat de GOAL
   assert.deepEqual(combine(s(2, 0, 5), s(1, 0, 9)), { home: 2, away: 0 });       // vestea întârziată a primului gol
 });
-class Socket extends EventEmitter { constructor() { super(); this.sent = []; Socket.all.push(this); } send(x) { this.sent.push(x); } close() { this.closed = true; this.emit('close'); } }
+class Socket extends EventEmitter { constructor() { super(); this.sent = []; Socket.all.push(this); } send(x) { this.sent.push(x); } ping() { this.pings = (this.pings || 0) + 1; if (!this.dead) this.emit('pong'); } close() { this.closed = true; this.emit('close'); } }
 Socket.all = [];
-test('canalul: răspunde la ping, ia doar meciurile noastre, se redeschide când tace', async () => {
+test('canalul: răspunde la ping, ia doar meciurile noastre, se redeschide doar când nu mai răspunde', async () => {
   let t = KO, calls = 0; const p = createPolyScores({ Socket, now: () => t, fetchFn: async () => { calls++; return new Response(JSON.stringify({ slug: 'a', score: '0-0', live: true })); } });
   await p.work([{ slug: 'a', swap: false }]); const w = Socket.all.at(-1); w.emit('message', 'ping'); assert.deepEqual(w.sent, ['pong']);
   t += 1000; w.emit('message', JSON.stringify({ slug: 'a', score: '1-0', live: true })); w.emit('message', JSON.stringify({ slug: 'nfl-x', score: '9-0' }));
   assert.deepEqual(p.get('a').score, { home: 1, away: 0 }); assert.equal(p.get('nfl-x'), null);
   t += 5000; await p.work([{ slug: 'a', swap: false }]); assert.equal(calls, 1);        // citirea directă: o dată pe minut
-  t += 25_000; await p.work([{ slug: 'a', swap: false }]); assert.ok(w.closed); assert.equal(Socket.all.length, 2);
+  const step = async s => { for (let i = 0; i < s; i += 2) { t += 2000; await p.work([{ slug: 'a', swap: false }]); } };
+  await step(60); assert.ok(!w.closed); assert.equal(Socket.all.length, 1); assert.ok(w.pings >= 10); assert.equal(p.status().channel, true);   // un minut fără niciun mesaj
+  w.dead = true; await step(20); assert.ok(w.closed); assert.equal(Socket.all.length, 2);
+  await step(20); assert.ok(Socket.all.length >= 3);                                  // nu s-a conectat deloc: încearcă din nou
   await p.work([]); assert.ok(Socket.all.at(-1).closed);
 });
 test('împreună cu GOAL: golul și finalul de la Polymarket ajung în lista live', async () => {

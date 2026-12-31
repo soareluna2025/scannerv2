@@ -40,10 +40,14 @@ function matchAll(events, fx) {
   return { links: out, unmatched, ambiguous };
 }
 // ---- END MATCHER ----
-async function getJson(url) {
-  const r = await fetch(url, { headers: { 'Accept-Encoding': 'gzip' } });
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  return r.json();
+async function getJson(url) {   // 15 s, apoi încă o încercare; înainte, un răspuns care nu venea ținea jobul pe loc
+  for (let last = false; ; last = true) {
+    try {
+      const r = await fetch(url, { headers: { 'Accept-Encoding': 'gzip' }, signal: AbortSignal.timeout(15_000) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return await r.json();
+    } catch (e) { if (last) throw e; await new Promise(ok => setTimeout(ok, 2_000)); }
+  }
 }
 const iso = ms => new Date(ms).toISOString().replace(/\.\d+Z$/, 'Z');
 const now = Date.now();
