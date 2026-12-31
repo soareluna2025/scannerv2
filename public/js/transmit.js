@@ -2,7 +2,7 @@
 // Toate: ponturile care trec de filtre + ce e ales deja. Alese: ce alege Vlad, iar pe Automat și tot ce trece de filtre. Automat: Aloha ține la bot primele șase; Manual: trimite și retrage el.
 (function(){
 var SENT={},LIST=[],CONF=true,AUTO=false,busy=0;
-var MIN=2.9,NOCUP=false,NORISK=false,LAST=null,NEXT=0;   // filtrele din Toate + minutul din bot + când se refac primele șase
+var MIN=lamMin(),NOCUP=false,NORISK=false,LAST=null,NEXT=0;   // filtrele din Toate + minutul din bot + când se refac primele șase
 var TAB='all',PG=false,DONE=false,OPEN={},TOAST=null;
 var STT={scheduled:'programat',live:'LIVE',half_time:'pauză',finished:'terminat',interrupted:'întrerupt',postponed:'amânat',cancelled:'anulat'};
 var WHY={pret:'peste BUY','fara statistici':'fără șuturi încă','se aduna date':'se adună date','fara actiune acum':'fără acțiune acum','fara piata':'fără piață Over 0.5','nu e pe Polymarket':'fără Polymarket','cartonase necunoscute':'cartonașe neștiute','pret necunoscut':'preț necunoscut',minut:'peste minutul din bot'};
@@ -23,7 +23,7 @@ function index(){SENT={};LIST.forEach(function(m){if(m.sync!=='removing')SENT[m.
 function load(){
   return fetch('/api/transmit',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
     if(!d||!d.matches||busy)return;
-    CONF=d.configured;AUTO=d.auto===true;MIN=d.min_lambda||2.9;NOCUP=d.no_cups===true;NORISK=d.no_risk===true;LAST=d.last_minute;NEXT=Date.now()+(d.next_in||0);LIST=d.matches;
+    CONF=d.configured;AUTO=d.auto===true;MIN=d.min_lambda||2.9;setLamMin(MIN);NOCUP=d.no_cups===true;NORISK=d.no_risk===true;LAST=d.last_minute;NEXT=Date.now()+(d.next_in||0);LIST=d.matches;
     window._buyC=d.buy_cents==null?null:d.buy_cents;
     index();redraw();live();prices();
   }).catch(function(){});
@@ -89,7 +89,6 @@ function sendLive(fid){
     var y=SENT[fid];if(j&&AUTO&&y&&!y.bot)say('E în Alese. Acum nu intră la bot: '+why(y)+'.');
   });
 }
-function lam(v){return Number(v)===2.75?'2,75':Number(v).toFixed(1).replace('.',',');}
 // ── Filtrele, în Toate. Pe Automat, serverul potrivește imediat și Alese (moved = câte au intrat și au ieșit) ──
 function filter(min,nc,nr){MIN=min;NOCUP=nc;NORISK=nr;run(function(){return api('POST','/api/transmit',{filter:{min:min,no_cups:nc,no_risk:nr}});}).then(function(j){
   if(j&&AUTO)toast(j.moved?'Alese: au intrat '+j.moved.added+', au ieșit '+j.moved.removed:'Listele nu se pot citi acum. Alese rămâne cum e și se verifică din nou în 30 s.');
@@ -103,16 +102,16 @@ function pgHtml(){
   var tag=function(t,on){return '<em class="'+(on?'on':'')+'">'+t+'</em>';};
   var sw=function(t,on,fn){return '<button type="button" class="pg-s" role="switch" aria-checked="'+on+'" onclick="txm.'+fn+'()"><span>'+t+'</span><i class="'+(on?'on':'')+'"></i></button>';};
   var h='<div class="pg"><button type="button" class="pg-h" aria-label="Filtrele" aria-expanded="'+PG+'" onclick="txm.pgToggle()"><span class="pg-t">'
-    +tag('λ ≥ '+lam(MIN),true)+tag(NOCUP?'fără cupe':'cu cupe',NOCUP)+tag(NORISK?'fără risc 0–0':'cu risc 0–0',NORISK)+'</span>'+CHEV(PG)+'</button>';
+    +tag('λ ≥ '+lamTxt(MIN),true)+tag(NOCUP?'fără cupe':'cu cupe',NOCUP)+tag(NORISK?'fără risc 0–0':'cu risc 0–0',NORISK)+'</span>'+CHEV(PG)+'</button>';
   if(!PG)return h+'</div>';
   return h+'<div class="pg-b"><div class="pg-l" role="group" aria-label="λ minim"><span>λ minim</span>'+[2.75,2.9,3,3.1,3.3].map(function(v){
-    return '<button type="button" class="'+(v===MIN?'on':'')+'" aria-pressed="'+(v===MIN)+'" onclick="txm.pickMin('+v+')">'+lam(v)+'</button>';}).join('')+'</div>'
+    return '<button type="button" class="'+(v===MIN?'on':'')+'" aria-pressed="'+(v===MIN)+'" onclick="txm.pickMin('+v+')">'+lamTxt(v)+'</button>';}).join('')+'</div>'
     +'<div class="pg-w">'+sw('Fără cupe',NOCUP,'pickCups')+sw('Fără risc 0–0',NORISK,'pickRisk')+'</div></div></div>';
 }
 function passes(p){return pontPasses(p,{min:MIN,noCups:NOCUP,noRisk:NORISK},RISK00_LEAGUES);}   // filtru-ponturi.js, același ca pe server
 function setAuto(on){
   if(on===AUTO)return;
-  if(!window.confirm(on?'Pornesc AUTOMAT?\n\nToate meciurile din filtru (λ ≥ '+lam(MIN)+(NOCUP?', fără cupe':'')+(NORISK?', fără risc 0–0':'')+') intră singure în Alese și pot fi cumpărate de bot.\n\nAloha trimite la bot cele mai bune șase meciuri live din Alese și le reface la 30 de secunde.':'Trec pe MANUAL? Aloha nu mai adaugă și nu mai trimite nimic singură. Ce e în Alese rămâne. Ce e la bot rămâne acolo până îl retragi, până la gol sau până la minutul din bot.'))return;
+  if(!window.confirm(on?'Pornesc AUTOMAT?\n\nToate meciurile din filtru (λ ≥ '+lamTxt(MIN)+(NOCUP?', fără cupe':'')+(NORISK?', fără risc 0–0':'')+') intră singure în Alese și pot fi cumpărate de bot.\n\nAloha trimite la bot cele mai bune șase meciuri live din Alese și le reface la 30 de secunde.':'Trec pe MANUAL? Aloha nu mai adaugă și nu mai trimite nimic singură. Ce e în Alese rămâne. Ce e la bot rămâne acolo până îl retragi, până la gol sau până la minutul din bot.'))return;
   AUTO=on;run(function(){return api('POST','/api/transmit',{auto:on});});
 }
 function head(){

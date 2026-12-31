@@ -1,7 +1,8 @@
 // Pagina ISTORIC (25.12.2026): Over 0.5 dupa λ v2 (/api/over05-history) + cat de reale sunt procentele (/api/calibration).
 // Doar citire si afisare.
 (function(){
-  var BANDS=['sub 2.0','2.0 – 2.5','2.5 – 2.9','2.9 – 3.3','peste 3.3'];
+  // edges = marginile treptelor de la server; a treia e pragul ales în Ponturi
+  function bandName(i){var e=hist.edges;return i===0?'sub '+lamTxt(e[0]):i===e.length?'peste '+lamTxt(e[i-1]):lamTxt(e[i-1])+' – '+lamTxt(e[i]);}
   var MODS=[['goals_total_1.5','Over 1.5'],['goals_total_2.5','Over 2.5'],['gg','GG']];
   var GRPS=[['','Toate ligile'],['_high','Goluri multe'],['_mid','Medii'],['_low','Puține']];
   var hist=null,cal=null,errH=false,errC=false,open={},grp={},seq=0;
@@ -18,7 +19,7 @@
     var t=hist.top,h='';
     if(t.n){
       var g=t.n-t.zero;
-      h+='<div class="hs-hero"><small>Over 0.5 · meciuri cu λ de la 2.9 în sus</small><strong>'+pc(100*g/t.n)+'%</strong>'
+      h+='<div class="hs-hero"><small>Over 0.5 · meciuri cu λ de la '+lamTxt(hist.min)+' în sus</small><strong>'+pc(100*g/t.n)+'%</strong>'
         +'<p>au avut cel puțin un gol: '+num(g)+' din '+num(t.n)+'.<br>'
         +(t.zero?num(t.zero)+(t.zero===1?' s-a':' s-au')+' terminat 0–0, adică 1 din '+Math.round(t.n/t.zero)+'.':'Niciunul nu s-a terminat 0–0.')+'</p></div>';
     }
@@ -27,9 +28,9 @@
     h+=sec('Câte se termină 0–0','După λ'+(d?', meciurile din '+d+' încoace':'')+'. Bara scurtă e mai bună.')
       +'<div class="hs-r hd"><span>λ</span><i></i><b>0–0</b><em>meciuri</em></div>';
     hist.bands.forEach(function(b,i){
-      h+='<div class="hs-r'+(i>2?' ok':'')+'"><span>'+BANDS[i]+'</span><i><u style="width:'+(r[i]/mx*100).toFixed(1)+'%"></u></i><b>'+(b.n?pc(r[i])+'%':'–')+'</b><em>'+num(b.n)+'</em></div>';
+      h+='<div class="hs-r'+(i>2?' ok':'')+'"><span>'+bandName(i)+'</span><i><u style="width:'+(r[i]/mx*100).toFixed(1)+'%"></u></i><b>'+(b.n?pc(r[i])+'%':'–')+'</b><em>'+num(b.n)+'</em></div>';
     });
-    h+=sec('Încă 0–0 la minutul…','De câte ori a mai căzut gol până la final (λ de la 2.9). Verde = peste 89%, cât trebuie ca să ieși pe plus cumpărând la 88c și vânzând la 99c.')+'<div class="hs-g">';
+    h+=sec('Încă 0–0 la minutul…','De câte ori a mai căzut gol până la final (λ de la '+lamTxt(hist.min)+'). Verde = peste 89%, cât trebuie ca să ieși pe plus cumpărând la 88c și vânzând la 99c.')+'<div class="hs-g">';
     hist.minutes.forEach(function(m){
       var p=m.n?100*m.goal/m.n:0,few=m.n<30;
       h+='<div class="'+(few?'':p>89?'g':p>=80?'a':'r')+'"><small>'+m.minute+'\'</small><b>'+(m.n?Math.round(p)+'%':'–')+'</b><em>'+(m.n?'din '+num(m.n):'')+'</em></div>';
@@ -83,6 +84,7 @@
     get('/api/calibration').then(function(d){if(q===seq){cal=d;render();}},function(){if(q===seq){errC=true;render();}});
   }
   // Tras in jos = refresh: randurile deschise se strang (regula din toata aplicatia)
+  window.addEventListener('lam-min',function(){if($('hs-overlay').classList.contains('open'))load();});
   window.hsRefresh=function(){open={};grp={};render();load();};
   window.showHistoricModal=function(){$('hs-overlay').classList.add('open');$('hs-body').scrollTop=0;hsRefresh();};
   window.hsClose=function(){$('hs-overlay').classList.remove('open');};

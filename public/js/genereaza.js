@@ -28,7 +28,7 @@
         :{id:x.id,hid:x.hid,aid:x.aid,h:x.h,a:x.a,hl:x.hl,al:x.al,t:x.t,pm:x.pm,p:mk[2](x),m:x};
     });
     var all=a.length;
-    a=a.filter(function(m){return m.p!=null&&(!S.lam||m.t>=2.9)&&(!S.pm||m.pm);}).sort(function(x,y){return y.p-x.p;});
+    a=a.filter(function(m){return m.p!=null&&(!S.lam||m.t>=lamMin())&&(!S.pm||m.pm);}).sort(function(x,y){return y.p-x.p;});
     a.all=all;return a;
   }
   function seg(l,cur,at){return l.map(function(x){return '<button type="button" '+at+'="'+x[0]+'" aria-pressed="'+(x[0]===cur)+'"'+(x[0]===cur?' class="on"':'')+'>'+x[1]+'</button>';}).join('');}
@@ -48,7 +48,7 @@
     var L=S.day==='live',mk=market(),l=list(),n=function(d){return data?coming(d).length:'';},h;
     h='<div class="gn-g">'+seg([['live','Live <em>'+live().length+'</em>'],['azi','Azi <em>'+n('azi')+'</em>'],['maine','Mâine <em>'+n('maine')+'</em>']],S.day,'data-day')+'</div>'
       +'<div class="gn-g m" id="gn-mk">'+seg(L?LIVE:PRE,mk[0],'data-mk')+'</div>'
-      +'<div class="gn-f"><b>'+(l.length?(l.length>S.n?'Top '+S.n:l.length===1?'1 meci':l.length+' meciuri'):'')+(l.length&&l.length>S.n?'<small>din '+l.length+'</small>':'')+'</b><button type="button" data-fl="lam" class="g'+(S.lam?' on':'')+'" aria-pressed="'+S.lam+'">λ de la 2.9</button><button type="button" data-fl="pm" class="p'+(S.pm?' on':'')+'" aria-pressed="'+S.pm+'">Polymarket</button></div>';
+      +'<div class="gn-f"><b>'+(l.length?(l.length>S.n?'Top '+S.n:l.length===1?'1 meci':l.length+' meciuri'):'')+(l.length&&l.length>S.n?'<small>din '+l.length+'</small>':'')+'</b><button type="button" data-fl="lam" class="g'+(S.lam?' on':'')+'" aria-pressed="'+S.lam+'">λ de la '+lamTxt()+'</button><button type="button" data-fl="pm" class="p'+(S.pm?' on':'')+'" aria-pressed="'+S.pm+'">Polymarket</button></div>';
     if(L&&!ST.connected&&!live().length)h+=empty('Nu ești conectat la Live','Conectează-te ca să vezi meciurile în desfășurare.','<button type="button" class="btn-connect" style="margin-top:16px" onclick="connect()">CONECTARE</button>');
     else if(!L&&!data)h+=err?empty('Meciurile nu s-au încărcat','Verifică conexiunea și încearcă din nou.','<button type="button" class="gn-more" data-again>Încearcă din nou</button>'):'<div class="spinner"><div class="spin"></div></div>';
     else if(!l.length)h+=l.all?empty('Niciun meci cu filtrele alese',l.all+(l.all===1?' meci e ascuns.':' meciuri sunt ascunse.')+' Oprește un filtru ca să le vezi.'):empty(L?'Niciun meci live acum':'Niciun meci '+(S.day==='azi'?'azi':'mâine'),L?'Aici apar când începe primul.':'Încă nu avem meciuri cu λ pentru ziua asta.');
@@ -113,6 +113,7 @@
   // Tras în jos: compusul deschis și lista lungită se strâng, apoi se reîncarcă. Meciurile alese rămân.
   window.gnRefresh=function(){S.panel=false;S.n=10;pxAt=0;load(true);draw();};
   setInterval(function(){if(!on()||document.hidden)return;if(S.day!=='live')load();draw();},5000);
+  window.addEventListener('lam-min',draw);
   function click(e){
     var b=e.target.closest('button');if(!b)return;
     var g=function(a){return b.getAttribute(a);};

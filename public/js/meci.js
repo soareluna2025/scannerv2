@@ -139,7 +139,7 @@ function mdRenderSumar(d){
     note=ng==null&&mn>=90?'După minutul 90 nu mai calculăm „Încă un gol”.':'';
   }else nums=cell('Over 0.5',lt==null||stale?'—':pctTxt((1-Math.exp(-lt))*100),lt==null||stale?'':mdxCol((1-Math.exp(-lt))*100));
   if(!ft)nums+=cell(live?'Over '+(hg+ag)+'.5':'Polymarket',px);
-  nums+=cell(live?'λ înainte':'λ total',lt==null?'—':lt.toFixed(2),lt==null?'':lt>=2.9?'#22c55e':'#f59e0b');
+  nums+=cell(live?'λ înainte':'λ total',lt==null?'—':lt.toFixed(2),lt==null?'':lt>=lamMin()?'#22c55e':'#f59e0b');
   if(!live)nums+=cell('Încredere',cs==null?'—':cs+'%',cs==null?'':cs>=70?'#22c55e':cs>=55?'#f59e0b':'#ff6b78');
   out+='<div class="mdx-hero"><div class="mdx-tm">'+team(th,hn,_md.homeId)+'<div class="mdx-mid">'+mid+'</div>'+team(ta,an,_md.awayId)+'</div><div class="mdx-4">'+nums+'</div>'+(note?'<p>'+note+'</p>':'')+'</div>';
 

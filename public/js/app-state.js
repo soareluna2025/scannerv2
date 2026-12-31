@@ -993,3 +993,13 @@ document.addEventListener('touchend',function(){
 setInterval(function(){var ov=document.getElementById("dp-overlay");if(ov&&ov.classList.contains("open"))dpRenderPage();},60000);
 
 setInterval(function(){document.querySelectorAll(".dp-cd").forEach(function(e){var d=+e.getAttribute("data-ko")-Date.now();if(d<=0){e.textContent="LIVE";e.style.color="#ef4444";}else{e.textContent=_dpCd(d);e.style.color=d<1800000?"#ef4444":"#3b82f6";}});},1000);
+
+// ── λ minim, ales în Ponturi (transmit.js): pragul pentru „λ bun” pe toate ecranele. Ținut minte pe telefon, ca să fie corect din prima clipă. ──
+var _lamMin=0;
+function lamMin(){if(!_lamMin){try{_lamMin=parseFloat(localStorage.getItem('aloha_lam_min'))||0;}catch(e){}if(!(_lamMin>=2&&_lamMin<=5))_lamMin=2.9;}return _lamMin;}
+function lamTxt(v){v=v==null?lamMin():Number(v);return (Math.abs(v*10-Math.round(v*10))>1e-6?v.toFixed(2):v.toFixed(1)).replace('.',',');}
+function setLamMin(v){
+  if(!(v>0)||v===lamMin())return;
+  _lamMin=v;try{localStorage.setItem('aloha_lam_min',v);}catch(e){}
+  window.dispatchEvent(new Event('lam-min'));
+}

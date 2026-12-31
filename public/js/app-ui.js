@@ -1037,6 +1037,7 @@ function _pmPastOnly(d, f){
     return {country:g.country, league_id:g.league_id, league_name:g.league_name, matches:g.matches.filter(function(m){ return _pmFinal(m) && (!f || f(m)); })};
   }).filter(function(g){ return g.matches.length; });
 }
+window.addEventListener('lam-min', function(){ pmRenderPast(); if (typeof _md === 'object' && _md && _md.data && _md.tabIdx === 0) mdRender(); });
 function pmRenderPast(){
   var body = document.getElementById('pm-body'), d = _pmHistData;
   if (!d || !(PM_DATE < pmTodayStr())) return;
@@ -1053,9 +1054,9 @@ function pmRenderPast(){
   if (!z) _pmZero = false;
   _pmCount('<b>' + (_pmZero ? z : n) + ((_pmZero ? z : n) === 1 ? ' meci' : ' meciuri') + '</b><span>' + (_pmZero ? 'terminate 0–0' : 'rezultate finale') + '</span>');
   _pmZeroBtn(z);
-  var hi = all.filter(function(m){ return m.lam >= 2.9; });
+  var hi = all.filter(function(m){ return m.lam >= lamMin(); });
   var tile = function(l, k, t){ return '<div><small>' + l + '</small><b>' + Math.round(100*k/t) + '%</b><em>' + k + ' din ' + t + '</em></div>'; };
-  body.innerHTML = '<div class="pmr-s"><div class="t"><small>λ de la 2.9</small><b>' + (hi.length ? (cnt(hi, _pmGoals) + '/' + hi.length) : '–') + '</b><em>' + (hi.length ? 'cu gol' : 'niciun meci') + '</em></div>'
+  body.innerHTML = '<div class="pmr-s"><div class="t"><small>λ de la ' + lamTxt() + '</small><b>' + (hi.length ? (cnt(hi, _pmGoals) + '/' + hi.length) : '–') + '</b><em>' + (hi.length ? 'cu gol' : 'niciun meci') + '</em></div>'
     + tile('Over 0.5', n - z, n) + tile('Over 1.5', cnt(all, function(m){ return _pmGoals(m) > 1; }), n)
     + tile('GG', cnt(all, function(m){ return m.home_goals > 0 && m.away_goals > 0; }), n) + '</div>'
     + pmPastGroups(_pmZero ? _pmPastOnly(d, function(m){ return !_pmGoals(m); }) : groups, 'pm_collapse_', _pmZero);
