@@ -58,7 +58,7 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       res.setHeader('Cache-Control', 'no-store');
       const filter = await transmitter.getFilter();
-      return res.status(200).json({ configured: transmitter.configured(), auto: await transmitter.getAuto(), min_lambda: filter.min, no_cups: filter.noCups, no_risk: filter.noRisk, ...(({ minute, buy, nextIn }) => ({ last_minute: minute, buy_cents: buy, next_in: nextIn }))(transmitter.rules()), matches: await transmitter.list() });
+      return res.status(200).json({ configured: transmitter.configured(), auto: await transmitter.getAuto(), min_lambda: filter.min, no_cups: filter.noCups, no_risk: filter.noRisk, ...(({ first, minute, buy, nextIn }) => ({ first_minute: first, last_minute: minute, buy_cents: buy, next_in: nextIn }))(transmitter.rules()), matches: await transmitter.list() });
     }
     if (req.method === 'POST' && typeof req.body?.auto === 'boolean') {
       const auto = await transmitter.setAuto(req.body.auto);

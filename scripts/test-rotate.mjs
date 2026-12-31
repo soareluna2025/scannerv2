@@ -6,7 +6,7 @@ import { createTransmitter, fromPick } from '../api/utils/transmit-core.js';
 const KO = '2026-12-29T19:45:00Z', MIN = 60_000;
 // pts: id -> puncte in ultimele 10 minute (null = fara statistici, 'aduna' = inca nu are 10 minute); age: minute jucate; price: id -> centi, null (fara oferta), 'cazut' (Polymarket nu raspunde) sau 'fara' (fara piata)
 function rig(names, { auto = true, entry = null } = {}) {
-  const s = { t: Date.parse('2026-12-29T20:06:00Z'), pts: {}, age: {}, price: {}, src: {}, goals: {}, minute: 20, auto, gone: new Set(), logs: [] };
+  const s = { t: Date.parse('2026-12-29T20:06:00Z'), pts: {}, age: {}, price: {}, src: {}, goals: {}, minute: 20, min: {}, auto, gone: new Set(), logs: [] };
   s.rows = names.map((home, i) => ({ fixture_id: i + 1, kickoff: KO, bot: false, attempted: false, data: fromPick({ fixture_id: i + 1, home, away: 'Rival' + (i + 1), kickoff: KO, lambda_total: 3 }) }));
   for (const r of s.rows) { s.pts[r.fixture_id] = 50 - r.fixture_id; s.price[r.fixture_id] = 85; }
   const query = async (sql, p = []) => {
@@ -17,15 +17,15 @@ function rig(names, { auto = true, entry = null } = {}) {
     if (to) for (const id of p[0].slice(1, -1).split(',').map(Number)) s.rows.find(r => r.fixture_id === id).bot = to[1] === 'TRUE';
     return { rows: [] };
   };
-  const getLive = () => s.rows.filter(r => !s.gone.has(r.fixture_id)).map(r => ({ fixture: { id: r.fixture_id, date: KO, status: { short: '1H', elapsed: s.minute } }, teams: {}, league: { id: 43 }, events: [],
+  const getLive = () => s.rows.filter(r => !s.gone.has(r.fixture_id)).map(r => ({ fixture: { id: r.fixture_id, date: KO, status: { short: '1H', elapsed: s.min[r.fixture_id] ?? s.minute } }, teams: {}, league: { id: 43 }, events: [],
     goals: { home: s.goals[r.fixture_id] || 0, away: 0 }, _src: s.src[r.fixture_id] }));
   s.tr = createTransmitter({ query, getLive, fetchFixtures: async () => [], readPicks: async () => [], readRiskLeagues: async () => [1], now: () => s.t,
     getAction: id => (s.pts[id] == null ? null : { onTarget: 0, shots: 60, corners: 0, at: s.t }),
     getRecent: id => ({ last10: s.pts[id] === 'aduna' ? null : s.pts[id], played: s.age[id] ?? s.minute }),
-    readSlugs: async ids => new Map(ids.map(id => [id, 'slug-' + id])),
+    onPolymarket: async () => true, readSlugs: async ids => new Map(ids.map(id => [id, 'slug-' + id])),
     priceOf: async id => { const p = s.price[id]; return { market: p !== 'fara', cents: typeof p === 'number' ? p : null, failed: p === 'cazut' }; },
     env: entry == null ? {} : { TRANSMIT_BASE_URL: 'https://bot.test', TRANSMIT_TOKEN: 't' },
-    fetchFn: async () => ({ ok: true, json: async () => ({ exclude_minute: 75, buy_cents: entry - 1, max_entry_cents: entry, held_match_ids: s.held || [] }) }) });
+    fetchFn: async () => ({ ok: true, json: async () => ({ min_minute: s.first, exclude_minute: 75, buy_cents: entry - 1, max_entry_cents: entry, held_match_ids: s.held || [] }) }) });
   s.turn = async (after = MIN) => {
     s.t += after; const log = console.log, before = s.logs.length;
     console.log = (...a) => s.logs.push(a.join(' '));
@@ -33,6 +33,7 @@ function rig(names, { auto = true, entry = null } = {}) {
     s.fresh = s.logs.slice(before);
     return s.rows.filter(r => r.bot).map(r => r.fixture_id);
   };
+  s.hello = async () => { s.auto = false; for (const r of s.rows) r.bot = false; await s.turn(); s.auto = true; };   // niciun meci la bot: semnalul de viata aduce setarile
   s.why = async id => (await s.tr.list()).find(m => m.fixture_id === id);
   return s;
 }
@@ -99,6 +100,18 @@ test('zero puncte: ultimul la rand, cu motivul lui; retras de Vlad revine abia c
   assert.deepEqual(await s.turn(), [2, 3, 4]); assert.equal((await s.why(1)).why, 'fara actiune acum');
   await s.tr.withdraw(2); s.rows[1].bot = false; assert.deepEqual(await s.turn(), [1, 3, 4]);
   s.pts[2] = 49; assert.deepEqual(await s.turn(), [2, 3, 4]);
+});
+
+test('sub minutul din bot nu ocupa loc: asteapta in Alese, cu prioritate la date, si intra la minutul lui', async () => {
+  const s = rig(['Arsenal', 'Burnley', 'Cardiff', 'Derby'], { entry: 88 }); s.first = 15; s.min[1] = 14;
+  await s.hello(); await s.turn();                                             // botul isi spune setarile
+  assert.deepEqual(s.rows.filter(r => r.bot).map(r => r.fixture_id), [2, 3, 4]);
+  assert.equal((await s.why(1)).why, 'asteapta minutul 15'); assert.ok(s.logs.some(l => /Arsenal .* asteapta minutul 15/.test(l)));
+  assert.ok(s.tr.priority().chosen.has(1));
+  s.min[1] = 15; assert.deepEqual(await s.turn(), [1, 2, 3]);
+  s.first = 25; await s.hello(); assert.deepEqual(await s.turn(), []); assert.equal((await s.why(1)).why, 'asteapta minutul 25');   // valoarea vine din bot
+  s.auto = false; await assert.rejects(s.tr.addLive(1), /minutul 25/); s.auto = true;
+  s.first = undefined; await s.hello(); assert.deepEqual(await s.turn(), [1, 2, 3]);   // bot vechi: fara minut minim, nimic blocat
 });
 
 let net, slug = 'epl-bur-lin-2026-12-29';

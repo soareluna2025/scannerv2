@@ -46,11 +46,12 @@ const nilNil = m => ['1H', 'HT', '2H'].includes(m.fixture?.status?.short) && (m.
 // De ce nu poate intra un meci live, dupa regulile lui Vlad; null = poate. x = { lambda, action, linked, cups, risk }
 export function playReason(m, x) {   // tine de joc: valabil si pentru meciurile alese
   const minute = m.fixture?.status?.elapsed;
-  // lastMinute = sliderul din bot, singurul loc unde se alege minutul
+  // firstMinute, lastMinute = sliderele din bot, singurul loc unde se aleg minutele
   if (!nilNil(m)) return 'nu e 0-0 in joc';
   if (!Number.isInteger(minute) || minute >= (x.lastMinute ?? 90)) return 'minut';
   if (m._src === 'goal-api-no-cards') return 'cartonase necunoscute';
   if (hasRed(m)) return 'cartonas rosu';
+  if (minute < (x.firstMinute ?? 0)) return 'asteapta minutul ' + x.firstMinute;   // sta in Alese, cu prioritate la date, si intra singur la minutul lui
   if (!x.linked) return 'nu e pe Polymarket';
   if (!x.action) return 'fara statistici';
   return x.action.last10 == null ? 'se aduna date' : null;
@@ -188,9 +189,9 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
   let ready = null, running = null, again = false;
   let asking = null, askFailedAt = -Infinity, answers = new Map();   // verificarea /fixtures ruleaza separat de trimitere
   let confirmed = new Map(), pulsing = null, pulseAt = 0;   // ce a primit botul la meciurile live (doar in memorie)
-  // Setarile din bot, primite la fiecare raspuns: minutul, BUY si pretul pana la care incearca. Necunoscute inca = fara limita aici, botul le aplica oricum.
+  // Setarile din bot, primite la fiecare raspuns: primul si ultimul minut, BUY si pretul pana la care incearca. Necunoscute inca = fara limita aici, botul le aplica oricum.
   // held = meciul cu pariu sau ordin: sta separat (primul ecran al botului) si nu se numara intre cele trei.
-  let rules = { minute: null, buy: null, entry: null, held: [] };
+  let rules = { first: null, minute: null, buy: null, entry: null, held: [] };
   let helloAt = 0;   // ultima lista goala trimisa
   let tracked = new Map(), listOk = false;   // id meci activ -> ultima semnatura vazuta in fluxul live; listOk = Alese s-a citit din baza
 
@@ -277,6 +278,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     const data = { ...applyLive(base, m), updated_at_utc: new Date(now()).toISOString() };
     if (data.cards.home_red + data.cards.away_red > 0) throw new Error('are cartonas rosu, botul nu cumpara');
     if (!(await getAuto())) {
+      if (m.fixture.status.elapsed < (rules.first ?? 0)) throw new Error(`botul cumpara de la minutul ${rules.first}. Trimite-l atunci`);
       const n = (await query("SELECT fixture_id, data, bot, attempted FROM transmit_matches WHERE state='active' AND fixture_id<>$1 AND kickoff > now() - interval '1 day'", [fid])).rows
         .filter(x => (x.bot ?? x.attempted) && !isHeld(Number(x.fixture_id)) && !TERMINAL.has(x.data.status_short)).length;
       if (n >= TOP_COUNT) throw new Error('la bot sunt deja trei meciuri. Retrage unul mai intai');
@@ -298,7 +300,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     const t = now(), good = [], ranked = [];
     for (const m of live) {
       const id = Number(m.fixture.id), linked = !!slugs.get(id), action = liveAction(m, t), lambda = linked ? await lambdaOf(id) : null;
-      const no = reason(m, { action, linked, lambda, lastMinute: rules.minute });
+      const no = reason(m, { action, linked, lambda, firstMinute: rules.first, lastMinute: rules.minute });
       if (no) { why.set(id, no); continue; }
       if (action.last10 === 0) why.set(id, 'fara actiune acum');   // ramane ultimul la rand: botul nu il cumpara cat e pe zero
       good.push({ id, last10: action.last10, played: action.played, lambda });
@@ -587,7 +589,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     if (!r.ok && !(method === 'DELETE' && r.status === 404)) throw new Error('HTTP ' + r.status);
     const b = method === 'POST' && r.json ? await r.json().catch(() => null) : null;
     if (!Number.isInteger(b?.exclude_minute)) return;
-    const next = { minute: b.exclude_minute, buy: b.buy_cents ?? null, entry: b.max_entry_cents ?? null, held: (b.held_match_ids || []).map(Number) };
+    const next = { first: Number.isInteger(b.min_minute) ? b.min_minute : null, minute: b.exclude_minute, buy: b.buy_cents ?? null, entry: b.max_entry_cents ?? null, held: (b.held_match_ids || []).map(Number) };
     if (JSON.stringify(next) === JSON.stringify(rules)) return;
     if (next.minute !== rules.minute) onMinute(next.minute);
     rules = next;
