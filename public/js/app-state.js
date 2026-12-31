@@ -301,7 +301,8 @@ function _dpCd(d){var s=Math.max(0,Math.floor(d/1000));var h=Math.floor(s/3600);
 function _dpTimeHtml(p){var t=_dpKo(p);if(isNaN(t))return "";var d=t-Date.now();var st="font-size:22px;font-weight:800;line-height:1;text-align:center;width:100%;";if(d<=0)return "<div style="+st+"color:#ef4444>LIVE</div>";var c=d<1800000?"#ef4444":"#3b82f6";return "<div class=dp-cd data-ko="+t+" style="+st+"color:"+c+">"+_dpCd(d)+"</div>";}
 function _dpPolyOnly(){var m=window._pmLinks||{};return _dpPicks.filter(function(q){return m[q.fixture_id];}).sort(function(a,b){return (_dpKo(a)||9e15)-(_dpKo(b)||9e15);});}   // ordine cronologica: cele care incep mai repede sunt primele
 // Cartonașul din Ponturi, același în Toate, Alese și Nealese (transmit.js trimite în o ce diferă: scor, stare, buton, colț).
-// Sus ligă + steluță; mijloc echipe | procent + piață + λ; jos countdown + Polymarket | transmitere | preț live (public/css/ponturi.css).
+// Sus ligă + steluță; mijloc echipe | preț live; jos countdown + Polymarket | transmitere | procent (live: scorul) + piață + λ (public/css/ponturi.css).
+// Meciul încheiat nu mai are preț: scorul rămâne sus și rezultatul (o.px) jos.
 function dpCardHtml(p,o){
   o=o||{};var open=o.open!=null?o.open:_dpCanOpen(p)?'dpMatch('+p.fixture_id+')':'';
   // Logo (img doar dacă URL http; lipsă → nimic). onerror ascunde img-ul stricat.
@@ -329,14 +330,14 @@ function dpCardHtml(p,o){
   var lam=typeof _lamV2Span==='function'?_lamV2Span(p.fixture_id,'','\u00a0 λ ',p.lambda_total!=null?'\u00a0 λ '+Number(p.lambda_total).toFixed(2):''):'';
   var lg=p.league_name?('<div class="dp-league">'+flagHtml(p.flag,p.country)+'<span class="pk-lg">'+_dpEsc(p.league_name)+(p.country?' · '+_dpEsc(p.country):'')+'</span></div>'):'';
   var fv=(typeof isFav==='function')&&isFav(p.fixture_id);
+  var pr='<div class="pk-pr">'+(o.big||'<b>'+conf+'</b>')+'<small>'+_dpEsc(p.market)+lam+'</small></div>',px='<div class="pk-px">'+(o.px||_dpWsDotHtml()+_dpPxHtml(p.fixture_id))+'</div>';
   return '<div class="wc-pont pk'+(o.cls||'')+'"'+(open?' onclick="'+open+'" style="cursor:pointer"':'')+'>'
     +'<div class="pk-top">'+lg+(typeof risk00Badge==='function'?risk00Badge(p.league_id):'')
       +(o.tag||'')+(o.corner||'<button class="star-btn'+(fv?' active':'')+'" onclick="event.stopPropagation();toggleFavDp('+p.fixture_id+',this)">'+(fv?'⭐':'☆')+'</button>')+'</div>'
-    +'<div class="pk-mid"><div class="pk-teams">'+team(p.home_logo,p.home)+team(p.away_logo,p.away)+'</div>'
-      +'<div class="pk-pr">'+(o.big||'<b>'+conf+'</b>')+'<small>'+_dpEsc(p.market)+lam+'</small></div></div>'
+    +'<div class="pk-mid"><div class="pk-teams">'+team(p.home_logo,p.home)+team(p.away_logo,p.away)+'</div>'+(o.px?pr:px)+'</div>'
     +'<div class="pk-bot"><div class="pk-time">'+(o.time||_dpTimeHtml(p))+(o.pm!=null?o.pm:typeof _pmInline==='function'?_pmInline(p.fixture_id):'')+'</div>'
       +(o.btn||'<span></span>')
-      +'<div class="pk-px">'+(o.px||_dpWsDotHtml()+_dpPxHtml(p.fixture_id))+'</div></div>'
+      +(o.px?px:pr)+'</div>'
     +'</div>';
 }
 function dpRenderPage(){
