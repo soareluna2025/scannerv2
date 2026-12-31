@@ -55,3 +55,8 @@ test('GOAL oprit: ca înainte, azi și încă 7 zile, 31 de zile de rezultate', 
   assert.deepEqual(SENT, [0, 1, 2, 3, 4, 5, 6, 7].map(n => `/fixtures?date=${day(n)}&status=NS&timezone=UTC`));
   assert.match(readFileSync(new URL('../api/cron/referee-stats.js', import.meta.url), 'utf8'), /goal \? -1 : -30; d <= \(goal \? -1 : 3\)/);
 });
+test('planul gratuit (10 cereri pe minut): a doua cerere pleacă, la câteva secunde', { timeout: 15_000 }, async () => {
+  const { gate, noteHeaders } = await import('../api/utils/api-gate.js');
+  noteHeaders(new Headers({ 'x-ratelimit-limit': '10', 'x-ratelimit-remaining': '9' }));
+  await gate(1);
+});

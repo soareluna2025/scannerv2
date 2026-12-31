@@ -11,7 +11,7 @@ let tokens = 7, back = 1, last = now(), hold = 0, holdBack = 0, lag = 0, timer =
 const q1 = [], q2 = [], sent = { 0: [], 1: [], 2: [] };
 
 const rate = () => L.perMin / 60 * 0.9;
-const burst = () => rate() * 0.4;   // cel mult atâtea cereri odată, fără vârfuri
+const burst = () => Math.max(1, rate() * 0.4);   // cel mult atâtea cereri odată, fără vârfuri; minimum una, altfel la planul gratuit (10/min) nu mai pleacă nimic
 const backRate = () => Math.min(BACK_MAX, rate() * 0.55);
 function refill() {
   const t = now(), s = (t - last) / 1000; last = t;
