@@ -3,6 +3,36 @@
 > Stare: IDEE. Nimic construit. Schițele de ecrane (6 poze) au fost trimise lui Vlad în chat pe 31.12.2026.
 > Partea 1 = propunerile și întrebările lui Claude, neaprobate. Partea 2 = planul lui Vlad, cuvânt cu cuvânt.
 
+## Partea 0 — unde am rămas (31.12.2026, seara). PLAN DE VIITOR, nu se construiește acum (Vlad)
+
+**Hotărât de Vlad**
+- Logo: A-ul cu bifă violet (`docs/aloha-tips/0-logo.png`). Stil serios: negru, alb, un singur violet (#7A45F5), fără neon, fără mascote.
+- Contul: email + cod de 6 cifre, fără parolă.
+- Plata: 1 USDC pe bilet câștigat, din seif (escrow, USDC pe Polygon); pierdut sau anulat = înapoi. Clientul își încarcă singur seiful: trimite USDC
+  sau apasă „Am card” și i se deschide site-ul unei firme (Ramp / Transak / MoonPay, de verificat). Noi nu vindem crypto și nu ne legăm de carduri.
+- Înainte de deschidere se văd cota, câte meciuri are biletul și ora primului meci; biletul se închide la primul meci.
+- 14 bilete pe zi, la 06:00. Datele vin din AlohaScan pe același drum ca la bot; Tips nu calculează nimic.
+- Cât pune clientul pe bilet nu ne privește.
+
+**Propus de Claude, neconfirmat**
+- Scorul live și „ce mai lipsește” pe bilet; „Deschide toate 14”; cât iese de obicei scris pe fiecare treaptă; cod nou pe email la retragere.
+- Biletele alese după cotă, nu după λ v2 (vezi mai jos). Registru public, cu toate rezultatele, plin câteva săptămâni înainte de lansare.
+- Reclamă: un cont pe limbă (română, engleză), fără VPN; TikTok și Telegram restricționează reclamele la ponturi; Italia se ocolește.
+
+**Schițe** (cifre inventate): `docs/aloha-tips/`. Mai lipsesc în stilul nou: emailul și codul (cele de acum sunt în stilul vechi), registrul, biletul pierdut, panoul lui Vlad.
+
+**Măsurat pe 13.319 meciuri, 162 de zile (16.05–26.12.2026), cote Bet365**
+- Toate cele 14 bilete se pot face în 148–156 de zile din 162; ies în medie 7,1–7,4 pe zi.
+- Alese după cotă ies: 1,15 = 82%, 1,30 = 78%, 1,50 = 66%, 2,00 = 49%, 2–3 = 40%, 3–5 = 30%, 5+ = 20%. Șansa scrisă a fost corectă (53% estimat, 52% ieșit).
+- Alese după λ v2: 70% estimat, 52% ieșit. λ v2 nu știe pe aceste piețe aproape nimic peste cotă (`scripts/measure_value.py`: −0,43 la miza 10, marja 0,42).
+- Clientul pierde în medie cam 5,8% din ce joacă la varianta după cotă. Deci: nu se promite câștig, se arată toate rezultatele.
+
+**Înainte să pornim**
+1. Cote noi: de la 27.12.2026 nu mai vin (API-Football pe plan gratuit), iar colectarea de acum le ia doar după meci; trebuie luate dimineața.
+2. Avocat: seiful cu banii clienților (licență crypto?), unde avem voie să promovăm ponturi. Serverul în Emirate nu ajută.
+3. Marca: de verificat dacă logo-ul cu bifă nu seamănă cu unul înregistrat. Domeniu.
+4. Concurență găsită: TIPR (Australia, 1 $ pe pont, bani înapoi la pierdere), Betvisors (SUA), Tipshot (contract pe Polygon).
+
 ## Partea 1 — de discutat
 
 **Ideea adăugată în schițe: sigiliul.** La publicare, amprenta (hash) biletului ascuns se afișează public. După meci biletul se dezvăluie, iar oricine poate verifica
