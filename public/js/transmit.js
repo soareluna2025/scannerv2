@@ -205,7 +205,7 @@ function sentList(b){
   var out='';
   if(!b.open.length)out+=empty('Alese e gol','Alege meciuri din Nealese. La bot ajung doar cele de aici.');
   else{
-    if(bet.length)out+=h('Pariul botului',bet.length,'bt')+cards(bet,true);
+    if(bet.length)out+=h(bet.length>1?'Pariurile boților':'Pariul botului',bet.length,'bt')+cards(bet,true);
     out+=h('La bot acum',at.length,'gr',AUTO?'<i id="tx-left">'+left()+'</i>':'');
     if(at.length)out+=cards(at,true);
     else out+='<div class="tl-n">'+(lv.length?(AUTO?'Niciun meci live din Alese nu are voie la bot acum.':'Apasă „Trimite” pe un meci live.'):next.length?'Urmează '+htmlEsc(name(next[0]))+', '+nm(dkey(next[0].kickoff),next[0].kickoff)+' la '+new Date(next[0].kickoff).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'})+'.':'')+'</div>';

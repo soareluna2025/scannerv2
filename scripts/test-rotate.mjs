@@ -1,6 +1,7 @@
 // Alegerea celor trei meciuri de la bot, trecere cu trecere. Rulare: node --test --experimental-test-module-mocks scripts/test-rotate.mjs
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createTransmitter, fromPick } from '../api/utils/transmit-core.js';
 
 const KO = '2026-12-29T19:45:00Z', MIN = 60_000;
@@ -88,6 +89,14 @@ test('pretul peste BUY apare ca motiv; meciul cu pariu nu apare', async () => {
   assert.ok(s.logs.some(l => /Burnley - Rival2 \(2\) nu e la bot: pretul e peste BUY/.test(l))); assert.equal((await s.why(2)).why, 'pret'); s.fresh = []; await s.turn(); assert.ok(!s.fresh.some(l => /Cardiff.*nu e la bot/.test(l)));
 });
 
+test('trei boti: cele trei meciuri cu pariu nu ocupa loc, langa ele raman trei de ales', async () => {
+  const s = rig(['Arsenal', 'Burnley', 'Cardiff', 'Derby', 'Everton', 'Fulham', 'Grimsby'], { entry: 88 });
+  s.held = [1, 2, 3]; await s.hello();                                         // botul isi spune pariurile
+  for (const id of s.held) s.rows[id - 1].bot = true;
+  assert.deepEqual(await s.turn(), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual([...s.tr.priority().held], [1, 2, 3]);
+  assert.match(readFileSync('public/js/transmit.js', 'utf8'), /Pariurile boților/);
+});
 test('clasamentul: puncte in ultimele 10 minute, apoi meciul mai nou, apoi λ; fara 10 minute de date nu intra', async () => {
   const s = rig(['Arsenal', 'Burnley', 'Cardiff', 'Derby', 'Everton']);
   Object.assign(s.pts, { 1: 2, 2: 9, 3: 9, 4: 'aduna', 5: 9 }); Object.assign(s.age, { 1: 16, 2: 60, 3: 16, 5: 60 }); s.rows[4].data.lambda_total = 3.4;
