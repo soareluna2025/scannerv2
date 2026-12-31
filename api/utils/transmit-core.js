@@ -675,7 +675,21 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     }
   }
 
-  async function call(cfg, method, path, body, timeout = 10_000) {
+  // Ce stim despre legatura cu botul, pentru AlohaAdmin (utils/bot-link.js); nu hotaraste nimic aici.
+  const link = { since: now(), okAt: null, failAt: null, error: null, bot: null };
+  async function call(cfg, method, path, body, timeout) {
+    try {
+      const out = await send(cfg, method, path, body, timeout);
+      link.okAt = now(); link.error = null;
+      return out;
+    } catch (e) {
+      if (e.message === 'HTTP 409') { link.okAt = now(); link.error = null; }   // botul a raspuns: tine meciul
+      else { link.failAt = now(); link.error = /^HTTP 40[13]/.test(e.message) ? 'botul nu recunoaște cheia' : /^HTTP/.test(e.message) ? 'botul a răspuns cu eroare (' + e.message + ')' : e.name === 'TimeoutError' ? 'botul nu răspunde la timp' : 'nu se poate ajunge la bot'; }
+      throw e;
+    }
+  }
+
+  async function send(cfg, method, path, body, timeout = 10_000) {
     const list = method === 'POST' && nextList ? JSON.stringify(nextList) : '', carry = list && (list !== nextSent || now() - nextSentAt >= KEEPALIVE_MS);
     if (carry) body = { ...body, upcoming: nextList };
     const r = await fetchFn(cfg.base + path, {
@@ -686,6 +700,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     if (!r.ok && !(method === 'DELETE' && r.status === 404)) throw new Error('HTTP ' + r.status);
     if (carry) { nextSent = list; nextSentAt = now(); }
     const b = method === 'POST' && r.json ? await r.json().catch(() => null) : null;
+    if (b?.bot && Array.isArray(b.bot.bots)) link.bot = b.bot;
     if (!Number.isInteger(b?.exclude_minute)) return;
     const told = { first: Number.isInteger(b.min_minute) ? b.min_minute : null, minute: b.exclude_minute, buy: b.buy_cents ?? null, entry: b.max_entry_cents ?? null, held: (b.held_match_ids || []).map(Number) };
     if (JSON.stringify(told) === JSON.stringify(rules)) return;
@@ -806,5 +821,5 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
   // Pentru canalul GOAL: meciurile din Alese (null = nu se pot citi acum) si cele cu pariu sau ordin.
   const priority = () => ({ chosen: listOk ? new Set(tracked.keys()) : null, held: new Set([...rules.held, ...[...held].filter(([, until]) => until > now()).map(([id]) => id)]) });
 
-  return { priority, add, addLive, remove, withdraw, clear, list, sync, onLive, rotate, getAuto, setAuto, getFilter, setFilter, rules: () => ({ ...rules, nextIn: Math.max(0, nextAt - now()) }), configured: () => !!config() };
+  return { link: () => ({ ...link, rules: { first: rules.first, minute: rules.minute, buy: rules.buy } }), priority, add, addLive, remove, withdraw, clear, list, sync, onLive, rotate, getAuto, setAuto, getFilter, setFilter, rules: () => ({ ...rules, nextIn: Math.max(0, nextAt - now()) }), configured: () => !!config() };
 }

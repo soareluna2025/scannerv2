@@ -8,6 +8,7 @@ import { execFile } from 'node:child_process';
 import { open, readFile, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { getMoviodds, setMoviodds, goalStatus, goalReset } from './cron/scanner.js';
+import { botLink } from './utils/bot-link.js';
 import { apiOff, apiOffNow, goalOnNow, setApiOn, setGoalOn } from './utils/api-switch.js';
 import { fetchApiFootball } from './utils/fetch-api.js';
 import { checkTableFreshness } from './utils/table-freshness.js';
@@ -165,7 +166,7 @@ router.get('/home', async (req, res) => {
     api_on: !apiOffNow(), goal: { on: goalOnNow(), ...goalStatus() },
     scanner: { live: live?.matches?.length ?? null, age_s: live?.ts ? Math.round((Date.now() - live.ts) / 1000) : null },
     bot: { configured: !!(process.env.TRANSMIT_BASE_URL && process.env.TRANSMIT_TOKEN), known: !!(set && tr), auto: set?.[0]?.auto === true,
-      min: Number(set?.[0]?.min_lambda ?? 2.9), no_cups: set?.[0]?.no_cups === true, no_risk: set?.[0]?.no_risk === true, ...(tr?.[0] || {}) },
+      min: Number(set?.[0]?.min_lambda ?? 2.9), no_cups: set?.[0]?.no_cups === true, no_risk: set?.[0]?.no_risk === true, ...(tr?.[0] || {}), link: botLink(global.botLink?.()) },
     problems: err?.[0] || null, api, moviodds,
     today: { picks: picks ? picks.picks.filter(p => p.kickoff && day(p.kickoff) === day(Date.now())).length : null, bot: tr?.[0]?.today ?? null },
     stabilize: _stabilize.running ? { step: _stabilize.currentStep, total: _stabilize.total } : null,

@@ -48,6 +48,7 @@ const transmitter = createTransmitter({
 });
 
 export function startTransmitter() {
+  global.botLink = () => (transmitter.configured() ? transmitter.link() : null);   // pentru AlohaAdmin
   global.botPriority = () => transmitter.priority();   // cine are întâietate la locurile de pe canalul GOAL (scanner.js)
   global.onLiveData = (matches, readAt) => transmitter.onLive(matches, readAt);
   transmitter.sync();
