@@ -42,14 +42,22 @@ const timeOf = (m, k) => {
 const priceAt = (m, t) => { let i = m.secs.findLastIndex(s => s <= t); return i >= 0 && t - m.secs[i] <= 2 * m.bucket ? m.prices[i] : null; };
 const ptsAt = (m, k) => { for (let d = 0; d <= 2; d++) if (m.pts.has(k - d)) return m.pts.get(k - d); return null; };
 const KS = []; for (let k = 5; k <= 85; k++) { KS.push(k); if (k === 45) KS.push(HALF); }
-let noGoalTime = 0;
+// Minutul golului lipsește la unele meciuri (după 27.12 nu mai vin evenimente). Scoase, ar lipsi doar meciuri câștigate: golul se ia
+// din preț: de când sare la 97c+ și rămâne acolo. Cumpărarea se oprește cu un interval mai devreme.
+const goalByPrice = m => { let i = m.prices.length; while (i > 0 && m.prices[i - 1] >= 0.97) i--; return i < m.prices.length ? m.secs[i] : null; };
+let noGoalTime = 0, byPrice = 0; const check = [];
 for (const m of M) {
-  m.ok = m.g === 0 || m.goal != null; if (!m.ok) { noGoalTime++; continue; }
+  if (m.g > 0) {
+    const s = goalByPrice(m);
+    if (m.goal == null) { m.goalT = s; if (s != null) byPrice++; } else { const t = timeOf(m, Math.min(m.goal, 90)); if (s != null && t != null && m.goal <= 85) check.push((s - t) / 60); }
+  }
+  m.ok = m.g === 0 || m.goal != null || m.goalT != null; if (!m.ok) { noGoalTime++; continue; }
   m.win = m.g > 0; m.path = [];
   for (const k of KS) {
-    if (m.win && m.goal <= k) break;
+    if (m.win && m.goal != null && m.goal <= k) break;
     if (m.red <= k) break;
-    const t = timeOf(m, k), p = t == null ? null : priceAt(m, t); if (p == null || p < 0.03 || p > 0.985) continue;
+    const t = timeOf(m, k); if (m.goalT != null && t != null && t >= m.goalT - m.bucket) break;
+    const p = t == null ? null : priceAt(m, t); if (p == null || p < 0.03 || p > 0.985) continue;
     const kk = Math.floor(k), a = ptsAt(m, kk), b = ptsAt(m, kk - 10);
     m.path.push({ k, t, p, act: a == null || b == null ? null : a - b });
   }
@@ -63,7 +71,7 @@ for (const m of M) {
 }
 const G = M.filter(m => m.ok), LIQ = G.filter(m => m.open >= 0.8);
 console.log(`MASURA REGULILE | ${FROM} -> ${M.length ? new Date(M.at(-1).ko).toISOString().slice(0, 10) : '-'} | SELL 99c, pret +${SLIP * 100}c, comision inclus, ${STAKE}$ pe pariu`);
-console.log(`meciuri cu pret ${M.length} | fara minutul golului ${noGoalTime} | cu ora reala a minutelor ${real.length} | pret la 1 min ${M.filter(m => m.bucket === 60).length}, la 5 min ${M.filter(m => m.bucket !== 60).length}`);
+console.log(`meciuri cu pret ${M.length} | golul luat din pret ${byPrice}, necunoscut ${noGoalTime} | proba: golul din pret vine la ${med(check)?.toFixed(1) ?? '-'} min dupa cel real (${check.length} meciuri) | cu ora reala a minutelor ${real.length} | pret la 1 min ${M.filter(m => m.bucket === 60).length}, la 5 min ${M.filter(m => m.bucket !== 60).length}`);
 console.log(`fara pret adevarat la start (scoase mai jos): ${G.length - LIQ.length} | in calcul ${LIQ.length}, din care 0-0: ${LIQ.filter(m => !m.win).length} | minutul 1 vine la ${usual.has(1) ? Math.round(usual.get(1)) : '-'} s dupa ora de start, minutul 46 la ${usual.has(46) ? Math.round(usual.get(46) / 60) : '-'} min`);
 
 // Prețul observat față de ce a plătit botul (cumpărat direct din piață)
@@ -80,10 +88,11 @@ function run(list, { lam = 0, max = 1, min = 0, a = 15, b = 75, act = null, only
     if (m.l < lam) continue;
     // BUY = cât plătim; prețul observat trebuie să fie sub el cu tot cu diferență
     const x = m.path.find(s => (only != null ? s.k === only : s.k >= a && s.k <= b) && s.p + slip <= max + 1e-6 && s.p + slip >= min && (act == null || (s.act != null && s.act >= act)));
-    if (x) out.push({ ...bet(x.p, m.win, slip), k: x.k, p: x.p + slip, ko: m.k0 });
+    if (x) out.push({ ...bet(x.p, m.win, slip), k: x.k, act: x.act, p: x.p + slip, ko: m.k0 });
   }
   return out;
 }
+const first = (o, lo, hi) => o.filter(x => x.act >= lo && x.act <= hi);
 const HEAD = 'pariuri pierdute permise  pret   castig$  (marja)';
 function line(name, o) {
   const n = o.length; if (n < 5) { console.log(name.padEnd(17) + pad(n, 5) + '   prea putine'); return; }
@@ -96,22 +105,16 @@ title('1. LAMBDA (BUY 88c, min 15-75)');
 for (const lam of [0, 2.5, 2.75, 2.9, 3, 3.1, 3.3]) line(lam ? 'lambda ' + lam + '+' : 'orice lambda', run(LIQ, { lam, max: .88 }));
 for (const lam of [2.75, 3]) {
   title(`2. PRETUL BUY (lambda ${lam}+, min 15-75)`);
-  for (const max of [.7, .75, .8, .84, .86, .88, .9, .92, .94]) line('BUY ' + Math.round(100 * max) + 'c', run(LIQ, { lam, max }));
-  title(`3. ULTIMUL MINUT (lambda ${lam}+, BUY 88c, de la 15)`);
-  for (const b of [30, 45, 55, 65, 75, 85]) line('pana la ' + b, run(LIQ, { lam, max: .88, b }));
-  title(`4. PRIMUL MINUT (lambda ${lam}+, BUY 88c, pana la 75)`);
-  for (const a of [5, 10, 15, 20, 25, 30, 46]) line('de la ' + a, run(LIQ, { lam, max: .88, a }));
-  title(`5. PRET MINIM (lambda ${lam}+, BUY 88c, min 15-75)`);
-  for (const min of [0, .6, .7, .75, .8, .84]) line(min ? 'peste ' + 100 * min + 'c' : 'fara', run(LIQ, { lam, max: .88, min }));
-  title(`6. ACTIUNEA din 10 min (lambda ${lam}+, BUY 88c, min 15-75)`);
-  for (const act of [0, 1, 3, 5, 7]) line(act ? 'minimum ' + act : 'stiuta', run(LIQ, { lam, max: .88, act }));
+  for (const max of [.75, .8, .84, .88, .92]) line('BUY ' + Math.round(100 * max) + 'c', run(LIQ, { lam, max }));
+  title(`3. CAND CUMPARI (lambda ${lam}+, BUY 88c)`);
+  for (const [a, b] of [[15, 30], [15, 45], [HALF, HALF], [46, 60], [46, 75], [15, 75]]) line(a === HALF ? 'doar la pauza' : `minutele ${a}-${b}`, run(LIQ, { lam, max: .88, a, b }));
+  title(`4. ACTIUNEA din 10 min (lambda ${lam}+, BUY 88c, min 15-75)`);
+  for (const [n, lo, hi] of [['0 puncte', 0, 0], ['1-2 puncte', 1, 2], ['3-6 puncte', 3, 6], ['7+ puncte', 7, 99]]) line(n, first(run(LIQ, { lam, max: .88, act: 0 }), lo, hi));
 }
-title('7. LA UN MINUT FIX, orice pret (lambda 2.75+)');
-for (const only of [15, 20, 25, 30, 35, 40, HALF, 50, 55, 60, 65, 70, 75]) line(only === HALF ? 'pauza' : 'minutul ' + only, run(LIQ, { lam: 2.75, only }));
-title('8. CAT DE SIGUR E (lambda 2.75+, BUY 88c, min 15-75)');
-const mid = LIQ.length ? LIQ[LIQ.length >> 1].k0 : 0, base = { lam: 2.75, max: .88 };
-line('prima jumatate', run(LIQ.filter(m => m.k0 < mid), base)); line('a doua jumatate', run(LIQ.filter(m => m.k0 >= mid), base));
-line('ora reala', run(LIQ.filter(m => m.at.size >= 40), base)); line('pret la 1 minut', run(LIQ.filter(m => m.bucket === 60), base));
-line('pret +0c', run(LIQ, { ...base, slip: 0 })); line('pret +2c', run(LIQ, { ...base, slip: .02 })); line('toate preturile', run(G, base));
+title('5. CAT DE SIGUR E (lambda 3+, BUY 88c, min 15-75)');
+const mid = LIQ.length ? LIQ[LIQ.length >> 1].k0 : 0, base = { lam: 3, max: .88 }, A = LIQ.filter(m => m.k0 < mid), B = LIQ.filter(m => m.k0 >= mid);
+line('prima jumatate', run(A, base)); line('a doua jumatate', run(B, base));
+line('1a, min 15-45', run(A, { ...base, b: 45 })); line('a 2a, min 15-45', run(B, { ...base, b: 45 }));
+line('pret +0c', run(LIQ, { ...base, slip: 0 })); line('pret +2c', run(LIQ, { ...base, slip: .02 }));
 console.log('\npierdute sub „permise” = pe plus. castig$ = total, marja = incertitudinea (95%). GATA, nu s-a scris nimic.');
 await db.end();
