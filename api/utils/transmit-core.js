@@ -215,7 +215,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
   let confirmed = new Map(), pulsing = null, pulseAt = 0;   // ce a primit botul la meciurile live (doar in memorie)
   // Setarile din bot, primite la fiecare raspuns: primul si ultimul minut, BUY si pretul pana la care incearca. Necunoscute inca = fara limita aici, botul le aplica oricum.
   // held = meciul cu pariu sau ordin: sta separat (primul ecran al botului) si nu se numara intre cele sase.
-  let rules = { first: null, minute: null, buy: null, entry: null, held: [] };
+  let rules = { first: null, minute: null, buy: null, sell: null, entry: null, held: [] };
   let helloAt = 0;   // ultima lista goala trimisa
   let nextList = null, nextSent = '', nextSentAt = 0;   // „ce urmeaza": pleaca odata cu un mesaj obisnuit, cand s-a schimbat sau o data pe minut
   let tracked = new Map(), listOk = false;   // id meci activ -> ultima semnatura vazuta in fluxul live; listOk = Alese s-a citit din baza
@@ -712,7 +712,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     const b = method === 'POST' && r.json ? await r.json().catch(() => null) : null;
     if (b?.bot && Array.isArray(b.bot.bots)) link.bot = b.bot;
     if (!Number.isInteger(b?.exclude_minute)) return;
-    const told = { first: Number.isInteger(b.min_minute) ? b.min_minute : null, minute: b.exclude_minute, buy: b.buy_cents ?? null, entry: b.max_entry_cents ?? null, held: (b.held_match_ids || []).map(Number) };
+    const told = { first: Number.isInteger(b.min_minute) ? b.min_minute : null, minute: b.exclude_minute, buy: b.buy_cents ?? null, sell: b.sell_cents ?? null, entry: b.max_entry_cents ?? null, held: (b.held_match_ids || []).map(Number) };
     if (JSON.stringify(told) === JSON.stringify(rules)) return;
     if (told.minute !== rules.minute) onMinute(told.minute);
     rules = told;

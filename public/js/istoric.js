@@ -30,10 +30,14 @@
     hist.bands.forEach(function(b,i){
       h+='<div class="hs-r'+(i>2?' ok':'')+'"><span>'+bandName(i)+'</span><i><u style="width:'+(r[i]/mx*100).toFixed(1)+'%"></u></i><b>'+(b.n?pc(r[i])+'%':'–')+'</b><em>'+num(b.n)+'</em></div>';
     });
-    h+=sec('Încă 0–0 la minutul…','De câte ori a mai căzut gol până la final (λ de la '+lamTxt(hist.min)+'). Verde = peste 89%, cât trebuie ca să ieși pe plus cumpărând la 88c și vânzând la 99c.')+'<div class="hs-g">';
+    // De la ce procent ieși pe plus, la prețurile din bot: un pariu pierdut ia tot prețul de cumpărare, unul câștigat aduce diferența.
+    var buy=window._buyC,sell=window._sellC||99,be=buy>0&&buy<sell?100*buy/sell:null;
+    h+=sec('Încă 0–0 la minutul…','De câte ori a mai căzut gol până la final (λ de la '+lamTxt(hist.min)+'). '
+      +(be==null?'Fără culori: nu știm acum prețurile din bot.':'La prețurile din bot, cumperi la '+centTxt(buy)+' și vinzi la '+centTxt(sell)+', ieși pe plus de la <b>'+pc(be)+'%</b>.'))
+      +(be==null?'':'<div class="hs-k"><span class="g">pe plus</span><span class="a">puțin sub</span><span class="r">pe minus</span></div>')+'<div class="hs-g">';
     hist.minutes.forEach(function(m){
       var p=m.n?100*m.goal/m.n:0,few=m.n<30;
-      h+='<div class="'+(few?'':p>89?'g':p>=80?'a':'r')+'"><small>'+m.minute+'\'</small><b>'+(m.n?Math.round(p)+'%':'–')+'</b><em>'+(m.n?'din '+num(m.n):'')+'</em></div>';
+      h+='<div class="'+(few||be==null?'':p>be?'g':p>be-3?'a':'r')+'"><small>'+m.minute+'\'</small><b>'+(m.n?Math.round(p)+'%':'–')+'</b><em>'+(m.n?'din '+num(m.n):'')+'</em></div>';
     });
     return h+'</div>';
   }
@@ -84,6 +88,7 @@
     get('/api/calibration').then(function(d){if(q===seq){cal=d;render();}},function(){if(q===seq){errC=true;render();}});
   }
   // Tras in jos = refresh: randurile deschise se strang (regula din toata aplicatia)
+  window.addEventListener('bot-prices',function(){if(hist&&$('hs-overlay').classList.contains('open'))render();});
   window.addEventListener('lam-min',function(){if($('hs-overlay').classList.contains('open'))load();});
   window.hsRefresh=function(){open={};grp={};render();load();};
   window.showHistoricModal=function(){$('hs-overlay').classList.add('open');$('hs-body').scrollTop=0;hsRefresh();};

@@ -24,7 +24,8 @@ function load(){
   return fetch('/api/transmit',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
     if(!d||!d.matches||busy)return;
     CONF=d.configured;AUTO=d.auto===true;MIN=d.min_lambda||2.9;setLamMin(MIN);NOCUP=d.no_cups===true;NORISK=d.no_risk===true;LAST=d.last_minute;NEXT=Date.now()+(d.next_in||0);LIST=d.matches;
-    window._buyC=d.buy_cents==null?null:d.buy_cents;
+    var was=window._buyC+'|'+window._sellC;window._buyC=d.buy_cents==null?null:d.buy_cents;window._sellC=d.sell_cents==null?null:d.sell_cents;
+    if(was!==window._buyC+'|'+window._sellC)window.dispatchEvent(new Event('bot-prices'));
     index();redraw();live();prices();
   }).catch(function(){});
 }

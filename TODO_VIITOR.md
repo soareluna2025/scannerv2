@@ -39,8 +39,8 @@ Gata: G1 (provizoriu, calendarul gratuit), G2, G3 (disc 55%), M1 (netestat pe un
 - **MoviOdds, de urmărit:** planul gratuit are 5.000 de cereri pe lună, una pe minut pentru toate meciurile la un loc (circa 160 pe zi). De văzut în admin după câteva zile cu regula nouă.
 - **G3, tabelele mari: rămân așa (Vlad, 31.12.2026), e loc: 55%, 27 GB liberi; alertă la 85%.** Când trebuie loc, doar cu „da”-ul lui: (1) `odds` (1,9 GB): întâi se scot din cod citirea (`match.js`, `simulate.js`) și scrierea (`collect-finished.js`), altfel ecranul meciului cere cotele de la API; (2) `prematch_data` (2,7 GB), meciurile mai vechi de 90 de zile. `prediction_log`, `player_stats`, `live_stats` rămân.
 - **G2, rest:** ramurile vechi.
-- **S4 (construit 31.12, NEinstalat, ramura `claude/prag-lambda`):** pragul λ din Ponturi pe toate ecranele (pagina meciului, Generator, Pre-meci trecut, Istoric).
-- **Mici, pot aștepta:** bot B4–B12; AlohaScan S3, S5–S18; admin D2, D3; J1–J3 (cod mort, ramuri vechi, CLAUDE.md și README depășite). S17 (sezonul 2027 în `api/backfill.js`) înainte de primul backfill după reînnoirea API-Football.
+- **S5 (construit 31.12, NEinstalat, ramurile `claude/culori-minute` și, în bot, `claude/pret-vanzare`):** culorile din Istoric, pe minute, după prețurile BUY și SELL din bot.
+- **Mici, pot aștepta:** bot B4–B12; AlohaScan S3, S6–S18; admin D2, D3; J1–J3 (cod mort, ramuri vechi, CLAUDE.md și README depășite). S17 (sezonul 2027 în `api/backfill.js`) înainte de primul backfill după reînnoirea API-Football.
 - **Interfață, neaprobate:** Alese (schița alese-val) și Pre-meci, varianta simplă.
 
 ## Mai vechi, încă deschise
