@@ -23,6 +23,7 @@
 .lv-parts span{padding:4px 9px;border-radius:9px;background:rgba(255,255,255,.06);font-size:12px;line-height:16px;color:#aab6cf;white-space:nowrap}
 .lv-parts i{font-style:normal;font-weight:800;color:var(--tx)}
 .lvk.is-top{border-color:rgba(34,197,94,.85);background:linear-gradient(135deg,rgba(34,197,94,.22),rgba(34,197,94,.05))}
+.lv-f .lv-act,.lv-f .lv-act b{text-align:center}
 .lvk.is-top .lv-act b{color:#22c55e}.lv-act em{font-style:normal;font-size:12px;font-weight:600;color:#8fa0c4}
 /* Preferate */
 #tab-fav{font-variant-numeric:tabular-nums}#tab-fav button{font-family:inherit;cursor:pointer}
