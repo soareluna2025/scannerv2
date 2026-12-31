@@ -108,8 +108,8 @@ propriul shell nu sunt afectate de regulă.
   și în orice apel direct. O ligă se redeschide DOAR la cererea explicită a lui Vlad. Istoricul lor rămâne în λ/ELO/ML (`HISTORY_LEAGUE_IDS`,
   din care se generează `ml/allowed_leagues.json`). Test: `node --test scripts/test-blacklist.mjs`.
 - **Risc 0–0** (`public/over05_exclusions.json`) = etichetă pe ligile cu risc și pe toate cupele. Comutatoarele „Fără risc 0–0” (`risk_leagues`) și „Fără cupe” (`cups`) din Ponturi
-  hotărăsc doar ce se vede în containerul Toate.
-- **Ponturi = trei containere (Vlad, 28.12.2026)**: Toate = Alese + Nealese. Toate: ponturile care trec de filtre. Alese: pornește gol, intră DOAR ce alege Vlad (sau „Trimite” din PolyMarket).
+  hotărăsc ce se vede în containerul Toate și, pe Automat, ce intră singur în Alese (același filtru: `public/js/filtru-ponturi.js`).
+- **Ponturi = trei containere (Vlad, 28.12.2026)**: Toate = Alese + Nealese. Toate: ponturile care trec de filtre. Alese: ce alege Vlad (sau „Trimite” din PolyMarket) și, pe Automat, tot ce trece de filtre (`fill()`, 31.12.2026): ce a intrat singur iese când nu mai trece, ce a ales Vlad rămâne, ce a scos cu X nu mai intră singur.
   Doar din Alese pleacă meciuri la bot: pe Automat, primele șase după acțiunea din ultimele 10 minute JUCATE (la egalitate meciul mai nou, apoi λ; `byAction` din `api/utils/action-score.js`, aceeași ordine în bot), refăcute la 30 s; pe Manual, trimite și retrage el. „Retrage” = înapoi în Alese (se întoarce la bot când are mai multe puncte); doar X scoate din Alese. Meciurile cu pariu sau ordin (câte unul de fiecare bot: A, B, C) stau separat și nu se numără între cele șase, nici pe Manual. Primul minut, ultimul minut și BUY vin din setările botului, nu se scriu în cod.
 - **Cartonașul din Ponturi** e unul singur: `dpCardHtml()` din `public/js/app-state.js`, folosit în toate trei (`public/js/transmit.js`).
 - **Apeluri API-Football**: DOAR prin `fetchApiFootball()` din `api/utils/fetch-api.js`

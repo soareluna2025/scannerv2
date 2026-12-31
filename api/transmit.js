@@ -7,7 +7,7 @@ import { createTransmitter, ROTATE_MS } from './utils/transmit-core.js';
 
 // GET (public) -> starea transmisiilor; POST {fixture_ids} / DELETE ?fixture_id -> protejate in server.js (x-api-key).
 const PICKS = new URL('../public/daily_picks.json', import.meta.url);
-// Aceeasi lista "risc 0-0" pe care o citeste frontend-ul; aici doar pentru cartonasele verzi din PolyMarket.
+// Aceeasi lista "risc 0-0" pe care o citeste frontend-ul; aici pentru cartonasele verzi din PolyMarket si pentru ce intra singur in Alese.
 const RISK = new URL('../public/over05_exclusions.json', import.meta.url);
 const readJson = async url => JSON.parse(await readFile(url, 'utf8'));
 
@@ -27,6 +27,9 @@ const transmitter = createTransmitter({
   onPolymarket: async id => (await query('SELECT 1 FROM polymarket_links WHERE fixture_id=$1', [id])).rows.length > 0,
   readSlugs: async ids => new Map((await query('SELECT fixture_id, slug FROM polymarket_links WHERE fixture_id = ANY($1::bigint[])',
     ['{' + ids.join(',') + '}'])).rows.map(r => [Number(r.fixture_id), r.slug])),
+  // FT din istoric are intaietate: in fixtures meciul poate ramane NS dupa final
+  readStatus: async ids => new Map((await query(`SELECT f.fixture_id, CASE WHEN EXISTS (SELECT 1 FROM fixtures_history h WHERE h.fixture_id=f.fixture_id AND h.status_short='FT') THEN 'FT' ELSE f.status_short END AS s
+    FROM fixtures f WHERE f.fixture_id = ANY($1::bigint[])`, ['{' + ids.join(',') + '}'])).rows.map(r => [Number(r.fixture_id), r.s])),
   readLogos: async () => new Map((await query('SELECT team_id, logo FROM team_logo_check WHERE fake')).rows.map(r => [Number(r.team_id), r.logo || null])),
   // fluxul live existent (cron/scanner.js); daca s-a oprit, verificam direct prin /fixtures
   getLive: () => (Date.now() - (global.lastLiveData?.ts || 0) < 30_000 ? global.lastLiveData.matches || [] : []),
@@ -84,7 +87,7 @@ export default async function handler(req, res) {
       if (!ids.size) return res.status(400).json({ ok: false, error: 'fixture_ids obligatoriu' });
       // Datele se iau de pe server, din ponturi - nu din ce trimite browserul.
       const picks = (JSON.parse(await readFile(PICKS, 'utf8')).picks || []).filter(p => ids.has(Number(p.fixture_id)));
-      const added = await transmitter.add(picks);
+      const added = await transmitter.add(picks, req.body.was_auto === true);   // was_auto: „Anulează” după X pe unul adăugat automat
       transmitter.sync();
       return res.status(200).json({ ok: true, added, missing: ids.size - picks.length, configured: transmitter.configured() });
     }

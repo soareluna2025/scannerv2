@@ -1,6 +1,6 @@
 # TODO VIITOR — ce avem de făcut (AlohaScan + Aloha-Bot)
 
-> Ultima actualizare: 31.12.2026, 05:20. Pointer în `CLAUDE.md`.
+> Ultima actualizare: 31.12.2026, 05:26. Pointer în `CLAUDE.md`.
 > **Reguli (Vlad, 27.12.2026):** (1) la începutul fiecărei sesiuni Claude citește fișierul și îi amintește lui Vlad ce e scadent sau întârziat;
 > (2) ce propunem și rămâne de făcut se notează aici; (3) ce s-a făcut SE ȘTERGE de aici (istoricul rămâne în `SESSION_CONTEXT.txt`).
 > Nimic de aici nu intră în producție fără acordul lui Vlad.
@@ -11,7 +11,8 @@
 
 - **PASUL 2 (INSTALAT 31.12, de confirmat la primul pariu):** alegerea după acțiunea din ultimele 10 minute jucate, „Cumpără de la minutul”, comparat cel puțin 2 meciuri.
 - **PASUL 3 (INSTALAT 31.12, de confirmat la primul pariu):** trei boți (A, B, C) în același cont, fiecare cu banii, miza și butonul lui.
-- **PASUL 4:** botul `aba5501` este INSTALAT 31.12; AlohaScan încă nu (ramura `claude/pas-4`: șase meciuri la bot, lista refăcută la 30 s, textele și prețurile).
+- **PASUL 4 (INSTALAT 31.12 în ambele aplicații, de confirmat la primul pariu):** șase meciuri la bot, lista refăcută la 30 s, textele și prețurile. Bot `aba5501`, AlohaScan `e37d9bd`.
+- **PASUL 5 (construit 31.12, NEinstalat, ramura `claude/pas-5`, doar AlohaScan):** pe Automat, tot ce trece de filtrele din Toate intră singur în Alese; X-ul rămâne; la alt filtru ies doar cele intrate singure.
 - **Simulare pe decembrie** (trei boți, miză fixă 10 $, regulile de acum), pariuri/pierdute/total: λ 2,75+: 69/11/+1,56 $; 2,9+: 41/5/+14,50 $; 3,0+: 27/1/+36,04 $; 3,1+: 17/1/+24,96 $; 3,3+: 10/1/+5,08 $; orice λ: 192/44/−160,23 $.
   Vlad folosește λ minim 3,0. „Tot soldul” a dus toți trei boții la 0 $, deci miză fixă.
 - **De testat, apoi de decis:** minimum 3 puncte în ultimele 10 minute. La 1–2 puncte (pariuri/pierdute): λ 2,9+: 9/3; orice λ: 33/10.

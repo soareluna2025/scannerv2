@@ -95,7 +95,7 @@ function loadRisk00(){
   try{
     fetch('/over05_exclusions.json?ts='+Date.now()).then(function(r){return r.ok?r.json():null;}).then(function(d){
       if(!d||!Array.isArray(d.risk_leagues))return;
-      var o={};(d.cups||[]).forEach(function(id){o[id]=2;});d.risk_leagues.forEach(function(id){o[id]=1;});RISK00_LEAGUES=o;   // 1 = ligă, 2 = cupă
+      RISK00_LEAGUES=pontKinds(d);   // filtru-ponturi.js: 1 = ligă, 2 = cupă
     }).catch(function(){});
   }catch(e){}
 }

@@ -1249,8 +1249,11 @@ CREATE TABLE IF NOT EXISTS transmit_matches (
   last_error  TEXT,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   hidden      BOOLEAN NOT NULL DEFAULT FALSE,
-  bot         BOOLEAN                           -- TRUE = trebuie sa fie la bot, FALSE = ales, asteapta (NULL = vechi)
+  bot         BOOLEAN,                          -- TRUE = trebuie sa fie la bot, FALSE = ales, asteapta (NULL = vechi)
+  auto_added  BOOLEAN NOT NULL DEFAULT FALSE    -- TRUE = pus in Alese de Automat, FALSE = ales de Vlad
 );
+-- Scoase de Vlad cu X: Automat nu le mai pune singur in Alese
+CREATE TABLE IF NOT EXISTS transmit_skipped (fixture_id BIGINT PRIMARY KEY, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
 -- Automat / Manual + filtrele containerului Toate din Ponturi
 CREATE TABLE IF NOT EXISTS transmit_settings (
   id INTEGER PRIMARY KEY CHECK (id = 1), auto BOOLEAN NOT NULL DEFAULT FALSE,
