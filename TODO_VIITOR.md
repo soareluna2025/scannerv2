@@ -30,6 +30,7 @@
 - **`fixtures` rămâne „NS” după final:** 2.760 de meciuri jucate, legate de Polymarket, sunt NS în `fixtures` și FT în `fixtures_history` (27.12). `freshenFixtureFinal` din `scanner.js` ar trebui să scrie finalul: de aflat ce îl oprește sau îl suprascrie.
 - **De confirmat cu o poză de la Vlad:** sigla Amal Tiznit, steagul Irlandei de Nord (Pre-meci), cartonașele botului pe laptop.
 - **Nehotărât, doar dacă vrea Vlad:** potrivirea numelor pe care MoviOdds le scrie altfel.
+- **ALOHA TIPS (idee, Vlad, 31.12.2026), de discutat:** platformă de ponturi, clientul plătește doar biletele câștigătoare. Planul și întrebările: `docs/ALOHA_TIPS_PLAN.md`.
 - **~02.01.2027 — măsurătoarea `injuries`** (secțiunea 2).
 - **~31.01.2027 — de repetat simularea și de remăsurat încrederea față de 0-0**, pe meciurile cu λ v2 ≥ 2,9, din 01.12.2026. Rezultat 31.12, meciuri/0-0: sub 55: 5/0; 55-64: 140/4; 65-74: 701/32; 75+: 134/1; fără: 52/2.
 
