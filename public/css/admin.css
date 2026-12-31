@@ -25,7 +25,7 @@ h2{margin:18px 4px 8px;font-size:13px;font-weight:700;color:#d2bcc2}
 .al{display:flex;gap:12px;align-items:center;padding:12px 14px;border-color:rgba(245,184,61,.55);background:rgba(245,184,61,.1);color:var(--am)}.al svg{width:26px;flex-shrink:0}.al b{font-size:15px}.al small{display:block;margin-top:2px;font-size:12.5px;color:#d8c69a}
 .al.er{border-color:rgba(255,93,115,.55);background:rgba(255,93,115,.1);color:var(--er)}.al.er small{color:#e3b3bb}
 .r{display:flex;align-items:center;gap:11px;width:100%;min-height:56px;padding:8px 0;text-align:left}.r+.r{border-top:1px solid rgba(255,255,255,.075)}
-.r>i{width:9px;height:9px;border-radius:9px;flex-shrink:0;background:#8a747a}i.ok{background:var(--ok)}i.warn,i.late,i.never{background:var(--am)}i.error{background:var(--er)}i.running{background:var(--pk);animation:pu 1.2s infinite}@keyframes pu{50%{opacity:.25}}
+.r>i{width:9px;height:9px;border-radius:9px;flex-shrink:0;background:#8a747a}i.ok{background:var(--ok)}i.warn,i.late,i.never{background:var(--am)}i.error{background:var(--er)}i.paused{background:#7d8798}i.running{background:var(--pk);animation:pu 1.2s infinite}@keyframes pu{50%{opacity:.25}}
 .r>div{flex:1;min-width:0;font-weight:700;overflow-wrap:anywhere}.r small{display:block;margin-top:2px;font-size:12.5px;font-weight:500;color:var(--mu)}.r small.e{color:#ff9aa8}.r small.w{color:#e8c679}
 .r>em{flex-shrink:0;font-style:normal;font-weight:800;color:var(--pk);text-align:right}.r>em.w{color:var(--am)}.r>em.e{color:var(--er)}.r>em.n{color:var(--tx)}
 .r>u{text-decoration:none;color:#a07a83;font-size:23px;line-height:1;margin-left:-3px}
@@ -54,7 +54,7 @@ nav .on{flex:0 0 auto;padding:0 19px;color:var(--pk);background:rgba(28,0,5,.88)
 /* numele din imaginea lui Vlad */
 .lg{line-height:0;filter:none}.lg img{display:block;width:158px;height:auto}@media (max-width:359px){.lg img{width:132px}}
 /* Roșul e culoarea aplicației, deci starea bună e verde, iar problema e o etichetă plină, nu doar text roșu. */
-.r>em{color:#35d07a}.r>em.w{color:var(--am)}.r>em.n{color:var(--tx)}.bar s{background:linear-gradient(90deg,#ff2d3f,#ff7a68)}
+.r>em{color:#35d07a}.r>em.w{color:var(--am)}.r>em.n{color:var(--tx)}.r>em.p{color:#a9b3c4}.bar s{background:linear-gradient(90deg,#ff2d3f,#ff7a68)}
 .r>em.e{min-width:30px;padding:3px 10px;border-radius:9px;background:#fff;color:#c1001a;text-align:center}
 i.error{background:#fff;box-shadow:0 0 0 3px #e0162d}.r small.e,.no.e{color:#ffd0d5;font-weight:600}
 .al.er{border-color:#fff;background:#8f0014;color:#fff}.al.er small{color:#ffdfe3}

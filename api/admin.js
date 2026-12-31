@@ -18,6 +18,7 @@ import { judge } from './utils/api-watch.js';
 import { JOBS } from './utils/job-catalog.js';
 import { interruptedRuns, clearRun, MAX_TRIES, MAX_AGE_MS } from './utils/run-journal.js';
 import { logCronRun } from './utils/cron-log.js';
+import { EXPECTED } from './utils/alerts.js';
 
 // Apel HTTP local cu timeout EFECTIV pe inactivitate (node:http), NU fetch global
 // (undici) — care are headersTimeout implicit de 300s și ar aborta pașii lungi
@@ -151,8 +152,8 @@ router.get('/home', async (req, res) => {
     q(`SELECT COUNT(*) FILTER (WHERE (kickoff AT TIME ZONE 'Europe/Berlin')::date = (NOW() AT TIME ZONE 'Europe/Berlin')::date)::int AS today,
               COUNT(*) FILTER (WHERE last_error IS NOT NULL)::int AS failing, MAX(last_error) AS last_error, MAX(sent_at) AS last_sent
          FROM transmit_matches WHERE state='active' AND kickoff > NOW() - INTERVAL '2 days'`),
-    q(`SELECT COUNT(DISTINCT job_name) FILTER (WHERE status='error')::int AS errors, COUNT(DISTINCT job_name) FILTER (WHERE status='warn')::int AS warns
-         FROM cron_logs WHERE ran_at > NOW() - INTERVAL '24 hours'`),
+    // aceeași listă ca în Unelte > Joburi, ca numerele să fie la fel
+    cronHealth().then(l => { const n = (...s) => l.filter(j => s.includes(j.state)).length; return { total: l.length, errors: n('error'), warns: n('late', 'never', 'warn'), paused: n('paused') }; }).catch(e => { errors.push(e.message); return null; }),
     refreshApiUsage(10 * 60_000),
     readFile(new URL('../public/daily_picks.json', import.meta.url), 'utf8').then(JSON.parse).catch(() => null),
     COMMIT,
@@ -167,7 +168,7 @@ router.get('/home', async (req, res) => {
     scanner: { live: live?.matches?.length ?? null, age_s: live?.ts ? Math.round((Date.now() - live.ts) / 1000) : null },
     bot: { configured: !!(process.env.TRANSMIT_BASE_URL && process.env.TRANSMIT_TOKEN), known: !!(set && tr), auto: set?.[0]?.auto === true,
       min: Number(set?.[0]?.min_lambda ?? 2.9), no_cups: set?.[0]?.no_cups === true, no_risk: set?.[0]?.no_risk === true, ...(tr?.[0] || {}), link: botLink(global.botLink?.()) },
-    problems: err?.[0] || null, api, moviodds,
+    problems: err, api, moviodds,
     today: { picks: picks ? picks.picks.filter(p => p.kickoff && day(p.kickoff) === day(Date.now())).length : null, bot: tr?.[0]?.today ?? null },
     stabilize: _stabilize.running ? { step: _stabilize.currentStep, total: _stabilize.total } : null,
   });
@@ -240,7 +241,7 @@ router.get('/errors', async (req, res) => {
        WHERE status IN ('error', 'warn') AND ran_at > NOW() - make_interval(days => $1)
        GROUP BY 1, 2, 3 ORDER BY last DESC LIMIT 60`, [days]);
     const name = Object.fromEntries(JOBS.map(j => [j.id, j.name]));
-    res.json({ ok: true, days, errors: rows.map(r => ({ ...r, name: name[r.job] || r.job })) });
+    res.json({ ok: true, days, errors: rows.map(r => ({ ...r, name: name[r.job] || r.job, status: r.status === 'error' && EXPECTED.test(r.msg) ? 'paused' : r.status })) });
   } catch (e) {
     res.status(500).json({ ok: false, error: e.message });
   }
@@ -467,7 +468,7 @@ router.get('/stabilize-status', async (req, res) => {
 });
 
 // ── GET /api/admin/cron-health — fiecare job din crontab, cu pragul lui ───────
-// Stări: ok | warn | error | late (n-a mai rulat la timp) | never | running.
+// Stări: ok | warn | error | paused | late (n-a mai rulat la timp) | never | running.
 async function tail(path, n = 1500) {
   const st = await stat(path), f = await open(path);
   try {
@@ -507,6 +508,7 @@ export async function cronHealth() {
     let error = l?.error || null;
     if (run && !run.finishedAt) state = 'running';
     else if (run?.status === 'error' && run.finishedAt > (l?.at || 0)) { state = 'error'; error = run.error; }
+    if (state === 'error' && EXPECTED.test(error || '')) state = 'paused';   // oprit cu bună știință (API-Football din admin sau cât merge GOAL API), nu stricat
     return { id: j.id, name: j.name, when: j.when, can_run: !!j.run, state, error, last: l?.at || null, ms: l?.ms ?? null };
   }));
 }

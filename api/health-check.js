@@ -36,8 +36,8 @@ export const TESTS = {
     return l.length ? warn(`${summary.ok} din ${summary.total} la zi · de verificat: ${names(l)}`) : ok(`toate cele ${summary.total} sunt la zi`);
   },
   'Joburi': async () => {
-    const l = await cronHealth(), e = l.filter(j => j.state === 'error').map(j => j.name), w = l.filter(j => ['late', 'never', 'warn'].includes(j.state)).map(j => j.name);
-    return e.length ? bad(`cu eroare: ${names(e)}`) : w.length ? warn(`de verificat: ${names(w)}`) : ok(`toate cele ${l.length} au rulat la timp`);
+    const l = await cronHealth(), e = l.filter(j => j.state === 'error').map(j => j.name), w = l.filter(j => ['late', 'never', 'warn'].includes(j.state)).map(j => j.name), p = l.filter(j => j.state === 'paused').length;
+    return e.length ? bad(`cu eroare: ${names(e)}`) : w.length ? warn(`de verificat: ${names(w)}`) : ok(p ? `${l.length - p} au rulat la timp, ${p} în pauză` : `toate cele ${l.length} au rulat la timp`);
   },
   'Programul joburilor': async () => {   // crontab-ul instalat = scripts/setup-crontab.sh ?
     const inst = await new Promise((y, n) => execFile('crontab', ['-l'], (e, o) => (e ? n(new Error('nu pot citi crontab-ul')) : y(o))));
