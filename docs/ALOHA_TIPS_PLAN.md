@@ -24,6 +24,10 @@ că nu a fost schimbat. Rezolvă principiul „ponturile nu pot fi modificate re
 7. Un client deschide biletul și îl dă mai departe: acceptăm sau limităm?
 8. Server separat: AlohaScan are 2 GB de memorie; ALOHA TIPS nu ar trebui să stea pe el.
 
+**Hotărât de Vlad (31.12.2026, 20:21): 14 bilete pe zi**, publicate la 06:00, valabile până a doua zi la 06:00, câte 2 pe fiecare treaptă de cotă:
+aproximativ 1,15 / 1,30 / 1,50 / 2,00 / 2–3 / 3–5 / peste 5. Numărul de selecții nu contează (1 sau 20); contează șansa de câștig. 1 USDC pe bilet câștigător.
+Măsurat cu `scripts/measure_tickets.py` (doar citește).
+
 ## Partea 2 — planul lui Vlad
 
 PROIECT: ALOHA TIPS
