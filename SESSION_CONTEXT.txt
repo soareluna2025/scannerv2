@@ -8033,3 +8033,5 @@ NU implementa fără parcurgerea pașilor de mai sus.
 
 [31.12 18:26] - Viteza si conexiuni: INSTALAT pe ambele (AlohaScan 7af0f28, bot d758713), zero caderi false ale canalului dupa instalare.
 [31.12 18:45] - LINIUTA DE LA „ULTIMELE 10 MIN" (cerut de Vlad), PE RAMURA claude/istoric-actiune (NEinstalat). Cauza, din action_history: la fiecare repornire vine o singura citire MoviOdds inaintea lui GOAL, iar sursa schimbata stergea istoricul (Al-Ittihad - Al Taawon la 18:27; la fel 16:20, 16:29, 12:25), deci botul nu cumpara meciul 10 minute. Acum joinParts() din action-history.js leaga partile: din alta sursa se ia doar cresterea, la minutul 0 sunt 0 puncte. Teste: node --test scripts/test-action-history.mjs | Commit: vezi git log
+
+[31.12 19:10] - Istoricul actiunii: INSTALAT (acc6acf), liniuta disparuta. MASOARA REGULILE facut (scripts/measure-rules.mjs, doar citeste), rezultatul in TODO. Planul ALOHA TIPS in docs/ALOHA_TIPS_PLAN.md. | Commit: vezi git log
