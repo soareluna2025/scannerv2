@@ -24,6 +24,7 @@ import { createPolyScores, isSwapped } from '../utils/polymarket-score.js';
 import { noteLiveOk, noteLiveFail } from '../utils/live-state.js';
 import { readAction, actionOf, pointsOf } from '../utils/action-score.js';
 import { createHistory } from '../utils/action-history.js';
+import { createActionKeep } from '../utils/action-keep.js';
 import { createBackup, needsBackup, keepBackup, isNil, localDay, MONTH_LIMIT, LAST_MINUTE } from '../utils/backup-stats.js';
 import { calcFeatures, calcNextGoal, calcNextGoalWindow, calcGG, calcMarkets } from '../utils/live-score.js';
 import { calibrateNgp, isShadowFixture, calibrateNgpWithTimedecay, ngpFromTable } from '../utils/ngp-calibration.js';
@@ -59,6 +60,7 @@ const polymarketBetween = async (from, to) => (await query(`${OURS_SQL} AND f.ma
   .rows.map(toMatch).filter(m => isAllowedMatch(m, ALLOWED_LEAGUE_IDS));
 // Punctele din ultimele 10 minute jucate, pentru fiecare meci live; aceleasi cifre pe cartonase si la bot (api/transmit.js).
 const actionLog = createHistory({ query, log });
+const actionKeep = createActionKeep({ query, log });   // suturile si cornerele raman dupa repornire
 global.recentAction = id => actionLog.recent(id);
 const poly = createPolyScores({ Socket: WebSocket, log });
 const goalFeed = createGoalFeed({ key: goalKey, loadFixtures: () => polymarketBetween('3 hours 30 minutes', '10 minutes'), Socket: WebSocket, log, poly,
@@ -963,6 +965,7 @@ async function scanLive10s() {
       m._top = global.botTop?.get(Number(m.fixture?.id)) || 0;   // locul 1-3 ales la 30 s (transmit-core.js)
       if (m._act && read.source) m._act.source = read.source;   // doar pe cartonas; la bot pleaca aceleasi campuri ca inainte
     }
+    actionKeep.step(global.liveAction ||= new Map());
     actionLog.flush();   // cel mult o scriere la 10 s; in fundal, nu tine scannerul pe loc
 
     // ── Delta broadcast — full la fiecare 5min, delta când sunt schimbări ────
