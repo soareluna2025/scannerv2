@@ -72,6 +72,28 @@ test('ora din pachet rămâne cea a citirii: date vechi nu par proaspete, după 
   r.fail = 500; await r.at(T0 + 5 * M); assert.equal(r.feed.live()[0]._at, T0 + 3 * M);
   await r.at(T0 + 9 * M); assert.throws(() => r.feed.live(), /GOAL API: HTTP 500/);
 });
+test('sursa îngheață: minutul merge după ceas, cel mult 45, și se îndreaptă când revine', async () => {
+  const r = rig([ours(1, 'Woking', 'Yeovil Town')]), minute = () => r.feed.live()[0].fixture.status.elapsed;
+  const tick = async (min, m = min) => { r.list = [rest('a', 'Woking', 'Yeovil', 0, 0, m, T0 + m * M)]; await r.at(T0 + min * M); };
+  await tick(30); assert.equal(minute(), 30);
+  await tick(32, 30); assert.equal(minute(), 30);                                   // două minute: încă normal
+  await tick(35, 30); assert.equal(minute(), 35);
+  await tick(37); assert.equal(minute(), 37);
+  for (let m = 40; m <= 58; m += 2) await tick(m, 37);
+  assert.equal(minute(), 45);
+  r.list = [rest('a', 'Woking', 'Yeovil', 0, 0, 45, T0 + 60 * M, 'HALF_TIME')]; await r.at(T0 + 60 * M);
+  r.t += 4 * M; assert.deepEqual([minute(), r.feed.live()[0].fixture.status.short], [45, 'HT']);
+});
+test('canalul care tace 2 minute și jumătate sau nu mai răspunde se redeschide', async () => {
+  const r = rig([ours(1, 'Woking', 'Yeovil Town')]);
+  const step = async s => { for (let i = 0; i < s; i += 5) await r.at(r.t + 5000); };
+  r.list = [rest('a', 'Woking', 'Yeovil', 0, 0, 3, T0 + 3 * M)]; await r.at(T0 + 3 * M); await r.at(T0 + 3 * M + 2000);
+  await step(140); assert.equal(r.sockets.length, 1);                               // fără pong deloc: doar liniștea contează
+  await step(25); assert.equal(r.sockets.length, 2);
+  r.ws().ping = function () { if (!this.dead) this.emit('pong'); };
+  await step(40); assert.equal(r.sockets.length, 2);
+  r.ws().dead = true; await step(35); assert.equal(r.sockets.length, 3);
+});
 test('pornit la pauză: cifrele se cer o singură dată, iar media nu mai lipsește', async () => {
   const r = rig([ours(1, 'Woking', 'Yeovil Town')]); r.one.statistics = { match: { fullTime: STATS }, hasStatistics: true };
   r.list = [rest('a', 'Woking', 'Yeovil', 0, 0, 45, T0 + 47 * M, 'HALF_TIME')]; await r.at(T0 + 50 * M); assert.equal(r.feed.stats(1), null);

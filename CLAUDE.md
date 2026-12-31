@@ -35,6 +35,7 @@ Modifică DOAR logica `score4` (live-only) și `getLiveStatsFromDB()`.
 - **Livrare DIRECT PE MAIN** (commit + push). Serverul verifică main la 1 minut și se
   instalează singur (`scripts/auto-deploy.sh`: `git reset --hard` + `npm install` + `pm2 restart`, cu revenire
   automată dacă /health pică). GitHub Actions NU mai intră pe server la push (`deploy.yml` = doar manual). Branch `claude/...` DOAR la cererea explicită a userului.
+- **Nu se pune nimic în main cât sunt meciuri live (Vlad, 31.12.2026):** instalarea repornește aplicația. Excepție: o reparație urgentă, cu „da”-ul lui.
 - **NICIUN cod nu se pune pe VPS din branch sau direct.** `main` este SINGURA sursă a deploy-ului
   (`git reset --hard origin/main` rulează la FIECARE push și la fiecare 3 min via `auto-deploy.sh`).
   Tot ce e pe VPS și nu e în `main` DISPARE (incident 23.11.2026: banda/ponturile/etichetele Polymarket/calendarul

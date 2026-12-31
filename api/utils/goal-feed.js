@@ -9,6 +9,8 @@ const BASE = 'https://api.goal-api.com/v1', SOCKET = 'wss://api.goal-api.com/ws'
 const LIST_FAST = 40_000, LIST_SLOW = 120_000, LIST_MAX = 600_000;
 const KEEP = 60, STOP = 10;             // cereri păstrate pentru finaluri și reporniri; sub STOP nu mai pleacă niciuna până la reîncărcare
 const STALE = 5 * 60_000;               // fără nicio veste de 5 minute: meciul iese din Live, nu arătăm un scor vechi
+const FROZEN = 150_000;                 // ceasul lor stă pe loc deși se joacă (31.12: 5 și 8 minute la Al-Ittihad - Al Taawon): minutul se ține după ora noastră
+const SILENT = 150_000;                 // canalul trimite cam la un minut de joc; mai mult = îl redeschidem
 const FINAL_SHOW = 5_000;               // cât stă finalul în listă, ca scannerul să-l salveze
 const VAR_MS = 6 * 60_000, MIN = 60_000;
 const PERIOD = { FIRST_HALF: '1H', HALF_TIME: 'HT', SECOND_HALF: '2H', EXTRA_TIME: 'ET', PENALTIES: 'P' };
@@ -60,7 +62,7 @@ export function toEvents(st, homeId, awayId) {
 export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now = Date.now, log = () => {}, poly = null, priority = () => null, base = BASE, socketUrl = SOCKET }) {
   let ours = [], oursAt = -Infinity, listAt = -Infinity, okAt = 0, busy = false, error = null, unfound = [];
   let left = null, limit = null, resetAt = 0;
-  let ws = null, ready = false, chError = null, max = 25, wsTry = 0, wsNext = 0, heard = 0;
+  let ws = null, ready = false, chError = null, max = 25, wsTry = 0, wsNext = 0, heard = 0, asked = 0, ponged = 0;
   const games = new Map(), byGoal = new Map(), subs = new Set(), denied = new Map();   // games: codul nostru -> starea
 
   const playing = g => g.st && g.st.period !== 'FINISHED';
@@ -91,6 +93,7 @@ export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now
     if (x.statistics?.length) g.statsAt = now();
     if (old && old.home + old.away !== st.home + st.away) { g.goalAt = now(); g.rise = st.home + st.away > old.home + old.away; }
     if (st.period === 'FINISHED') { g.finalAt = now(); g.after = old?.period; if (st.elapsed === null) st.elapsed = old?.elapsed ?? 90; }
+    if (!old || st.period !== old.period || st.elapsed !== old.elapsed || st.extra !== old.extra) g.movedAt = now();
     g.st = st; g.at = now(); g.gone = 0;
     if (live) heard = now();
   }
@@ -134,14 +137,17 @@ export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now
     if (!ready) return;
     for (const id of [...subs]) if (!want.has(id)) drop(id);
     for (const id of want) if (!subs.has(id)) { subs.add(id); send({ type: 'subscribe', resource: 'match', matchId: id }); }
-    if (now() - heard > 4 * MIN && [...subs].some(id => byGoal.get(id).st.period !== 'HALF_TIME')) { log('GOAL: canalul tace, îl redeschid'); shut(); }
+    if (asked && ponged && ponged < asked && now() - asked > 10_000) { log('GOAL: legătura nu mai răspunde, o redeschid'); return shut(); }
+    if (now() - asked >= 15_000) { asked = now(); try { ws.ping?.(); } catch { /* închiderea canalului tratează */ } }
+    if (now() - heard > SILENT && [...subs].some(id => byGoal.get(id).st.period !== 'HALF_TIME')) { log('GOAL: canalul tace, îl redeschid'); shut(); }
   }
   function drop(id) { subs.delete(id); if (ready) send({ type: 'unsubscribe', resource: 'match', matchId: id }); }
   function shut() { const s = ws; ws = null; ready = false; subs.clear(); if (s) { try { s.close(); } catch { /* deja închis */ } } }
   function open() {
-    const s = ws = new Socket(socketUrl, { headers: { Authorization: 'Bearer ' + key() } }); heard = now();   // fără antet, canalul nu se deschide
+    const s = ws = new Socket(socketUrl, { headers: { Authorization: 'Bearer ' + key() } }); heard = now(); asked = ponged = 0;   // fără antet, canalul nu se deschide
     wsNext = now() + Math.min(5_000 * 2 ** wsTry++, 5 * MIN);
     s.on('open', () => { if (ws === s) send({ type: 'auth', apiKey: key() }); });
+    s.on('pong', () => { if (ws === s) ponged = now(); });   // un server care nu răspunde deloc la ping nu e socotit căzut
     s.on('message', raw => {
       if (ws !== s) return;
       let m; try { m = JSON.parse(String(raw)); } catch { return; }
@@ -216,8 +222,15 @@ export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now
   // Scorul: GOAL și Polymarket la un loc (combine); fără Polymarket rămâne cel de la GOAL.
   const scoreOf = g => combine({ score: { home: g.st.home, away: g.st.away }, at: g.goalAt, rise: g.rise }, poly?.get(g.f._pm?.slug));
 
+  // Minutul de acum. Sursa înghețată ar ține meciul la 65 când se joacă 72, iar botul ar crede-o. Cel mult finalul reprizei.
+  function minuteOf(g) {
+    const { period, elapsed, extra } = g.st, cap = period === 'FIRST_HALF' ? 45 : period === 'SECOND_HALF' ? 90 : 0, held = now() - g.movedAt;
+    if (!(held > FROZEN) || extra || !(elapsed < cap)) return { elapsed, extra };
+    return { elapsed: Math.min(cap, elapsed + Math.floor(held / MIN)), extra: null };
+  }
+
   function shape(g) {
-    const { _pm, ...f } = g.f, st = { ...g.st, ...scoreOf(g) }, fin = st.period === 'FINISHED';
+    const { _pm, ...f } = g.f, st = { ...g.st, ...minuteOf(g), ...scoreOf(g) }, fin = st.period === 'FINISHED';
     return { ...f, fixture: { ...f.fixture, status: { short: fin ? (g.after === 'PENALTIES' ? 'PEN' : g.after === 'EXTRA_TIME' ? 'AET' : 'FT') : PERIOD[st.period], long: '', elapsed: st.elapsed, extra: st.extra } },
       goals: { home: st.home, away: st.away }, events: toEvents(st, f.teams.home.id, f.teams.away.id), _at: fin ? now() : g.at, _src: st.cards ? 'goal-api' : 'goal-api-no-cards' };   // finalul nu îmbătrânește
   }
