@@ -184,7 +184,10 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
   // Starea meciului + actiunea lui. Sigla falsa din fluxul live nu trece peste cea buna.
   const applyLive = (prev, m) => {
     const next = withLogos(applyFixture(prev, m));
-    return { ...next, action: actionFor(next, Number(m.fixture?.id)) };
+    const action = actionFor(next, Number(m.fixture?.id));
+    // Campurile noi pleaca abia dupa ce botul a spus ca le cunoaste (min_minute in raspunsul lui). Botul vechi primeste exact ce primea.
+    if (action && rules.first === null) { delete action.last10; delete action.played; }
+    return { ...next, action };
   };
   let ready = null, running = null, again = false;
   let asking = null, askFailedAt = -Infinity, answers = new Map();   // verificarea /fixtures ruleaza separat de trimitere

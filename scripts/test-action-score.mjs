@@ -1,4 +1,4 @@
-// Media de actiune trimisa la bot. Rulare: node --test scripts/test-action-score.mjs
+// Actiunea trimisa la bot. Rulare: node --test scripts/test-action-score.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readAction, actionOf } from '../api/utils/action-score.js';
@@ -64,4 +64,35 @@ test('media pleaca la bot cu scorul si minutul, iar un sut nou se trimite imedia
   live[0].fixture.status.elapsed = 22;                             // trece timpul, fara actiune: media coboara
   await beat();
   assert.equal(posts.at(-1).action.average, 0.5);
+});
+
+// Botul vechi nu stie de „min_minute"; cel nou il trimite in raspuns si primeste campurile noi. Meciurile pleaca oricum.
+for (const [name, answers] of [['bot vechi, apoi nou, apoi iar vechi', [undefined, 15, undefined]], ['bot nou de la inceput', [15, 15, 15]]]) test('compatibilitate: ' + name, async () => {
+  let clock = T, answer = answers[0]; const posts = [];
+  const pick = { fixture_id: 7, home: 'A', away: 'B', kickoff: '2026-12-27T14:40:00Z', lambda_total: 3.27 }, data = { ...fromPick(pick), updated_at_utc: '2026-12-27T14:00:00.000Z' };
+  const row = { fixture_id: 7, state: 'active', data, data_hash: hashOf(data), sent_hash: null, sent_at: null, checked_at: null };
+  const query = async (sql, p = []) => {
+    if (/^SELECT fixture_id, data, checked_at/.test(sql)) return { rows: [{ ...row }] };
+    if (/^SELECT fixture_id, data, data_hash/.test(sql)) return { rows: row.sent_hash === row.data_hash ? [] : [{ ...row }] };
+    if (/SET data=\$2, data_hash/.test(sql)) Object.assign(row, { data: JSON.parse(p[1]), data_hash: p[2] });
+    else if (/SET data=\$2, sent_hash=NULL/.test(sql)) Object.assign(row, { data: JSON.parse(p[1]), sent_hash: null });
+    else if (/SET sent_hash=\$2/.test(sql)) { Object.assign(row, { sent_hash: p[1], sent_at: p[2] }); return { rows: [{ state: 'active' }] }; }
+    return { rows: [] };
+  };
+  const live = [{ fixture: { id: 7, date: pick.kickoff, status: { short: '1H', elapsed: 20 } }, goals: { home: 0, away: 0 }, teams: {}, events: [] }];
+  const log = console.log, err = console.error; console.log = console.error = () => {};
+  const tr = createTransmitter({ query, getLive: () => live, getAction: () => ({ onTarget: 1, shots: 4, corners: 2, at: clock }), getRecent: () => ({ last10: 5, played: 20 }), fetchFixtures: async () => [], readPicks: async () => [],
+    readRiskLeagues: async () => [], now: () => clock, env: { TRANSMIT_BASE_URL: 'https://bot.test', TRANSMIT_TOKEN: 't' },
+    fetchFn: async (_, o) => { posts.push(JSON.parse(o.body).matches[0]); return { ok: true, json: async () => ({ exclude_minute: 75, min_minute: answer, buy_cents: 85, max_entry_cents: 86, held_match_ids: [] }) }; } });
+  const beat = async () => { clock += 2000; tr.onLive(live, clock); await tr.sync(); await new Promise(r => setTimeout(r, 5)); };
+  try {
+    for (answer of answers) {
+      const before = posts.length;
+      for (let i = 0; i < 4; i++) await beat();
+      assert.ok(posts.length > before, 'meciul nu mai pleaca');
+      const { action } = posts.at(-1);
+      assert.deepEqual([action.points, 'last10' in action, 'played' in action], [8, answer === 15, answer === 15]);
+      if (answer === 15) assert.deepEqual([action.last10, action.played], [5, 20]);
+    }
+  } finally { console.log = log; console.error = err; }
 });
