@@ -178,7 +178,8 @@ for (const name of cronFiles) {
       res.json = b => { body = b; if (!res.headersSent) res.setHeader('x-job', encodeURIComponent(JSON.stringify(judge(res.statusCode || 200, b, watch)))); return json(b); };
       await runWatched(watch, () => mod.default(req, res));
       // Logging UNIFORM: fiecare execuție lasă urmă în cron_logs, cu starea reală.
-      logCronRun(name, _t0, judge(res.statusCode || 200, body, watch));
+      const verdict = judge(res.statusCode || 200, body, watch);
+      if (!(req.query.only && verdict.status === 'ok')) logCronRun(name, _t0, verdict);   // o rulare parțială reușită nu acoperă o eroare a celei întregi
     } catch (e) {
       console.error(`[cron/${name}]`, e.message);
       logCronRun(name, _t0, { status: 'error', error: e.message });

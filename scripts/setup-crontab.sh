@@ -47,6 +47,8 @@ NEW_CRONTAB=$(cat <<EOF
 5 2 * * * curl -sf -H "${HDR}" ${BASE}/api/cron/collect-squads >> ${LOG} 2>&1
 0 23 * * * curl -sf -H "${HDR}" ${BASE}/api/cron/collect-finished >> ${LOG} 2>&1
 0 6 * * * curl -sf -H "${HDR}" ${BASE}/api/cron/collect-daily >> ${LOG} 2>&1
+# Seara, doar meciurile programate: ore schimbate, amânări, și a doua șansă dacă dimineața nu a mers.
+0 18 * * * curl -sf -H "${HDR}" "${BASE}/api/cron/collect-daily?only=upcoming" >> ${LOG} 2>&1
 # teams_stats zilnic: echipele cu meci in 3 zile, 1 apel /teams/statistics per echipa (~1-2k apeluri/zi). 07:00, DUPA collect-daily (06:00).
 0 7 * * * curl -sf -H "${HDR}" ${BASE}/api/cron/collect-teams-stats >> ${LOG} 2>&1
 # injuries (indisponibili) pentru meciurile din urmatoarele 24h: 1 apel/meci, throttle 6h. 07:30 si 16:30.

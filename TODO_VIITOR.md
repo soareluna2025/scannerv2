@@ -22,6 +22,7 @@
   pasul 2 = scorul de la Polymarket (`wss://sports-api.polymarket.com/ws`) și rezultatele finale în AlohaScan (pe `main` din 28.12, de verificat pe meciurile de la 16:00);
   pasul 3 = botul ascultă golul direct de la Polymarket (instalat 28.12, `a7bcad5`); meciurile fără scor la ei merg pe GOAL; cu GOAL datele pot avea 90 s, doar cât canalul Polymarket e viu. AlohaScan trimite `live_source` (`goal-api` / `goal-api-no-cards`). De verificat pe meciurile de la 16:00, apoi Vlad poate porni botul.
   Fără meciuri noi de la GOAL. După reînnoire: GOAL oprit din admin, revine logica veche.
+- **Calendarul din planul gratuit (31.12):** cât merge GOAL API, din cele 100 de cereri API-Football pe zi pleacă 5: azi și mâine (06:00 și 18:00) și rezultatele de ieri (04:30). De verificat: duminică, 03.01, după 06:00, să apară meciurile de luni.
 - **Alt furnizor de date (deschis):** Vlad vrea ceva mai bun și, dacă se poate, mai ieftin decât API-Football (~60 $). Candidat de testat: BetsAPI (30 $/lună, probă 2 $/zi). 
 - **29.12, după prânz — „măsoară regulile”:** pe `polymarket_price_history` (Over 0.5, minut cu minut), pe meciurile jucate: limita de 88¢, limita de minut, cumpărarea la pauză, un preț minim.
   Atenție: prețul salvat e cel „observat”, nu sigur best ask (de comparat cu ce a plătit botul); piețele cu volum mic se scot; minutul real se ia din `live_stats`, nu din ora de start; doar meciuri 0–0 la momentul cumpărării, cu scorul final din `fixtures_history`.

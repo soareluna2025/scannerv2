@@ -147,7 +147,7 @@ var PAGES = {
         sec('Întreținere', row({ t: 'Optimizare', s: op.state === 'running' ? 'rulează acum' : 'câteva minute · ultima ' + when(op.last), b: op.state === 'running' || st.running ? null : ['Rulează', 'run', '', 'optimize-db'], d: op.state === 'running' ? 'running' : null }) +
           (st.running ? row({ t: 'Stabilizare în curs', s: 'pasul ' + st.currentStep + ' din ' + st.total, d: 'running', go: 'stabilizare' }) : row({ t: 'Stabilizare rapidă', s: '8 pași, 30 de minute', b: ['Rulează', 'stab', '', 'rapid'] }) + row({ t: 'Stabilizare completă', s: '17 pași, 40–50 de minute', b: ['Rulează', 'stab', 'y', 'complet'] }) + (st.startedAt ? row({ t: 'Ultima stabilizare', s: when(st.startedAt) + (st.interrupted ? ' · întreruptă la pasul ' + st.currentStep : ''), go: 'stabilizare' }) : '')) +
           row({ t: 'Curățare jurnale', s: 'vezi întâi ce se șterge', go: 'curatare' })) +
-        sec('Control', row({ t: 'API-Football', s: go.on ? 'în pauză, cât merge GOAL API' : on ? 'pornit: meciuri, scoruri live, statistici' : 'oprit, niciun apel', sw: [on, 'apisw'] }) +
+        sec('Control', row({ t: 'API-Football', s: go.on ? 'doar calendarul, cât merge GOAL API' : on ? 'pornit: meciuri, scoruri live, statistici' : 'oprit, niciun apel', sw: [on, 'apisw'] }) +
           row({ t: 'GOAL API', s: !go.key ? 'cheia nu e pusă pe server' : go.on ? (go.error ? go.error : go.linked + ' live · ' + go.on_channel + ' pe canal' + (go.channel_error ? ' (' + go.channel_error + ')' : '') + (go.missing && go.missing.length ? ' · negăsite: ' + go.missing.length : '')) : 'oprit · provizoriu, doar meciurile Polymarket', sw: go.key ? [go.on, 'goal'] : null }) +
           (go.on && go.poly ? row({ t: 'Scor Polymarket', s: go.poly.channel ? 'canal deschis · ' + go.poly.scores + ' meciuri cu scor' : 'fără meciuri în joc sau canal închis' }) : '') +
           (go.on && go.left != null ? row({ t: 'Cereri GOAL API rămase azi', v: num(go.left) + ' din ' + num(go.limit) }) : '') + (go.on && go.missing && go.missing.length ? row({ t: 'Negăsite la GOAL API', s: go.missing.join(', ') }) : '') +
@@ -316,7 +316,7 @@ var ACT = {
     });
   },
   goal: function (x, b) {
-    ask(x ? 'Pornești GOAL API?' : 'Oprești GOAL API?', x ? 'Scorurile live vin de la GOAL API, doar la meciurile de pe Polymarket. API-Football stă, iar Pre-meciul se calculează din baza noastră.' : 'Aplicația revine la API-Football, ca înainte.', [[x ? 'Pornește' : 'Oprește', true, 'y']]).then(function (y) {
+    ask(x ? 'Pornești GOAL API?' : 'Oprești GOAL API?', x ? 'Scorurile live vin de la GOAL API, doar la meciurile de pe Polymarket. API-Football aduce doar calendarul, iar Pre-meciul se calculează din baza noastră.' : 'Aplicația revine la API-Football, ca înainte.', [[x ? 'Pornește' : 'Oprește', true, 'y']]).then(function (y) {
       if (!y) return; b.disabled = true; b.setAttribute('aria-checked', String(!!x));
       api('/api/admin/goal', 'POST', { on: !!x }).then(function (d) { toast(d.on ? 'GOAL API e pornit' : 'GOAL API e oprit, revine API-Football'); }).catch(oops).then(again);
     });

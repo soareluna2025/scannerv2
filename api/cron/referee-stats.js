@@ -4,6 +4,7 @@
 
 import { query } from '../db.js';
 import { fetchApiFootball } from '../utils/fetch-api.js';
+import { goalOn } from '../utils/api-switch.js';
 import { BLACKLIST_LEAGUE_IDS } from '../leagues.js';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -48,7 +49,8 @@ export default async function handler(req, res) {
     // Step 2: Fetch ultimele 30 zile + 3 viitoare din API
     const today = new Date();
     const dates = [];
-    for (let d = -30; d <= 3; d++) {
+    const goal = await goalOn();   // atunci avem doar planul gratuit: rezultatele de ieri, o singură cerere
+    for (let d = goal ? -1 : -30; d <= (goal ? -1 : 3); d++) {
       const dt = new Date(today);
       dt.setDate(dt.getDate() + d);
       dates.push(dt.toISOString().slice(0, 10));
@@ -58,7 +60,7 @@ export default async function handler(req, res) {
     let apiFetched = 0;
     for (const date of dates) {
       try {
-        const r    = await fetchApiFootball(`/fixtures?date=${date}`);
+        const r    = await fetchApiFootball(`/fixtures?date=${date}`, { calendar: true });
         const data = await r.json();
         for (const fix of data.response || []) {
           const fid = fix.fixture?.id;

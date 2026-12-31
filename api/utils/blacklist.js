@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import { query } from '../db.js';
 import { ALLOWED_LEAGUE_IDS, BLACKLIST_LEAGUE_IDS } from '../leagues.js';
-import { apiOff, offError } from './api-switch.js';
+import { apiOff, apiOffNow, offError } from './api-switch.js';
 
 const REFRESH_MS = 15 * 60_000, RETRY_MS = 60_000;
 // Competiții internaționale: nu spun în ce campionat joacă echipa (cupele naționale vin din over05_exclusions.json).
@@ -69,8 +69,10 @@ export function blockedBecause(url) {
 }
 
 /** Întoarce adresa cu care poate pleca cererea sau aruncă o eroare cu .blacklisted = true (fără reîncercare, fără consum). */
-export async function guardUrl(url) {
-  if (!/\/status$/.test(url) && await apiOff()) throw offError();   // comutatorul din admin; /status nu consumă din cotă
+// calendar = programul și rezultatele unei zile (o cerere pentru toată lumea): singurele care trec și cât merge GOAL API,
+// din cele 100 de cereri pe zi ale planului gratuit. Comutatorul API-Football oprit le oprește și pe ele.
+export async function guardUrl(url, { calendar = false } = {}) {
+  if (!/\/status$/.test(url) && await apiOff() && (apiOffNow() || !calendar || !/\/fixtures\?date=[\d-]+/.test(url))) throw offError();   // /status nu consumă din cotă
   if (/[?&]live=/.test(url)) return url;   // o singură cerere pentru toate meciurile lumii: costă la fel cu sau fără ligile astea
   await ready();
   let why = blockedBecause(url), out = url;

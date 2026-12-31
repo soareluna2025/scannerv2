@@ -7,7 +7,8 @@ import { query } from '../db.js';
 import { warnOnce } from '../utils/warn.js';
 import { ALLOWED_LEAGUE_IDS } from '../leagues.js';
 import { isAllowedMatch } from '../utils/league-filter.js';
-import { fetchApiFootball } from '../utils/fetch-api.js';
+import { fetchApiFootball, hasErrors } from '../utils/fetch-api.js';
+import { goalOn } from '../utils/api-switch.js';
 import { calcPoisson6x6 } from '../calc-utils.js';
 import { seasonForLeague, fallbackSeason } from '../utils/season.js';
 import { normalizeStandingsGroup } from '../utils/standings-normalize.js';
@@ -34,9 +35,10 @@ function dateOffsetUTC(offsetDays) {
 // Colectează meciurile NS pentru azi + următoarele 3 zile.
 // Filtrate prin ALLOWED_LEAGUE_IDS + isAllowedMatch (women/youth/Tier3+).
 // Upsertate în tabela fixtures (același pattern ca api/today.js).
-async function collectUpcomingFixtures(stats) {
+// Cât merge GOAL API (goal = true) avem doar planul gratuit: azi și mâine, câte o cerere pe zi, orice stare a meciului.
+async function collectUpcomingFixtures(stats, goal = false) {
   const allowed = new Set([...ALLOWED_LEAGUE_IDS]);
-  const offsets = [0, 1, 2, 3, 4, 5, 6, 7];      // azi + 7 zile înainte (cate 1 cerere API/zi)
+  const offsets = goal ? [0, 1] : [0, 1, 2, 3, 4, 5, 6, 7];      // azi + 7 zile înainte (cate 1 cerere API/zi)
   let totalUpserted = 0;
   let totalScanned  = 0;
 
@@ -44,16 +46,27 @@ async function collectUpcomingFixtures(stats) {
     const dt = dateOffsetUTC(off);
     let fxList = [];
     try {
-      fxList = await fetchAPI(`/fixtures?date=${dt}&status=NS&timezone=UTC`);
+      if (goal) {
+        const d = await (await fetchApiFootball(`/fixtures?date=${dt}&timezone=UTC`, { calendar: true })).json();
+        if (hasErrors(d.errors)) throw new Error(JSON.stringify(d.errors));
+        fxList = d.response || [];
+      } else fxList = await fetchAPI(`/fixtures?date=${dt}&status=NS&timezone=UTC`);
     } catch (e) {
       stats.errors.push(`fixtures ${dt}: ${e.message}`);
       continue;
     }
     totalScanned += fxList.length;
 
-    const filtered = fxList.filter(f =>
+    let filtered = fxList.filter(f =>
       allowed.has(f.league?.id) && isAllowedMatch(f, ALLOWED_LEAGUE_IDS)
     );
+    if (goal) {
+      // Amânat sau anulat: iese din program. Cele începute sau terminate nu se ating aici (le scriu scannerul și referee-stats).
+      const gone = filtered.filter(f => ['PST', 'CANC', 'ABD', 'AWD', 'WO'].includes(f.fixture?.status?.short));
+      for (const m of gone) await query("UPDATE fixtures SET status_short=$2, status_long=$3, updated_at=NOW() WHERE fixture_id=$1 AND status_short IN ('NS','TBD')",
+        [m.fixture.id, m.fixture.status.short, m.fixture.status.long || null]).catch(e => warnOnce('collect-daily:amanate', e, 'fid=' + m.fixture.id));
+      filtered = filtered.filter(f => f.fixture?.status?.short === 'NS');
+    }
 
     // UPSERT leagues din metadata fixturilor — ORICE ligă whitelisted cu fixturi
     // capătă rând (inclusiv cupe knockout fără standings, ex. 130 Copa Argentina,
@@ -307,13 +320,14 @@ export default async function handler(req, res) {
     console.warn('[collect-daily] ALTER TABLE standings goals_diff:', e.message);
   }
 
+  const goal = await goalOn();
   const startTime = Date.now();
   const stats = { leagues: 0, teams: 0, standings: 0, errors: [] };
 
   try {
     // Pas 1 — upcoming fixtures (azi + 7 zile) → tab PRE-MECI / date picker
     try {
-      await collectUpcomingFixtures(stats);
+      await collectUpcomingFixtures(stats, goal);
     } catch (e) {
       stats.errors.push(`upcoming: ${e.message}`);
     }
@@ -326,12 +340,12 @@ export default async function handler(req, res) {
 
     // Pas 1b — CAZ SPECIAL WC: programul complet league=1 season=2026 (toate meciurile).
     try {
-      await collectWorldCupSchedule(stats);
+      if (!goal) await collectWorldCupSchedule(stats);
     } catch (e) {
       stats.errors.push(`worldcup: ${e.message}`);
     }
 
-    for (const leagueId of PRIORITY_LEAGUES) {
+    for (const leagueId of goal ? [] : PRIORITY_LEAGUES) {   // cât merge GOAL API, clasamentele rămân cele din bază
 
       try {
         // Sezon DINAMIC per ligă (seasons.current) — corect pt ligi an-calendaristic.

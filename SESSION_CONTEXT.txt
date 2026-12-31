@@ -609,6 +609,7 @@ J. GENERATOR SCORING (index.html → g2Score)
   0 4 * * *    → /api/cron/league-stats           (statistici per ligă)
   0 4 * * *    → /api/cron/referee-stats          (statistici per arbitru)
   0 6 * * *    → /api/cron/collect-daily          (standings, teams, form_stats)
+  0 18 * * *   → /api/cron/collect-daily?only=upcoming (doar programul; cât merge GOAL API: azi și mâine, plan gratuit)
   0 23 * * *   → /api/cron/collect-finished       (player_stats, match_stats meciuri FT)
 
   NU ESTE ÎN CRONTAB — scanner.js rulează în background in-process:
