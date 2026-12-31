@@ -37,7 +37,7 @@ export function findMatch(m, list) {
   return found[0].x;
 }
 
-// { onTarget, shots, corners, at, source } ca in action-score.js; null = „fara medie".
+// { onTarget, shots, corners, at, seen, source } ca in action-score.js; null = „fara medie".
 export function readBackup(x, m, t) {
   const h = x?.stats?.home, a = x?.stats?.away, st = m.fixture?.status || {};
   if (!h || !a) return null;
@@ -47,8 +47,10 @@ export function readBackup(x, m, t) {
   if (shots + corners === 0 && st.elapsed >= 10) return null;    // zero peste tot = sursa nu urmareste meciul
   // Fluxul lor s-a oprit: nu trimitem cifre vechi ca noi. La pauza cifrele stau pe loc in mod normal.
   const breakTime = st.short === 'HT' || (st.short === '2H' && st.elapsed <= 50);
-  if (!(t - Date.parse(x.stats.updated_at) <= (breakTime ? 25 : 5) * 60_000)) return null;
-  return { onTarget, shots, corners, at: t, source: SOURCE };
+  // at = ora reala a cifrelor (de ea tin minutele din istoric), seen = cand le-am citit. Cifre oprite nu trebuie sa para un meci fara actiune.
+  const at = Math.min(t, Date.parse(x.stats.updated_at));
+  if (!(t - at <= (breakTime ? 25 : 5) * 60_000)) return null;
+  return { onTarget, shots, corners, at, seen: t, source: SOURCE };
 }
 
 // Ziua din calendarul lui Vlad (ora Germaniei/Suediei): 2026-12-27

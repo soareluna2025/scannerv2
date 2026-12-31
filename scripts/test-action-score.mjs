@@ -10,7 +10,7 @@ const T = Date.parse('2026-12-27T15:00:00Z');
 
 test('meciurile din poze: 87 si 30 de puncte', () => {
   const sydney = actionOf(at('2H', 90), readAction([team(14, 28, 8), team(4, 11, 4)], T), T);
-  assert.deepEqual(sydney, { average: 0.97, points: 87, shots_on_target: 18, other_shots: 21, corners: 12 });
+  assert.deepEqual(sydney, { average: 0.97, points: 87, shots_on_target: 18, other_shots: 21, corners: 12, last10: null, played: null });
   const sheffield = actionOf(at('2H', 90), readAction([team(3, 7, 4), team(0, 10, 3)], T), T);
   assert.deepEqual([sheffield.points, sheffield.average], [30, 0.33]);
 });

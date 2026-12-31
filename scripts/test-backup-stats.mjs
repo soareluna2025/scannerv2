@@ -20,8 +20,8 @@ const persib = api('Persib Bandung', 'PSIM Yogyakarta');
 
 test('Persib - PSIM: 28 de puncte, media 0,62', () => {
   const r = readBackup(findMatch(persib, LIST), persib, T);
-  assert.deepEqual(r, { onTarget: 5, shots: 14, corners: 4, at: T, source: 'MoviOdds' });
-  assert.deepEqual(actionOf({ status_short: '1H', minute: 45 }, r, T), { average: 0.62, points: 28, shots_on_target: 5, other_shots: 9, corners: 4 });
+  assert.deepEqual(r, { onTarget: 5, shots: 14, corners: 4, at: Date.parse(LIST[1].stats.updated_at), seen: T, source: 'MoviOdds' });
+  assert.deepEqual(actionOf({ status_short: '1H', minute: 45 }, r, T), { average: 0.62, points: 28, shots_on_target: 5, other_shots: 9, corners: 4, last10: null, played: null });
 });
 test('potrivirea numelor: aceeasi echipa scrisa altfel da, alt meci nu', () => {
   assert.equal(findMatch(api('Ratchaburi', 'Rasi Salai United'), LIST)?.home, 'Ratchaburi FC');

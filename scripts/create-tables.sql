@@ -1221,6 +1221,18 @@ CREATE TABLE IF NOT EXISTS calendar_events (
 );
 ALTER TABLE calendar_events ADD COLUMN IF NOT EXISTS buy_price NUMERIC, ADD COLUMN IF NOT EXISTS price_at TIMESTAMPTZ;
 
+-- Punctele fiecarui meci live, minut cu minut (api/utils/action-history.js); se sterg dupa 7 zile.
+CREATE TABLE IF NOT EXISTS action_history (
+  fixture_id  BIGINT NOT NULL,
+  part        INTEGER NOT NULL,          -- creste cand se schimba sursa: istoricul o ia de la capat
+  played      INTEGER NOT NULL,          -- minute jucate, cu prelungirile primei reprize
+  first_half  BOOLEAN NOT NULL,
+  points      INTEGER NOT NULL,
+  source      TEXT NOT NULL,
+  recorded_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (fixture_id, part, played)
+);
+
 -- Meciuri selectate din Ponturi si transmise serviciului extern (api/transmit.js).
 CREATE TABLE IF NOT EXISTS transmit_matches (
   fixture_id  BIGINT PRIMARY KEY,

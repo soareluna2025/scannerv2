@@ -21,7 +21,8 @@ import { apiOff, goalOn, goalOnNow } from '../utils/api-switch.js';
 import { createGoalFeed } from '../utils/goal-feed.js';
 import { createPolyScores, isSwapped } from '../utils/polymarket-score.js';
 import { noteLiveOk, noteLiveFail } from '../utils/live-state.js';
-import { readAction, actionOf } from '../utils/action-score.js';
+import { readAction, actionOf, pointsOf } from '../utils/action-score.js';
+import { createHistory } from '../utils/action-history.js';
 import { createBackup, needsBackup, localDay, MONTH_LIMIT } from '../utils/backup-stats.js';
 import { calcFeatures, calcNextGoal, calcNextGoalWindow, calcGG, calcMarkets } from '../utils/live-score.js';
 import { calibrateNgp, isShadowFixture, calibrateNgpWithTimedecay, ngpFromTable } from '../utils/ngp-calibration.js';
@@ -55,6 +56,9 @@ const toMatch = r => ({
 });
 const polymarketBetween = async (from, to) => (await query(`${OURS_SQL} AND f.match_date BETWEEN NOW() - $1::interval AND NOW() + $2::interval ORDER BY f.match_date`, [from, to]))
   .rows.map(toMatch).filter(m => isAllowedMatch(m, ALLOWED_LEAGUE_IDS));
+// Punctele din ultimele 10 minute jucate, pentru fiecare meci live; aceleasi cifre pe cartonase si la bot (api/transmit.js).
+const actionLog = createHistory({ query, log });
+global.recentAction = id => actionLog.recent(id);
 const poly = createPolyScores({ Socket: WebSocket, log });
 const goalFeed = createGoalFeed({ key: goalKey, loadFixtures: () => polymarketBetween('3 hours 30 minutes', '10 minutes'), Socket: WebSocket, log, poly,
   priority: () => global.botPriority?.() || null });   // Alese și meciul cu pariu (api/transmit.js)
@@ -113,7 +117,7 @@ async function readLive() {
 // Media vine de pe canalul GOAL; meciurile fără șuturi și cornere acolo trec la MoviOdds, ca până acum.
 async function scanGoalStats() {
   const actions = (global.liveAction ||= new Map());
-  for (const [id, a] of actions) if (Date.now() - a.at > 600_000) actions.delete(id);
+  for (const [id, a] of actions) if (Date.now() - (a.seen ?? a.at) > 600_000) actions.delete(id);
   apiEmpty.clear();
   for (const id of Object.keys(liveCache)) {
     const s = goalFeed.stats(id);
@@ -948,10 +952,13 @@ async function scanLive10s() {
     for (const m of visibleMatches) {
       const st = m.fixture?.status || {};
       const read = global.liveAction?.get(Number(m.fixture?.id));
-      m._act = actionOf({ status_short: st.short, minute: st.elapsed }, read, _nowSeen);
+      const recent = actionLog.note(Number(m.fixture?.id), st, read && { at: read.at, points: pointsOf(read) },
+        read?.source || (m._src ? 'GOAL' : 'API-Football'));   // alta sursa = istoricul o ia de la capat
+      m._act = actionOf({ status_short: st.short, minute: st.elapsed }, read, _nowSeen, recent);
       m._top = global.botTop?.get(Number(m.fixture?.id)) || 0;   // locul 1-3 ales la fiecare minut pentru bot (transmit-core.js)
       if (m._act && read.source) m._act.source = read.source;   // doar pe cartonas; la bot pleaca aceleasi campuri ca inainte
     }
+    actionLog.flush();   // cel mult o scriere la 10 s; in fundal, nu tine scannerul pe loc
 
     // ── Delta broadcast — full la fiecare 5min, delta când sunt schimbări ────
     if (typeof global.wsBroadcast === 'function') {
@@ -966,7 +973,7 @@ async function scanLive10s() {
         // + extra (45+3→45+4) și NGP (treaptă de 2 puncte, ca să nu inundăm clienții).
         const snap = [m.goals?.home, m.goals?.away,
                       m.fixture?.status?.elapsed, m.fixture?.status?.extra, m.fixture?.status?.short,
-                      typeof m._ng === 'number' ? Math.round(m._ng / 2) : '', m._act?.points, m._top].join('|');
+                      typeof m._ng === 'number' ? Math.round(m._ng / 2) : '', m._act?.points, m._act?.last10, m._top].join('|');
         if (_lastBroadcastSnap[fid] === snap) return false;
         _lastBroadcastSnap[fid] = snap;
         return true;
@@ -1013,7 +1020,7 @@ async function scanLiveStats() {
   if (!FOOTBALL_KEY) return;
   // Suturile si cornerele pentru media trimisa la bot (api/transmit.js); cele vechi de 10 minute se sterg.
   const actions = (global.liveAction ||= new Map());
-  for (const [id, a] of actions) if (Date.now() - a.at > 600_000) actions.delete(id);
+  for (const [id, a] of actions) if (Date.now() - (a.seen ?? a.at) > 600_000) actions.delete(id);
   const activeIds = Object.keys(liveCache);
   if (!activeIds.length) return;
   log(`liveStats: ${activeIds.length} active matches`);
