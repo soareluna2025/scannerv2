@@ -60,16 +60,20 @@ function isInternalAuthed(req) {
 const PROTECTED_API = new Set(['update-results', 'health-check', 'alerts']);
 // GET public (read-only); orice altă metodă (POST/DELETE) cere auth intern (x-api-key).
 const WRITE_PROTECTED_API = new Set(['calendar-events', 'transmit']);
-// Publice DAR scumpe (Claude API / API-Football) → limitare per-IP (NU cheie — frontendul le folosește).
-const RATE_LIMITED_API = new Set(['simulate']);
-const _expBuckets = new Map();
-function allowExpensive(req) {
-  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '?').split(',')[0].trim();
-  const now = Date.now();
-  const e = _expBuckets.get(ip);
-  if (!e || now > e.resetAt) { _expBuckets.set(ip, { count: 1, resetAt: now + 60_000 }); return true; }
-  if (e.count >= 20) return false;   // 20 req/min/IP pentru simulate
-  e.count++; return true;
+// Publice: limită pe vizitator, iar datele meciului se iau de la noi, nu din adresă (api/utils/public-guard.js).
+const limiter = createLimiter();
+const MATCH_ID = { enrich: 'fid', match: 'id' };
+async function guardPublic(name, req, res) {   // false = răspunsul a plecat deja
+  const { ip, self } = clientOf(req);
+  if (self || isInternalAuthed(req) || req.method === 'OPTIONS') return true;
+  const stop = (code, error) => { res.status(code).json({ ok: false, error }); return false; };
+  if (!limiter.allow(name, ip)) return stop(429, 'Prea multe cereri. Încearcă peste un minut.');
+  if (!MATCH_ID[name]) return true;
+  const safe = await safeMatch(req.query, { idKey: MATCH_ID[name], query, live: global.lastLiveData?.matches });
+  if (safe.error) return stop(400, safe.error);
+  if (safe.rare && !limiter.allowRare(name)) return stop(429, 'Prea multe cereri. Încearcă mai târziu.');
+  req.query = safe.q;
+  return true;
 }
 // Căi de SURSĂ/config care NU trebuie servite static (divulgare cod). NU prinde rutele /api
 // reale (fără extensie) — doar fișiere .js/.py/... sub dir-uri de sursă + fișiere-cheie din root.
@@ -111,6 +115,7 @@ app.use(express.static(join(__dirname, 'public'), {
 
 // API routes — mapate direct la handler-ele Vercel
 import { logError } from './api/db.js';
+import { clientOf, createLimiter, safeMatch } from './api/utils/public-guard.js';
 import { logCronRun, ensureCronLogColumns } from './api/utils/cron-log.js';
 import { newWatch, runWatched, judge } from './api/utils/api-watch.js';
 import { startApiUsage } from './api/utils/api-usage.js';
@@ -136,11 +141,9 @@ for (const name of apiFiles) {
     if (WRITE_PROTECTED_API.has(name) && req.method !== 'GET' && req.method !== 'HEAD' && !isInternalAuthed(req)) {
       return res.status(401).json({ ok: false, error: 'Unauthorized' });
     }
-    if (RATE_LIMITED_API.has(name) && !allowExpensive(req)) {
-      return res.status(429).json({ ok: false, error: 'Rate limit (20/min)' });
-    }
     const done = name === 'update-results' ? await journalStart(name, req) : null;   // jobul „Rezultate”
     try {
+      if (!(await guardPublic(name, req, res))) return;
       const mod = await import(`./api/${name}.js`);
       await mod.default(req, res);
     } catch (e) {

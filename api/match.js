@@ -583,7 +583,7 @@ export default async function handler(req, res) {
     const enrich        = { ...poissonResult, ...evData };
 
     // Fire-and-forget prediction save (cu GOAL API meciul e reconstruit din bază, fără ligă: salvează doar enrich.js)
-    if (fixture && !goalOnNow()) {
+    if (fixture && !goalOnNow() && req.query.view !== '1') {   // view = meci necunoscut sau început (utils/public-guard.js)
       query(
         `INSERT INTO predictions (fixture_id, home_team, away_team, league_name, league_id, match_date,
           lambda_home, lambda_away, lambda_total, over15_prob, over25_prob, gg_prob,
