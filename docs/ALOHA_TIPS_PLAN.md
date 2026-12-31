@@ -6,7 +6,8 @@
 ## Partea 0 — unde am rămas (31.12.2026, seara). PLAN DE VIITOR, nu se construiește acum (Vlad)
 
 **Hotărât de Vlad**
-- Logo: A-ul cu bifă violet (`docs/aloha-tips/0-logo.png`). Stil serios: negru, alb, un singur violet (#7A45F5), fără neon, fără mascote.
+- Logo: A-ul cu bifă violet (`docs/aloha-tips/0-logo.png`). Stilul ales (22:18): lumină violet, valuri, bilete ca de hârtie, sigiliu de ceară care luminează, cu bifa pe el
+  (`docs/aloha-tips/ales/`, 11 ecrane). Varianta sobră, fără neon (`docs/aloha-tips/1..7`), a căzut. Fără mascote.
 - Contul: email + cod de 6 cifre, fără parolă.
 - Plata: 1 USDC pe bilet câștigat, din seif (escrow, USDC pe Polygon); pierdut sau anulat = înapoi. Clientul își încarcă singur seiful: trimite USDC
   sau apasă „Am card” și i se deschide site-ul unei firme (Ramp / Transak / MoonPay, de verificat). Noi nu vindem crypto și nu ne legăm de carduri.
@@ -19,7 +20,7 @@
 - Biletele alese după cotă, nu după λ v2 (vezi mai jos). Registru public, cu toate rezultatele, plin câteva săptămâni înainte de lansare.
 - Reclamă: un cont pe limbă (română, engleză), fără VPN; TikTok și Telegram restricționează reclamele la ponturi; Italia se ocolește.
 
-**Schițe** (cifre inventate): `docs/aloha-tips/`. Mai lipsesc în stilul nou: emailul și codul (cele de acum sunt în stilul vechi), registrul, biletul pierdut, panoul lui Vlad.
+**Schițe** (cifre inventate): `docs/aloha-tips/`. Bune sunt cele din `ales/`. Mai lipsesc în stilul ales: emailul și codul, și varianta de laptop.
 
 **Măsurat pe 13.319 meciuri, 162 de zile (16.05–26.12.2026), cote Bet365**
 - Toate cele 14 bilete se pot face în 148–156 de zile din 162; ies în medie 7,1–7,4 pe zi.
