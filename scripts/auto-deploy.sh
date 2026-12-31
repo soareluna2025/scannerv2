@@ -19,6 +19,7 @@ fi
 
 APP=/root/scannerv2
 FAILED_FILE=/root/.auto-deploy-failed-sha
+WHY_FILE=/root/.auto-deploy-failed-why   # de ce, pentru mesajul de pe telefon (scripts/alerts.mjs)
 PM2_BIN=$(cat /root/.pm2_bin 2>/dev/null || true)
 [ -n "$PM2_BIN" ] || PM2_BIN=pm2
 export PATH="/snap/bin:/usr/local/bin:/usr/bin:/bin:$(dirname "$PM2_BIN"):$PATH"
@@ -29,7 +30,7 @@ cd "$APP" || { echo "[$(ts)] EROARE: $APP nu există"; exit 1; }
 LOCAL=$(git rev-parse HEAD)
 REMOTE=$(git ls-remote origin refs/heads/main 2>/dev/null | cut -f1)
 [ -n "$REMOTE" ] || { echo "[$(ts)] git ls-remote a eșuat (rețea?) — sar peste"; exit 0; }
-[ "$LOCAL" = "$REMOTE" ] && exit 0
+[ "$LOCAL" = "$REMOTE" ] && { rm -f "$WHY_FILE"; exit 0; }
 if [ "$(cat "$FAILED_FILE" 2>/dev/null)" = "$REMOTE" ]; then
   exit 0   # acest commit a picat deja health-ul; aștept un commit nou
 fi
@@ -57,14 +58,30 @@ apply_code() {   # $1 = commit țintă
   "$PM2_BIN" save >/dev/null 2>&1 || true
 }
 
+git fetch -q origin || { echo "[$(ts)] git fetch a eșuat (rețea?) — sar peste"; exit 0; }
+TESTS=$(git show "$REMOTE:scripts/run-tests.sh" 2>/dev/null | APP="$APP" bash -s -- "$REMOTE"); RC=$?
+if [ "$RC" = 1 ]; then
+  echo "[$(ts)] TESTE PICATE pe ${REMOTE:0:7}, nu instalez: $TESTS"
+  echo "$REMOTE" > "$FAILED_FILE"
+  echo "versiunea ${REMOTE:0:7} nu a trecut testele și nu s-a instalat; merge mai departe ${LOCAL:0:7}" > "$WHY_FILE"
+  exit 0
+fi
+[ "$RC" = 0 ] || echo "[$(ts)] ATENȚIE: testele nu s-au putut rula, instalez fără ele"
+
 echo "[$(ts)] DEPLOY ${LOCAL:0:7} -> ${REMOTE:0:7}"
 apply_code "$REMOTE"
 if healthy; then
-  rm -f "$FAILED_FILE"
+  rm -f "$FAILED_FILE" "$WHY_FILE"
   echo "[$(ts)] OK: $(git rev-parse --short HEAD) online"
 else
   echo "[$(ts)] HEALTH PICAT pe ${REMOTE:0:7} — revin la ${LOCAL:0:7}"
   echo "$REMOTE" > "$FAILED_FILE"
   apply_code "$LOCAL"
-  healthy && echo "[$(ts)] Rollback OK: ${LOCAL:0:7} online" || echo "[$(ts)] ROLLBACK ȘI HEALTH PICATE — verifică: pm2 logs alohascan --lines 50"
+  if healthy; then
+    echo "[$(ts)] Rollback OK: ${LOCAL:0:7} online"
+    echo "versiunea ${REMOTE:0:7} nu a pornit; am revenit singur la ${LOCAL:0:7}" > "$WHY_FILE"
+  else
+    echo "[$(ts)] ROLLBACK ȘI HEALTH PICATE — verifică: pm2 logs alohascan --lines 50"
+    echo "versiunea ${REMOTE:0:7} nu a pornit și nici revenirea la ${LOCAL:0:7} nu a mers" > "$WHY_FILE"
+  fi
 fi

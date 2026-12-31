@@ -21,6 +21,7 @@ import json
 import math
 import argparse
 import resource
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -176,8 +177,12 @@ def main():
         return
 
     cur = conn.cursor()
-    cur.execute(DDL)
-    for o in out:
+    # Tabelul se pregateste o singura data si separat: DDL-ul in aceeasi tranzactie cu scrierea bloca baza (deadlock).
+    cur.execute("SELECT to_regclass('lambda_v2')")
+    if cur.fetchone()[0] is None:
+        cur.execute(DDL)
+    conn.commit()
+    for o in sorted(out):   # mereu in aceeasi ordine, ca doua scrieri sa nu se astepte una pe alta
         cur.execute(UPSERT, o)
     conn.commit()
     cur.execute("SELECT COUNT(*) FROM lambda_v2 WHERE match_date > NOW()")
@@ -185,5 +190,20 @@ def main():
     conn.close()
 
 
+def run(job, tries=3, wait=120, sleep=time.sleep):
+    """Reia toata rularea daca baza da eroare; un singur rand EROARE la final, pe care il vede AlohaAdmin si alerta de pe telefon."""
+    import psycopg2
+    for i in range(1, tries + 1):
+        try:
+            return job()
+        except psycopg2.Error as e:
+            why = (str(e).strip().splitlines() or [type(e).__name__])[0]
+            if i == tries:
+                print(f"EROARE: λ nu s-a calculat dupa {tries} incercari: {why}", flush=True)
+                sys.exit(1)
+        print(f"incercarea {i} a cazut ({why}), reiau peste {wait} s", flush=True)
+        sleep(wait)   # in afara lui except: conexiunea cazuta se inchide inainte de asteptare
+
+
 if __name__ == "__main__":
-    main()
+    run(main)

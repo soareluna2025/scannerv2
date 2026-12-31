@@ -1,6 +1,6 @@
 # TODO VIITOR — ce avem de făcut (AlohaScan + Aloha-Bot)
 
-> Ultima actualizare: 31.12.2026, 05:26. Pointer în `CLAUDE.md`.
+> Ultima actualizare: 31.12.2026, 16:00. Pointer în `CLAUDE.md`.
 > **Reguli (Vlad, 27.12.2026):** (1) la începutul fiecărei sesiuni Claude citește fișierul și îi amintește lui Vlad ce e scadent sau întârziat;
 > (2) ce propunem și rămâne de făcut se notează aici; (3) ce s-a făcut SE ȘTERGE de aici (istoricul rămâne în `SESSION_CONTEXT.txt`).
 > Nimic de aici nu intră în producție fără acordul lui Vlad.
@@ -12,7 +12,6 @@
 - **PASUL 2 (INSTALAT 31.12, de confirmat la primul pariu):** alegerea după acțiunea din ultimele 10 minute jucate, „Cumpără de la minutul”, comparat cel puțin 2 meciuri.
 - **PASUL 3 (INSTALAT 31.12, de confirmat la primul pariu):** trei boți (A, B, C) în același cont, fiecare cu banii, miza și butonul lui.
 - **PASUL 4 (INSTALAT 31.12 în ambele aplicații, de confirmat la primul pariu):** șase meciuri la bot, lista refăcută la 30 s, textele și prețurile. Bot `aba5501`, AlohaScan `e37d9bd`.
-- **PASUL 5 (construit 31.12, NEinstalat, ramura `claude/pas-5`, doar AlohaScan):** pe Automat, tot ce trece de filtrele din Toate intră singur în Alese; X-ul rămâne; la alt filtru ies doar cele intrate singure.
 - **Simulare pe decembrie** (trei boți, miză fixă 10 $, regulile de acum), pariuri/pierdute/total: λ 2,75+: 69/11/+1,56 $; 2,9+: 41/5/+14,50 $; 3,0+: 27/1/+36,04 $; 3,1+: 17/1/+24,96 $; 3,3+: 10/1/+5,08 $; orice λ: 192/44/−160,23 $.
   Vlad folosește λ minim 3,0. „Tot soldul” a dus toți trei boții la 0 $, deci miză fixă.
 - **De testat, apoi de decis:** minimum 3 puncte în ultimele 10 minute. La 1–2 puncte (pariuri/pierdute): λ 2,9+: 9/3; orice λ: 33/10.
@@ -26,13 +25,29 @@
 - **Alt furnizor de date (deschis):** Vlad vrea ceva mai bun și, dacă se poate, mai ieftin decât API-Football (~60 $). Candidat de testat: BetsAPI (30 $/lună, probă 2 $/zi). 
 - **29.12, după prânz — „măsoară regulile”:** pe `polymarket_price_history` (Over 0.5, minut cu minut), pe meciurile jucate: limita de 88¢, limita de minut, cumpărarea la pauză, un preț minim.
   Atenție: prețul salvat e cel „observat”, nu sigur best ask (de comparat cu ce a plătit botul); piețele cu volum mic se scot; minutul real se ia din `live_stats`, nu din ora de start; doar meciuri 0–0 la momentul cumpărării, cu scorul final din `fixtures_history`.
-- **Înainte de alimentarea botului — de decis de Vlad:** limita de minut (80 la 27.12), miza (pe tot soldul), eventual un preț minim de cumpărare. Botul are doar preț maxim, deci la 0–0 poate cumpăra târziu un meci ieftin.
+- **Înainte de alimentarea botului (Vlad), setările discutate:** Bot A miză fixă 10 $, BUY 87¢, ultimul minut 75. La 31.12 erau: tot soldul, 91¢, 55, de la minutul 12 (hotărât 31.12: de la 15). Primul pariu doar cu Bot A, apoi verificare prin conectorul Aloha-Bot.
 - **DE INSTALAT: λ v2 în calculele interne (decizia lui Vlad, 28.12.2026, după testul câștigat, secțiunea 2b).** Azi e doar pe cartonașe și în ecranul meciului; scorul de încredere și probabilitățile din `predictions` merg încă pe λ clasic. Pași: (1) plan cu locurile exacte care folosesc λ clasic, arătat lui Vlad; (2) pe ramură, câte o schimbare pe rând, măsurată înainte/după; (3) pe `main` doar cu acordul lui. Formulele intangibile din `CLAUDE.md` nu se ating fără acordul lui pe fiecare.
 - **`fixtures` rămâne „NS” după final:** 2.760 de meciuri jucate, legate de Polymarket, sunt NS în `fixtures` și FT în `fixtures_history` (27.12). `freshenFixtureFinal` din `scanner.js` ar trebui să scrie finalul: de aflat ce îl oprește sau îl suprascrie.
 - **De confirmat cu o poză de la Vlad:** sigla Amal Tiznit, steagul Irlandei de Nord (Pre-meci), cartonașele botului pe laptop.
 - **Nehotărât, doar dacă vrea Vlad:** potrivirea numelor pe care MoviOdds le scrie altfel.
 - **~02.01.2027 — măsurătoarea `injuries`** (secțiunea 2).
 - **~31.01.2027 — de repetat simularea și de remăsurat încrederea față de 0-0**, pe meciurile cu λ v2 ≥ 2,9, din 01.12.2026. Rezultat 31.12, meciuri/0-0: sub 55: 5/0; 55-64: 140/4; 65-74: 701/32; 75+: 134/1; fără: 52/2.
+
+## 🔎 Rămase din auditul din 31.12.2026 (verificate în cod, 31.12, 15:40)
+
+Gata: G1 (provizoriu, calendarul gratuit), G2, G3 (disc 55%), M1 (netestat pe un caz real), M3, M4, M5, M7.
+- **M9 + M6 (construite 31.12, NEinstalate, ramura `claude/alerte-telefon`):** alerte pe Telegram, testele rulate înainte de instalare, λ se reia singur. După instalare: `scripts/set-telegram.sh`.
+- **Înainte de bani în bot:**
+  S2: MoviOdds se oprește la minutul 70 (`api/utils/backup-stats.js`), iar ultimul minut dorit e 75: de urmat sliderul botului.
+  B3: un singur scor sau minut greșit scoate meciul definitiv din bot (`match_eligibility.py`).
+  B2: un BUY refuzat se reia fără al doilea meci bun (`live_worker.py`). De hotărât.
+  S1: „Retrage” se ține doar în memorie; după o repornire meciul se poate întoarce la bot (`transmit-core.js`, `pulled`).
+  B1: meciurile terminate nu se șterg din bot.
+- **M8:** `enrich`, `match` și `team` n-au limită de cereri pe IP, iar două scriu în bază date din adresă.
+- **M2, decizia lui Vlad:** pe STOP ordinul de vânzare rămâne în Polymarket. Recomandare: rămâne așa.
+- **G3, rest:** tabelele mari nu se curăță singure; ștergerea doar cu acordul lui Vlad pe fiecare (`odds` 1,8 GB, fișierele ML vechi ~2 GB). **G2, rest:** ramurile vechi.
+- **Mici, pot aștepta:** bot B4–B12; AlohaScan S3–S18; admin D1 (în parte făcut), D2, D3; J1–J3 (cod mort, ramuri vechi, CLAUDE.md și README depășite). S17 (sezonul 2027 în `api/backfill.js`) înainte de primul backfill după reînnoirea API-Football.
+- **Interfață, neaprobate:** Alese (schița alese-val) și Pre-meci, varianta simplă.
 
 ## Mai vechi, încă deschise
 

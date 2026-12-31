@@ -57,7 +57,7 @@ function isInternalAuthed(req) {
       || eqSecret(xk, process.env.ADMIN_API_KEY);
 }
 // /api/* care SCRIU DB / nu-s necesare frontendului public → auth intern obligatoriu.
-const PROTECTED_API = new Set(['update-results', 'health-check']);
+const PROTECTED_API = new Set(['update-results', 'health-check', 'alerts']);
 // GET public (read-only); orice altă metodă (POST/DELETE) cere auth intern (x-api-key).
 const WRITE_PROTECTED_API = new Set(['calendar-events', 'transmit']);
 // Publice DAR scumpe (Claude API / API-Football) → limitare per-IP (NU cheie — frontendul le folosește).
@@ -122,7 +122,7 @@ import { apiOffNow, goalOnNow } from './api/utils/api-switch.js';
 // rămân, importate direct de simulate.js).
 const apiFiles = [
   'football', 'today', 'enrich', 'match', 'polymarket-links', 'polymarket-prices', 'pre-lambda', 'calendar-events', 'transmit',
-  'update-results', 'health-check', 'simulate', 'generator',
+  'update-results', 'health-check', 'alerts', 'simulate', 'generator',
   'standings-data', 'venue-weather', 'learning-leagues',
   'calibration', 'over05-history', 'top-matches', 'fixture-status', 'matches-history', 'model-accuracy', 'team', 'worldcup', 'worldcup-qualifiers'
 ];

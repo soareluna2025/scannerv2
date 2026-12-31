@@ -16,7 +16,7 @@ const src = f => readFile(new URL(f, ROOT), 'utf8');
 const ok = message => ({ status: 'ok', message }), warn = message => ({ status: 'warn', message }), bad = message => ({ status: 'error', message });
 const names = l => l.slice(0, 4).join(', ') + (l.length > 4 ? ` și încă ${l.length - 4}` : '');
 
-const TESTS = {
+export const TESTS = {
   'Baza de date': async () => {
     const t = Date.now(), { rows } = await query(`SELECT pg_database_size(current_database())::bigint b, (SELECT count(*)::int FROM pg_stat_activity WHERE datname=current_database()) c`);
     const ms = Date.now() - t;
@@ -81,6 +81,12 @@ const TESTS = {
   },
   'Copia de rezervă': async () => {
     return backupState(JSON.parse(await readFile(BACKUP_STATE, 'utf8').catch(() => { throw new Error('nu s-a făcut încă nicio copie cu scriptul nou'); })));
+  },
+  'Alerte pe telefon': async () => {   // scris de scripts/alerts.mjs, la 5 minute
+    const s = JSON.parse(await readFile('/root/.alohascan-alerts.json', 'utf8').catch(() => { throw new Error('verificarea nu a rulat încă'); })), min = Math.round((Date.now() - s.at) / 60_000);
+    if (!s.configured) return warn('Telegram nu e legat încă');
+    if (min > 15) return bad(`verificarea nu a mai rulat de ${min} minute`);
+    return s.error ? bad(s.error) : ok(`verificat acum ${min} min`);
   },
   'Disc': async () => {
     const d = await statfs('/'), used = 1 - d.bavail / d.blocks, m = `${Math.round(used * 100)}% ocupat, ${Math.round(d.bavail * d.bsize / 1e9)} GB liberi`;

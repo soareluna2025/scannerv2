@@ -476,12 +476,21 @@ async function tail(path, n = 1500) {
     return { at: st.mtimeMs, text: b.toString('utf8') };
   } finally { await f.close(); }
 }
+// Ultima eroare din jurnal, doar dacă după ea nu mai e nicio rulare reușită.
+export function failedAfter(text, done) {
+  const rest = (text || '').slice(Math.max(0, (text || '').lastIndexOf(done)));
+  return rest.split('\n').filter(l => /^EROARE/.test(l)).pop()?.slice(0, 200) || null;
+}
 async function lastRun(j, logs) {
   if (j.log) {
     const r = logs[j.log];
     return r ? { at: new Date(r.ran_at).getTime(), status: r.status, error: ['error', 'warn'].includes(r.status) ? r.error_msg : null, ms: r.duration_ms } : null;
   }
-  if (j.sql) { const { rows } = await query(j.sql); return rows[0]?.t ? { at: new Date(rows[0].t).getTime(), status: 'ok' } : null; }
+  if (j.sql) {
+    const { rows } = await query(j.sql), t = rows[0]?.t ? new Date(rows[0].t).getTime() : null;
+    const err = j.errors ? failedAfter((await tail(j.errors).catch(() => null))?.text, j.done) : null;
+    return err ? { at: t || Date.now(), status: 'error', error: err } : t ? { at: t, status: 'ok' } : null;
+  }
   if (j.json) return { at: Date.parse(JSON.parse(await readFile(j.json, 'utf8')).generated_at), status: 'ok' };
   const { at, text } = await tail(j.file), lines = text.trim().split('\n');
   const bad = lines.slice(-12).filter(l => /Traceback|[\w.]+(Error|Exception)\b|ECONN|EROARE|Killed/.test(l)).pop();

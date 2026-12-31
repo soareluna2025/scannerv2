@@ -98,6 +98,8 @@ NEW_CRONTAB=$(cat <<EOF
 # AUTO-DEPLOY pull-based (înlocuiește dependența de GitHub Actions SSH): la 1 min VPS-ul verifică origin/main
 # și se actualizează singur (rollback automat dacă /health pică). flock = fără rulări suprapuse.
 * * * * * flock -n /tmp/auto-deploy.lock bash ${APP_DIR}/scripts/auto-deploy.sh >> ${APP_DIR}/logs/auto-deploy.log 2>&1
+# ALERTE pe Telegram: ce s-a oprit și ce și-a revenit. Fără cheie (scripts/set-telegram.sh) nu trimite nimic.
+*/5 * * * * cd ${APP_DIR} && flock -n /tmp/alohascan-alerts.lock /snap/bin/node --env-file=${APP_DIR}/.env scripts/alerts.mjs >> ${APP_DIR}/logs/alerts.log 2>&1
 # WATCHDOG: dacă /health nu răspunde (2 verificări) → pm2 restart alohascan.
 */5 * * * * bash ${APP_DIR}/scripts/watchdog.sh >> ${APP_DIR}/logs/watchdog.log 2>&1
 EOF

@@ -3,6 +3,7 @@
 // (scripts/check-admin.mjs spune ce lipsește).
 //   max  = după câte ore e „întârziat” (intervalul lui + marjă), nu un prag la fel pentru toate
 //   log  = numele din cron_logs · sql = ultima scriere în tabel · file = jurnal (rulare) · json = generated_at
+//   errors + done = lângă sql: jurnalul în care se caută eroarea, doar după ultima rulare reușită (rândul „done”)
 //   run  = comanda butonului ▶ (lipsă = se pornește doar din crontab)
 import { fileURLToPath } from 'node:url';
 
@@ -15,7 +16,7 @@ export const JOBS = [
   { id: 'daily-picks', name: 'Ponturi', when: 'la 10 minute', max: 1, json: APP + '/public/daily_picks.json', cmd: 'ml/daily_picks.py' },
   { id: 'polymarket-sync', name: 'Legături Polymarket', when: 'la 30 de minute', max: 6, sql: 'SELECT max(matched_at) t FROM polymarket_links', cmd: 'polymarket-sync.js' },
   { id: 'polymarket-history', name: 'Istoric prețuri Polymarket', when: 'la fiecare oră', max: 3, file: APP + '/logs/polymarket-history.log', cmd: 'polymarket-history.js' },
-  { id: 'lambda-v2', name: 'λ', when: 'la 6 ore', max: 13, sql: 'SELECT max(updated_at) t FROM lambda_v2', cmd: 'ml/lambda_v2_daily.py' },
+  { id: 'lambda-v2', name: 'λ', when: 'la 6 ore', max: 13, sql: 'SELECT max(updated_at) t FROM lambda_v2', errors: APP + '/logs/lambda-v2.log', done: 'scris. lambda_v2:', cmd: 'ml/lambda_v2_daily.py' },
   { id: 'lambda-players', name: 'λ cu jucători', when: 'la 6 ore', max: 13, sql: 'SELECT max(updated_at) t FROM lambda_players', cmd: 'ml/lambda_players_daily.py' },
   cron('collect-finished', 'Meciuri terminate', 'zilnic 23:00', DAY),
   cron('auto-predict', 'Predicții', 'zilnic 00:30', DAY),
@@ -47,4 +48,4 @@ export const JOBS = [
   cron('cleanup-settings', 'Curățarea setărilor', 'pe 1 ale lunii', 32 * 24),
 ];
 // În crontab, dar nu sunt joburi de date (paza serverului).
-export const NOT_JOBS = ['auto-deploy.sh', 'watchdog.sh'];
+export const NOT_JOBS = ['auto-deploy.sh', 'watchdog.sh', 'alerts.mjs'];
