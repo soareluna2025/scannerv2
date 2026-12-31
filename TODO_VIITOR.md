@@ -1,6 +1,6 @@
 # TODO VIITOR — ce avem de făcut (AlohaScan + Aloha-Bot)
 
-> Ultima actualizare: 31.12.2026, 01:30. Pointer în `CLAUDE.md`.
+> Ultima actualizare: 31.12.2026, 02:25. Pointer în `CLAUDE.md`.
 > **Reguli (Vlad, 27.12.2026):** (1) la începutul fiecărei sesiuni Claude citește fișierul și îi amintește lui Vlad ce e scadent sau întârziat;
 > (2) ce propunem și rămâne de făcut se notează aici; (3) ce s-a făcut SE ȘTERGE de aici (istoricul rămâne în `SESSION_CONTEXT.txt`).
 > Nimic de aici nu intră în producție fără acordul lui Vlad.
@@ -9,11 +9,9 @@
 
 ## ⭐ ACUM — în ordinea datei
 
-- **PASUL 1 DIN 3 — de instalat de Vlad (31.12.2026):** cele 6 reparații sunt pe ramura `claude/reparatii-pas-1`, în ambele repo-uri. Se instalează după acordul lui, fără poziție deschisă.
-  După instalare, tot el: `scripts/fix-old-results.py` din aloha-bot (întâi doar arată; scrie numai cu `--aplica`).
-- **PASUL 2 (cerut de Vlad, neconstruit):** botul nu cumpără înainte de minutul 15 (slider în bot, implicit 15). Clasament după acțiunea din ultimele 10 minute jucate, fără minutele de pauză.
-  La egalitate, meciul mai nou, apoi λ. Cumpără doar dacă are de comparat cel puțin 2 meciuri. Meciurile sub minutul 15 nu ocupă loc la bot.
-- **PASUL 3 (cerut de Vlad, neconstruit):** trei pariuri simultane pe meciuri diferite, bani împărțiți egal, câteva minute între cumpărări. Dacă o treime e sub minimul Polymarket, trece la două pariuri, apoi la unul.
+- **Rămas din Pasul 1 (Vlad):** `scripts/fix-old-results.py` din aloha-bot (întâi doar arată; scrie numai cu `--aplica`), dacă nu a fost rulat.
+- **PASUL 2 (construit 31.12, NEinstalat, ramura `claude/pas-2` în ambele repo-uri):** alegerea după acțiunea din ultimele 10 minute jucate, „Cumpără de la minutul”, comparat cel puțin 2 meciuri. Întâi botul, apoi AlohaScan.
+- **PASUL 3 (cerut de Vlad, ramura `claude/pas-3`, NEinstalat):** trei boți (A, B, C) în același cont, fiecare cu banii, miza și butonul lui. Se instalează separat, după Pasul 2.
 - **28.12 — reînnoirea API-Football (Vlad):** din 27.12, 21:00 contul e pe planul Free. După reînnoire: MoviOdds pornit la loc din admin, apoi poze cu Live și Pre-meci (fără „0 analizate”).
 - **GOAL API, provizoriu până la reînnoirea API-Football (plan fix, Vlad, 28.12.2026), doar pentru meciurile Polymarket:**
   pasul 1 = GOAL + MoviOdds în AlohaScan și Pre-meci din baza noastră (pe `main` și pornit din 28.12, verificat pe National League și South: medii și scoruri bune);
@@ -27,7 +25,7 @@
 - **DE INSTALAT: λ v2 în calculele interne (decizia lui Vlad, 28.12.2026, după testul câștigat, secțiunea 2b).** Azi e doar pe cartonașe și în ecranul meciului; scorul de încredere și probabilitățile din `predictions` merg încă pe λ clasic. Pași: (1) plan cu locurile exacte care folosesc λ clasic, arătat lui Vlad; (2) pe ramură, câte o schimbare pe rând, măsurată înainte/după; (3) pe `main` doar cu acordul lui. Formulele intangibile din `CLAUDE.md` nu se ating fără acordul lui pe fiecare.
 - **`fixtures` rămâne „NS” după final:** 2.760 de meciuri jucate, legate de Polymarket, sunt NS în `fixtures` și FT în `fixtures_history` (27.12). `freshenFixtureFinal` din `scanner.js` ar trebui să scrie finalul: de aflat ce îl oprește sau îl suprascrie.
 - **De confirmat cu o poză de la Vlad:** sigla Amal Tiznit, steagul Irlandei de Nord (Pre-meci), cartonașele botului pe laptop.
-- **Nehotărâte, doar dacă vrea Vlad:** „fără medie, nu cumpără”; ce face botul când are un singur meci potrivit; potrivirea numelor pe care MoviOdds le scrie altfel.
+- **Nehotărât, doar dacă vrea Vlad:** potrivirea numelor pe care MoviOdds le scrie altfel.
 - **~02.01.2027 — măsurătoarea `injuries`** (secțiunea 2).
 
 ## Mai vechi, încă deschise
@@ -149,3 +147,7 @@ orice atingere doar după decizie explicită. Rămase pe λ clasic (nu cartonaș
   loturile nu sunt citite în aplicație (impact mic). Un rând din `cron_logs` a lipsit pe 04.12 deși jobul a rulat (scrierea în log e fire-and-forget cu `catch` gol).
 - **Cele 12 `catch`-uri goale din golgheteri/jucători/loturi/antrenori/arbitru/backfill/formații:** testate 05.12, fără dovadă de pierdere de date; `warnOnce` pe ele — prioritate mică.
   (`collect-coaches` ia doar echipele FĂRĂ antrenor, nu reîmprospătează; formațiile se salvează doar când cineva deschide meciul — așa sunt construite.)
+
+## 5. Aloha-Bot, mici, rămase
+- Primul SELL după BUY se reia abia la 30 s când shares încă nu apar în portofel.
+- Un ordin ieftin ține botul ocupat când piața sare mult peste BUY.
