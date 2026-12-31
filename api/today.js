@@ -2,6 +2,7 @@ import { ALLOWED_LEAGUE_IDS } from './leagues.js';
 import { query } from './db.js';
 import { isAllowedMatch } from './utils/league-filter.js';
 import { fetchApiFootball } from './utils/fetch-api.js';
+import { seasonForDate } from './utils/season.js';
 
 function log(msg) {
   console.log(`[today] ${new Date().toISOString()} ${msg}`);
@@ -221,7 +222,7 @@ export default async function handler(req, res) {
           [
             m.fixture.id,
             m.league.id,
-            new Date(m.fixture.date).getFullYear(),
+            m.league.season ?? seasonForDate(m.fixture.date),
             m.teams.home.id,
             m.teams.home.name,
             m.teams.away.id,

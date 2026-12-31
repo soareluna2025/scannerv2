@@ -1,12 +1,13 @@
 // api/health-check.js — „Test complet” din AlohaAdmin. Verifică sistemul așa cum e acum: fiecare test citește sursa reală
 // (codul, baza, jurnalele, discul), nu copii ale valorilor. Doar citește. Protejat cu X-Api-Key (server.js).
-import { readFile, stat, statfs } from 'node:fs/promises';
+import { readFile, statfs } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { query } from './db.js';
 import { cronHealth } from './admin.js';
 import { refreshApiUsage } from './utils/api-usage.js';
 import { checkTableFreshness } from './utils/table-freshness.js';
 import { NOT_JOBS } from './utils/job-catalog.js';
+import { BACKUP_STATE, backupState } from './utils/backup-state.js';
 import { apiOffNow, goalOnNow } from './utils/api-switch.js';
 
 const ROOT = new URL('../', import.meta.url);
@@ -75,8 +76,7 @@ const TESTS = {
     return r.e ? bad(`${r.e} meciuri nu ajung la bot: ${r.err}`) : ok(`${r.b} la bot din ${r.n} alese, fără erori`);
   },
   'Copia de rezervă': async () => {
-    const h = (Date.now() - (await stat('/var/log/alohascan-backup.log')).mtimeMs) / 3_600_000;
-    return (h > 27 ? bad : ok)(`ultima rulare acum ${Math.round(h)} ore`);
+    return backupState(JSON.parse(await readFile(BACKUP_STATE, 'utf8').catch(() => { throw new Error('nu s-a făcut încă nicio copie cu scriptul nou'); })));
   },
   'Disc': async () => {
     const d = await statfs('/'), used = 1 - d.bavail / d.blocks, m = `${Math.round(used * 100)}% ocupat, ${Math.round(d.bavail * d.bsize / 1e9)} GB liberi`;

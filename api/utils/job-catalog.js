@@ -24,7 +24,7 @@ export const JOBS = [
   cron('update-results', 'Rezultate', 'zilnic 02:00', DAY, { run: '/api/update-results' }),
   cron('collect-squads', 'Loturi', 'zilnic 02:05', DAY),
   { id: 'pit-recompute', name: 'Date istorice pentru model', when: 'zilnic 02:30', max: DAY, file: APP + '/logs/pit-recompute-daily.log', cmd: 'pit-recompute.js' },
-  { id: 'backup', name: 'Copie de rezervă', when: 'zilnic 03:30', max: DAY, file: '/var/log/alohascan-backup.log', cmd: 'backup-db.sh' },
+  { id: 'backup', name: 'Copie de rezervă', when: 'zilnic 03:30', max: DAY, json: '/var/log/alohascan-backup.json', cmd: 'backup-db.sh' },
   cron('learning-analysis', 'Învățare din rezultate', 'zilnic 03:30', DAY),
   cron('collect-venues', 'Stadioane', 'zilnic 03:30', DAY),
   cron('collect-coaches', 'Antrenori', 'zilnic 03:45', DAY),

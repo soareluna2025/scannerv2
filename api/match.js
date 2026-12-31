@@ -3,6 +3,7 @@ import { predictAllMarkets } from './ml-predict.js';
 import { query } from './db.js';
 import { fetchApiFootball as fetchReal } from './utils/fetch-api.js';
 import { goalOnNow } from './utils/api-switch.js';
+import { seasonForDate } from './utils/season.js';
 
 // GOAL API pornit: pagina meciului se face din baza noastră și din scanarea live; restul lipsește, nu dă eroare.
 const fetchApiFootball = url => (goalOnNow() ? Promise.resolve({ json: async () => ({ response: [] }) }) : fetchReal(url));
@@ -495,7 +496,7 @@ export default async function handler(req, res) {
     }
     if (!oddsRaw && fixture?.league?.id) {
       try {
-        const r2 = await fetchApiFootball(`/odds?league=${fixture.league.id}&season=${new Date().getFullYear()}&bookmaker=8`);
+        const r2 = await fetchApiFootball(`/odds?league=${fixture.league.id}&season=${fixture.league.season ?? seasonForDate(fixture.fixture?.date)}&bookmaker=8`);
         const d2 = await r2.json();
         const item2 = (d2.response || []).find(x => x.fixture?.id === Number(id));
         if (item2) oddsRaw = parseOddsItem(item2);

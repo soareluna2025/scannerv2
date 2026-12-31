@@ -3,6 +3,7 @@ import { calcMomentum }  from './match-momentum.js';
 import { calcElo }       from './elo.js';
 import { query }         from './db.js';
 import { guardUrl } from './utils/blacklist.js';
+import { seasonForDate } from './utils/season.js';
 
 const cache = new Map();
 const CACHE_TTL = 120000; // 2 minutes
@@ -133,8 +134,8 @@ async function sfH2HStats(homeId, awayId) {
 async function sfStandingsData(leagueId) {
   try {
     const r = await query(
-      'SELECT * FROM standings WHERE league_id = $1 AND season = $2 ORDER BY rank ASC',
-      [leagueId, new Date().getFullYear()]
+      'SELECT * FROM standings WHERE league_id = $1 AND season = (SELECT max(season) FROM standings WHERE league_id = $1) ORDER BY rank ASC',
+      [leagueId]
     );
     return r.rows;
   } catch (_) { return []; }
@@ -314,7 +315,6 @@ export default async function handler(req, res) {
   if (hit && Date.now() - hit.ts < CACHE_TTL) return res.status(200).json(hit.data);
 
   const dq = {};
-  const season = new Date().getFullYear();
 
   async function af(path, label) {
     try {
@@ -372,7 +372,7 @@ export default async function handler(req, res) {
     needHomeFx ? af(`/fixtures?team=${hid}&last=10&status=FT`,        'homeFormFb')  : Promise.resolve(null),
     needAwayFx ? af(`/fixtures?team=${aid}&last=10&status=FT`,        'awayFormFb')  : Promise.resolve(null),
     needH2H    ? af(`/fixtures/headtohead?h2h=${hid}-${aid}&last=10`, 'h2hFb')      : Promise.resolve(null),
-    needStd    ? af(`/standings?league=${lid}&season=${season}`,      'standingsFb') : Promise.resolve(null),
+    needStd    ? af(`/standings?league=${lid}&season=${fix?.league?.season ?? seasonForDate()}`, 'standingsFb') : Promise.resolve(null),
     needOdds   ? af(`/odds?fixture=${fid}&bookmaker=8`,               'oddsFb')     : Promise.resolve(null),
     isLive     ? af(`/fixtures/statistics?fixture=${fid}`,            'liveStats')  : Promise.resolve([]),
     sfRefereeStats(refName),

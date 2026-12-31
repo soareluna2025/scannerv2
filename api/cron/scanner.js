@@ -13,6 +13,7 @@ import WebSocket from 'ws';
 import { query } from '../db.js';
 import { gate, noteHeaders, noteLimited } from '../utils/api-gate.js';
 import { warnCatch } from '../utils/warn.js';
+import { seasonForDate } from '../utils/season.js';
 import { logPrediction } from '../log-prediction.js';
 import { ALLOWED_LEAGUE_IDS } from '../leagues.js';
 import { isAllowedMatch } from '../utils/league-filter.js';
@@ -371,11 +372,14 @@ async function saveFormStats(m) {
   const hg     = m.goals?.home ?? null;
   const ag     = m.goals?.away ?? null;
   const dt     = m.fixture?.date || new Date().toISOString();
-  const season = new Date().getFullYear();
 
   if (!fid || !hid || !aid || hg === null || ag === null) return;
 
   try {
+    // Sezonul meciului, nu anul din calendar: din meci, apoi din programul salvat, apoi după data lui.
+    const season = m.league?.season
+      ?? (await query('SELECT season FROM fixtures WHERE fixture_id=$1', [fid])).rows[0]?.season
+      ?? seasonForDate(dt);
     // FIX logo: UPSERT echipele (id/name/logo din payload-ul live) ÎNAINTE de history.
     for (const side of ['home', 'away']) {
       const t = m.teams?.[side];
