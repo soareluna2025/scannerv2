@@ -28,6 +28,10 @@ că nu a fost schimbat. Rezolvă principiul „ponturile nu pot fi modificate re
 aproximativ 1,15 / 1,30 / 1,50 / 2,00 / 2–3 / 3–5 / peste 5. Numărul de selecții nu contează (1 sau 20); contează șansa de câștig. 1 USDC pe bilet câștigător.
 Măsurat cu `scripts/measure_tickets.py` (doar citește).
 
+**Hotărât de Vlad (31.12.2026, 20:30), banii:** 1 USDC la orice bilet, indiferent de cotă (miza clientului nu ne privește). Clientul își încarcă contul
+o dată (de exemplu 10 USDC), iar suma stă direct în escrow, nu la noi. La ruperea sigiliului se blochează 1 USDC: bilet câștigător = la Aloha, pierdut sau anulat =
+înapoi în soldul lui. Ce e liber își retrage oricând.
+
 ## Partea 2 — planul lui Vlad
 
 PROIECT: ALOHA TIPS
