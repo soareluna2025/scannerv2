@@ -50,7 +50,7 @@ export function startTransmitter() {
   transmitter.sync();
   setInterval(() => transmitter.sync(), 10_000);
   setTimeout(() => transmitter.rotate(), 30_000);
-  setInterval(() => transmitter.rotate(), ROTATE_MS);   // cerut de Vlad: din 60 in 60 de secunde, la bot raman doar primele sase
+  setInterval(() => transmitter.rotate(), ROTATE_MS);   // cerut de Vlad: din 30 in 30 de secunde, la bot raman doar primele sase
 }
 
 export default async function handler(req, res) {

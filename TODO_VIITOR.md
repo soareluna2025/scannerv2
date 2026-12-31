@@ -1,6 +1,6 @@
 # TODO VIITOR — ce avem de făcut (AlohaScan + Aloha-Bot)
 
-> Ultima actualizare: 31.12.2026, 02:54. Pointer în `CLAUDE.md`.
+> Ultima actualizare: 31.12.2026, 05:20. Pointer în `CLAUDE.md`.
 > **Reguli (Vlad, 27.12.2026):** (1) la începutul fiecărei sesiuni Claude citește fișierul și îi amintește lui Vlad ce e scadent sau întârziat;
 > (2) ce propunem și rămâne de făcut se notează aici; (3) ce s-a făcut SE ȘTERGE de aici (istoricul rămâne în `SESSION_CONTEXT.txt`).
 > Nimic de aici nu intră în producție fără acordul lui Vlad.
@@ -11,7 +11,10 @@
 
 - **PASUL 2 (INSTALAT 31.12, de confirmat la primul pariu):** alegerea după acțiunea din ultimele 10 minute jucate, „Cumpără de la minutul”, comparat cel puțin 2 meciuri.
 - **PASUL 3 (INSTALAT 31.12, de confirmat la primul pariu):** trei boți (A, B, C) în același cont, fiecare cu banii, miza și butonul lui.
-- **PASUL 4 (construit 31.12, NEinstalat, ramura `claude/pas-4` în ambele repo-uri):** șase meciuri la bot, primul SELL refuzat se reia după 3 s, textele și prețurile din ambele aplicații. Întâi botul, apoi AlohaScan.
+- **PASUL 4:** botul `aba5501` este INSTALAT 31.12; AlohaScan încă nu (ramura `claude/pas-4`: șase meciuri la bot, lista refăcută la 30 s, textele și prețurile).
+- **Simulare pe decembrie** (trei boți, miză fixă 10 $, regulile de acum), pariuri/pierdute/total: λ 2,75+: 69/11/+1,56 $; 2,9+: 41/5/+14,50 $; 3,0+: 27/1/+36,04 $; 3,1+: 17/1/+24,96 $; 3,3+: 10/1/+5,08 $; orice λ: 192/44/−160,23 $.
+  Vlad folosește λ minim 3,0. „Tot soldul” a dus toți trei boții la 0 $, deci miză fixă.
+- **De testat, apoi de decis:** minimum 3 puncte în ultimele 10 minute. La 1–2 puncte (pariuri/pierdute): λ 2,9+: 9/3; orice λ: 33/10.
 - **28.12 — reînnoirea API-Football (Vlad):** din 27.12, 21:00 contul e pe planul Free. După reînnoire: MoviOdds pornit la loc din admin, apoi poze cu Live și Pre-meci (fără „0 analizate”).
 - **GOAL API, provizoriu până la reînnoirea API-Football (plan fix, Vlad, 28.12.2026), doar pentru meciurile Polymarket:**
   pasul 1 = GOAL + MoviOdds în AlohaScan și Pre-meci din baza noastră (pe `main` și pornit din 28.12, verificat pe National League și South: medii și scoruri bune);
@@ -27,6 +30,7 @@
 - **De confirmat cu o poză de la Vlad:** sigla Amal Tiznit, steagul Irlandei de Nord (Pre-meci), cartonașele botului pe laptop.
 - **Nehotărât, doar dacă vrea Vlad:** potrivirea numelor pe care MoviOdds le scrie altfel.
 - **~02.01.2027 — măsurătoarea `injuries`** (secțiunea 2).
+- **~31.01.2027 — de repetat simularea și de remăsurat încrederea față de 0-0**, pe meciurile cu λ v2 ≥ 2,9, din 01.12.2026. Rezultat 31.12, meciuri/0-0: sub 55: 5/0; 55-64: 140/4; 65-74: 701/32; 75+: 134/1; fără: 52/2.
 
 ## Mai vechi, încă deschise
 
@@ -149,5 +153,4 @@ orice atingere doar după decizie explicită. Rămase pe λ clasic (nu cartonaș
   (`collect-coaches` ia doar echipele FĂRĂ antrenor, nu reîmprospătează; formațiile se salvează doar când cineva deschide meciul — așa sunt construite.)
 
 ## 5. Aloha-Bot, mici, rămase
-- Primul SELL după BUY se reia abia la 30 s când shares încă nu apar în portofel.
 - Un ordin ieftin ține botul ocupat când piața sare mult peste BUY.

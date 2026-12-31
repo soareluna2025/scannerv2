@@ -110,7 +110,7 @@ function pgHtml(){
 function passes(p){var r=RISK00_LEAGUES[p.league_id];return p.lambda_total>=MIN&&!(NOCUP&&r===2)&&!(NORISK&&r===1);}
 function setAuto(on){
   if(on===AUTO)return;
-  if(!window.confirm(on?'Pornesc AUTOMAT? Aloha trimite la bot cele mai bune șase meciuri live din Alese și le reface la fiecare minut.':'Trec pe MANUAL? Aloha nu mai trimite nimic singură. Ce e la bot rămâne acolo până îl retragi, până la gol sau până la minutul din bot.'))return;
+  if(!window.confirm(on?'Pornesc AUTOMAT? Aloha trimite la bot cele mai bune șase meciuri live din Alese și le reface la 30 de secunde.':'Trec pe MANUAL? Aloha nu mai trimite nimic singură. Ce e la bot rămâne acolo până îl retragi, până la gol sau până la minutul din bot.'))return;
   AUTO=on;run(function(){return api('POST','/api/transmit',{auto:on});});
 }
 function head(){

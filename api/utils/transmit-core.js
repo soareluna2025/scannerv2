@@ -24,7 +24,7 @@ export const TABLE_SQL = `CREATE TABLE IF NOT EXISTS transmit_matches (
 // Ascuns = scos doar din lista afisata (meci terminat sters de utilizator); botul nu e anuntat, datele raman pentru numaratoarea 0-0.
 export const HIDDEN_SQL = 'ALTER TABLE transmit_matches ADD COLUMN IF NOT EXISTS hidden BOOLEAN NOT NULL DEFAULT FALSE';
 // Ponturi are trei containere (Vlad, 28.12.2026): Toate = ponturile care trec de filtre; Alese = DOAR ce alege Vlad (randurile din transmit_matches); Nealese = restul.
-// Automat = Aloha tine la bot cele mai bune sase din Alese, refacute la 60 s. Manual = trimite si retrage el; Aloha scoate doar ce nu mai are voie.
+// Automat = Aloha tine la bot cele mai bune sase din Alese, refacute la 30 s. Manual = trimite si retrage el; Aloha scoate doar ce nu mai are voie.
 export const SETTINGS_SQL = `CREATE TABLE IF NOT EXISTS transmit_settings (
   id INTEGER PRIMARY KEY CHECK (id = 1), auto BOOLEAN NOT NULL DEFAULT FALSE)`;
 // Filtrele containerului Toate: λ minim, „fara cupe" si „fara risc 0-0". Schimba doar ce se vede; ce e ales ramane ales.
@@ -37,8 +37,8 @@ export const FILTER_SQL = `ALTER TABLE transmit_settings ADD COLUMN IF NOT EXIST
 export const BOT_COUNT = 6;                            // cate meciuri din Alese stau la bot, in afara celor cu pariu sau ordin
 export const TOP_MIN_LAMBDA = 2.75, TOP_COUNT = 3;   // doar pentru cartonasele verzi din PolyMarket
 const HELD_MS = 60_000;          // botul tocmai a refuzat scoaterea (pariu sau ordin); apoi ne spune el, in lista held
-export const ROTATE_MS = 60_000;
-const PRICE_KEEP_MS = 2 * ROTATE_MS - 5_000;   // un meci de la bot ramane cel mult 2 minute fara pret (a doua trecere la rand il scoate)
+export const ROTATE_MS = 30_000;
+const PRICE_KEEP_MS = 115_000;   // un meci de la bot ramane cel mult 2 minute fara pret, oricat de des se reface lista
 const HARD = new Set(['nu e 0-0 in joc', 'minut', 'cartonas rosu']);   // dupa ele meciul nu mai are voie la bot
 const LOST_MS = 3 * 3600_000;    // meci live disparut din fluxul live: il lasam la bot cel mult atat de la start
 export const BOT_SQL = 'ALTER TABLE transmit_matches ADD COLUMN IF NOT EXISTS bot BOOLEAN';
@@ -339,7 +339,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     });
   }
 
-  // O trecere pe minut: cartonasele verzi din PolyMarket (toate meciurile, doar de vazut) si ce sta la bot (doar din Alese).
+  // O trecere la 30 s: cartonasele verzi din PolyMarket (toate meciurile, doar de vazut) si ce sta la bot (doar din Alese).
   const held = new Map(), pulled = new Map();   // pulled = retras de Vlad: punctele din ultimele 10 minute de atunci; Aloha il ia din nou abia cand sunt mai multe
   const isHeld = id => held.has(id) || rules.held.includes(id);
   let seen = { place: new Map(), why: new Map(), lost: new Map(), alone: null }, rotating = false, nextAt = 0;

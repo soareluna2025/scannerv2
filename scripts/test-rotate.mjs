@@ -2,7 +2,7 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createTransmitter, fromPick, TOP_COUNT } from '../api/utils/transmit-core.js';
+import { createTransmitter, fromPick, ROTATE_MS, TOP_COUNT } from '../api/utils/transmit-core.js';
 
 const KO = '2026-12-29T19:45:00Z', MIN = 60_000;
 // pts: id -> puncte in ultimele 10 minute (null = fara statistici, 'aduna' = inca nu are 10 minute); age: minute jucate; price: id -> centi, null (fara oferta), 'cazut' (Polymarket nu raspunde) sau 'fara' (fara piata)
@@ -54,6 +54,17 @@ test('un meci deja la bot ramane cel mult 2 minute fara pret', async () => {
   s.price[2] = null; assert.deepEqual(await s.turn(), [1, 2, 3]);                 // o lipsa scurta
   s.price[2] = 88; await s.turn(); s.price[2] = null;                             // pretul a aparut: se numara din nou
   assert.deepEqual(await s.turn(), [1, 2, 3]); assert.deepEqual(await s.turn(), [1, 3, 4]);
+});
+test('lista se reface la 30 s; fara pret, un meci de la bot ramane tot aproape 2 minute', async () => {
+  const s = rig(['Burnley', 'Cardiff', 'Derby', 'Everton']);
+  assert.equal(ROTATE_MS, 30_000);
+  assert.deepEqual(await s.turn(ROTATE_MS), [1, 2, 3]); assert.equal(s.tr.rules().nextIn, 30_000);
+  s.pts[4] = 90; assert.deepEqual(await s.turn(ROTATE_MS), [1, 2, 4]);           // clasament nou: se vede la trecerea urmatoare
+  s.price[2] = null;
+  for (const after of [30, 60, 90]) assert.deepEqual(await s.turn(ROTATE_MS), [1, 2, 4], after + ' s fara pret');
+  assert.deepEqual(await s.turn(ROTATE_MS), [1, 3, 4]); assert.equal((await s.why(2)).why, 'pret necunoscut');   // la 120 s iese
+  assert.match(readFileSync('api/transmit.js', 'utf8'), /setInterval\(\(\) => transmitter\.rotate\(\), ROTATE_MS\)/);
+  assert.match(readFileSync('public/js/transmit.js', 'utf8'), /le reface la 30 de secunde/);
 });
 test('Polymarket nu raspunde pentru niciun meci: alegerea merge ca inainte, iar jurnalul o spune o singura data', async () => {
   const s = rig(['Burnley', 'Cardiff', 'Derby', 'Everton']);

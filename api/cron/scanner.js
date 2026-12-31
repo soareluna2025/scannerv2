@@ -955,7 +955,7 @@ async function scanLive10s() {
       const recent = actionLog.note(Number(m.fixture?.id), st, read && { at: read.at, points: pointsOf(read) },
         read?.source || (m._src ? 'GOAL' : 'API-Football'));   // alta sursa = istoricul o ia de la capat
       m._act = actionOf({ status_short: st.short, minute: st.elapsed }, read, _nowSeen, recent);
-      m._top = global.botTop?.get(Number(m.fixture?.id)) || 0;   // locul 1-3 ales la fiecare minut pentru bot (transmit-core.js)
+      m._top = global.botTop?.get(Number(m.fixture?.id)) || 0;   // locul 1-3 ales la 30 s (transmit-core.js)
       if (m._act && read.source) m._act.source = read.source;   // doar pe cartonas; la bot pleaca aceleasi campuri ca inainte
     }
     actionLog.flush();   // cel mult o scriere la 10 s; in fundal, nu tine scannerul pe loc

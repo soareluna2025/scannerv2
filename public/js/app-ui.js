@@ -568,7 +568,7 @@ function renderPoly(){
       +'<button class="btn-connect" style="margin-top:14px" onclick="connect()">CONECTARE</button></div>';
     return;
   }
-  var links=window._pmLinks||{},top3=actTopIds(ST.ms.filter(function(m){return m._top;}),3);   // verzi = cele trei alese de server la fiecare minut pentru bot, dupa regulile lui Vlad (transmit-core.js)
+  var links=window._pmLinks||{},top3=actTopIds(ST.ms.filter(function(m){return m._top;}),3);   // verzi = cele trei alese de server la 30 s, dupa regulile lui Vlad (transmit-core.js)
   var ms=ST.ms.filter(function(m){var f=m.fixture&&m.fixture.id;return f&&links[f];});
   if(!ms.length){
     list.innerHTML='<div class="empty"><div class="empty-icon">🎯</div><div class="empty-t">Niciun meci</div><div class="empty-s">Acum nu există meciuri live cu etichetă Polymarket</div></div>';
