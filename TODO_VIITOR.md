@@ -1,6 +1,6 @@
 # TODO VIITOR — ce avem de făcut (AlohaScan + Aloha-Bot)
 
-> Ultima actualizare: 31.12.2026, 16:00. Pointer în `CLAUDE.md`.
+> Ultima actualizare: 31.12.2026, 16:30. Pointer în `CLAUDE.md`.
 > **Reguli (Vlad, 27.12.2026):** (1) la începutul fiecărei sesiuni Claude citește fișierul și îi amintește lui Vlad ce e scadent sau întârziat;
 > (2) ce propunem și rămâne de făcut se notează aici; (3) ce s-a făcut SE ȘTERGE de aici (istoricul rămâne în `SESSION_CONTEXT.txt`).
 > Nimic de aici nu intră în producție fără acordul lui Vlad.
@@ -35,14 +35,9 @@
 
 ## 🔎 Rămase din auditul din 31.12.2026 (verificate în cod, 31.12, 15:40)
 
-Gata: G1 (provizoriu, calendarul gratuit), G2, G3 (disc 55%), M1 (netestat pe un caz real), M3, M4, M5, M7.
-- **M9 + M6 (construite 31.12, NEinstalate, ramura `claude/alerte-telefon`):** alerte pe Telegram, testele rulate înainte de instalare, λ se reia singur. După instalare: `scripts/set-telegram.sh`.
-- **Înainte de bani în bot:**
-  S2: MoviOdds se oprește la minutul 70 (`api/utils/backup-stats.js`), iar ultimul minut dorit e 75: de urmat sliderul botului.
-  B3: un singur scor sau minut greșit scoate meciul definitiv din bot (`match_eligibility.py`).
-  B2: un BUY refuzat se reia fără al doilea meci bun (`live_worker.py`). De hotărât.
-  S1: „Retrage” se ține doar în memorie; după o repornire meciul se poate întoarce la bot (`transmit-core.js`, `pulled`).
-  B1: meciurile terminate nu se șterg din bot.
+Gata: G1 (provizoriu, calendarul gratuit), G2, G3 (disc 55%), M1 (netestat pe un caz real), M3, M4, M5, M6, M7, M9 (alertele merg din 31.12, 16:02).
+- **Cele 5 dinainte de bani (construite 31.12, NEinstalate, ramura `claude/cinci-reparatii` în ambele repo-uri):** S2 (MoviOdds pe toate meciurile Polymarket, până în minutul 75), S1, B3, B2, B1. Întâi botul, apoi AlohaScan; după instalare, rândul se șterge.
+- **MoviOdds, de urmărit:** planul gratuit are 5.000 de cereri pe lună, una pe minut pentru toate meciurile la un loc (circa 160 pe zi). De văzut în admin după câteva zile cu regula nouă.
 - **M8:** `enrich`, `match` și `team` n-au limită de cereri pe IP, iar două scriu în bază date din adresă.
 - **M2, decizia lui Vlad:** pe STOP ordinul de vânzare rămâne în Polymarket. Recomandare: rămâne așa.
 - **G3, rest:** tabelele mari nu se curăță singure; ștergerea doar cu acordul lui Vlad pe fiecare (`odds` 1,8 GB, fișierele ML vechi ~2 GB). **G2, rest:** ramurile vechi.

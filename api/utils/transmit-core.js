@@ -47,6 +47,8 @@ export const BOT_SQL = 'ALTER TABLE transmit_matches ADD COLUMN IF NOT EXISTS bo
 // auto_added: TRUE = pus de Aloha pe Automat, FALSE = ales de Vlad (si tot ce era in Alese inainte). transmit_skipped = scos de Vlad cu X: nu mai intra singur, doar daca il alege el.
 export const AUTO_SQL = 'ALTER TABLE transmit_matches ADD COLUMN IF NOT EXISTS auto_added BOOLEAN NOT NULL DEFAULT FALSE';
 export const SKIP_SQL = 'CREATE TABLE IF NOT EXISTS transmit_skipped (fixture_id BIGINT PRIMARY KEY, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())';
+// pulled: retras de Vlad de la bot, cu punctele din ultimele 10 minute de atunci; se tine in baza, ca o repornire sa nu trimita meciul inapoi.
+export const PULL_SQL = 'ALTER TABLE transmit_matches ADD COLUMN IF NOT EXISTS pulled INTEGER';
 const hasRed = m => (m.events || []).some(e => e.type === 'Card' && /red|second yellow/i.test(e.detail || ''));
 const nilNil = m => ['1H', 'HT', '2H'].includes(m.fixture?.status?.short) && (m.goals?.home ?? 0) === 0 && (m.goals?.away ?? 0) === 0;
 // De ce nu poate intra un meci live, dupa regulile lui Vlad; null = poate. x = { lambda, action, linked, cups, risk }
@@ -218,6 +220,12 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
   let nextList = null, nextSent = '', nextSentAt = 0;   // „ce urmeaza": pleaca odata cu un mesaj obisnuit, cand s-a schimbat sau o data pe minut
   let tracked = new Map(), listOk = false;   // id meci activ -> ultima semnatura vazuta in fluxul live; listOk = Alese s-a citit din baza
 
+  const pulled = new Map();   // retras de Vlad: punctele din ultimele 10 minute de atunci; Aloha il ia din nou abia cand sunt mai multe
+  const pull = async (id, points) => {   // points null = nu mai e retras
+    if (points === null) { if (!pulled.delete(id)) return; } else pulled.set(id, points);
+    await query('UPDATE transmit_matches SET pulled=$2::int WHERE fixture_id=$1::bigint', [id, points]);
+  };
+
   const ensureTable = () => (ready ||= (async () => {
     await query(TABLE_SQL);
     // Doar pentru lista afisata: daca esueaza, transmiterea spre bot merge mai departe.
@@ -227,6 +235,8 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     await query(BOT_SQL);
     await query(AUTO_SQL);
     await query(SKIP_SQL);
+    await query(PULL_SQL);
+    for (const r of (await query('SELECT fixture_id, pulled FROM transmit_matches WHERE pulled IS NOT NULL')).rows) pulled.set(Number(r.fixture_id), Number(r.pulled));
   })().catch(e => { ready = null; throw e; }));
 
   function config() {
@@ -378,7 +388,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
          data_hash=EXCLUDED.data_hash, sent_hash=NULL, attempts=0, next_try_at=NULL, last_error=NULL, hidden=FALSE`,
       [fid, data.kickoff_utc, JSON.stringify(data), hashOf(data), !(await getAuto())]);
     await unskip([fid]);
-    pulled.delete(fid);
+    await pull(Number(fid), null);
     return true;
   }
 
@@ -425,7 +435,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
   }
 
   // O trecere la 30 s: cartonasele verzi din PolyMarket (toate meciurile, doar de vazut) si ce sta la bot (doar din Alese).
-  const held = new Map(), pulled = new Map();   // pulled = retras de Vlad: punctele din ultimele 10 minute de atunci; Aloha il ia din nou abia cand sunt mai multe
+  const held = new Map();
   const isHeld = id => held.has(id) || rules.held.includes(id);
   let seen = { place: new Map(), why: new Map(), lost: new Map(), alone: null }, rotating = false, nextAt = 0;
   async function rotate() {
@@ -449,7 +459,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
       for (const id of pricedAt.keys()) if (!ids.includes(id)) pricedAt.delete(id);
       const good = withPrice(found, new Set(rows.filter(r => r.bot ?? r.attempted).map(r => r.id)), why), ranked = good.map(g => g.id);
       seen = { place: new Map(ranked.map((id, i) => [id, i + 1])), why, lost: new Map(), alone: null };
-      for (const m of live) { const id = Number(m.fixture.id); if (pulled.has(id) && (liveAction(m, t)?.last10 ?? -1) > pulled.get(id)) pulled.delete(id); }
+      for (const m of live) { const id = Number(m.fixture.id); if (pulled.has(id) && (liveAction(m, t)?.last10 ?? -1) > pulled.get(id)) await pull(id, null); }
       const top = auto ? ranked.filter(id => !pulled.has(id)).slice(0, BOT_COUNT) : [], playing = new Set(ids);
       const added = [], removed = [];
       for (const r of rows) {
@@ -508,7 +518,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
   async function withdraw(fid) {
     await ensureTable();
     const m = (getLive() || []).find(x => Number(x.fixture?.id) === Number(fid));
-    pulled.set(Number(fid), (m && liveAction(m)?.last10) ?? 0);
+    await pull(Number(fid), (m && liveAction(m)?.last10) ?? 0);
     await mark([Number(fid)], false);
     return true;
   }
@@ -516,8 +526,8 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
   // X: iese din Alese, inapoi in Nealese, si nu mai intra singur. Netrimis niciodata -> dispare local; altfel ramane pana confirma botul.
   const remove = fid => inOrder(async () => {
     confirmed.delete(Number(fid));
-    pulled.delete(Number(fid));
     await ensureTable();
+    await pull(Number(fid), null);
     await skip(Number(fid));
     const d = await query("DELETE FROM transmit_matches WHERE fixture_id=$1 AND attempted=FALSE RETURNING fixture_id", [fid]);
     if (d.rows.length) return true;

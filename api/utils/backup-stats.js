@@ -8,17 +8,22 @@ const URL_LIVE = 'https://moviodds.com/odds?sport=soccer&in_play=1&groups=1777&s
 export const MONTH_LIMIT = 4900;          // planul gratuit = 5.000 pe luna
 const EVERY_MS = 60_000, SLOW_MS = 120_000;   // rar = tot sub cele 3 minute dupa care media expira
 const API_LATE_MS = 120_000;
-export const LAST_MINUTE = 70;            // cerut de Vlad: dupa minutul 70 niciun apel
+export const LAST_MINUTE = 75;            // cerut de Vlad, 31.12.2026: toate meciurile Polymarket, de la inceput pana in minutul 75
 const PLAYING = new Set(['1H', 'HT', '2H']);
 const OTHER_TEAM = /\((w|women|r|res)\)|\b(women|ladies|reserves?|u ?-?\d{2}|esoccer)\b|\b(ii|b)$/i;
 
-// Meciul are nevoie de rezerva? Doar in joc, pana in minutul 70, 0-0 (dupa gol nu mai conteaza la Over 0.5) si fara statistici de la API-Football.
-export function needsBackup(m, read, apiEmpty, t) {
-  const st = m.fixture?.status || {}, g = m.goals || {};
-  if (!PLAYING.has(st.short) || !(st.elapsed >= 3 && st.elapsed <= LAST_MINUTE) || (g.home || 0) + (g.away || 0) > 0) return false;
+// Meciul are nevoie de rezerva? In joc, de la inceput pana in minutul last si fara statistici de la sursa principala.
+// Cererea porneste pentru cele 0-0 (dupa gol nu mai conteaza la Over 0.5); cele cu gol iau cifrele din aceeasi cerere (scanner.js).
+export const isNil = m => (m.goals?.home || 0) + (m.goals?.away || 0) === 0;
+export function needsBackup(m, read, apiEmpty, t, last = LAST_MINUTE) {
+  const st = m.fixture?.status || {};
+  if (!PLAYING.has(st.short) || !(st.elapsed >= 1 && st.elapsed <= last)) return false;
   if (read && !read.source) return t - read.at > API_LATE_MS;
   return apiEmpty || !!read;
 }
+
+// Cifrele GOAL API ramase in urma nu le inlocuiesc pe cele proaspete de la MoviOdds.
+export const keepBackup = (now, main, t) => !!now?.source && t - main.at > API_LATE_MS && now.seen > main.at;
 
 // Acelasi meci in cealalta sursa; null cand nu e sigur (mai bine fara medie decat media altui meci).
 export function findMatch(m, list) {

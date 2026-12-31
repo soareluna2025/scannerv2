@@ -17,19 +17,22 @@ function rig(names, { auto = true, entry = null, tari = 3 } = {}) {
     if (/fixture_id<>\$1/.test(sql)) return { rows: structuredClone(s.rows.filter(r => r.fixture_id !== p[0])) };
     if (/^SELECT fixture_id, state, kickoff/.test(sql)) return { rows: s.rows.map(r => ({ ...structuredClone(r), state: 'active' })) };
     if (/^SELECT auto/.test(sql)) return { rows: [{ auto: s.auto }] };
+    if (/SET pulled=/.test(sql)) { const r = s.rows.find(x => x.fixture_id === p[0]); if (r) r.pulled = p[1]; }
+    if (/pulled IS NOT NULL/.test(sql)) return { rows: s.rows.filter(r => r.pulled != null).map(r => ({ fixture_id: String(r.fixture_id), pulled: r.pulled })) };
     const to = /SET bot=(TRUE|FALSE)/.exec(sql);
     if (to) for (const id of p[0].slice(1, -1).split(',').map(Number)) s.rows.find(r => r.fixture_id === id).bot = to[1] === 'TRUE';
     return { rows: [] };
   };
   const getLive = () => s.rows.filter(r => !s.gone.has(r.fixture_id)).map(r => ({ fixture: { id: r.fixture_id, date: KO, status: { short: '1H', elapsed: s.min[r.fixture_id] ?? s.minute } }, teams: {}, league: { id: 43 }, events: [],
     goals: { home: s.goals[r.fixture_id] || 0, away: 0 }, _src: s.src[r.fixture_id] }));
-  s.tr = createTransmitter({ query, getLive, fetchFixtures: async () => [], readPicks: async () => [], readRiskLeagues: async () => [1], now: () => s.t,
+  s.restart = () => { s.tr = createTransmitter({ query, getLive, fetchFixtures: async () => [], readPicks: async () => [], readRiskLeagues: async () => [1], now: () => s.t,
     getAction: id => (s.pts[id] == null ? null : { onTarget: 0, shots: 60, corners: 0, at: s.t }),
     getRecent: id => ({ last10: s.pts[id] === 'aduna' ? null : s.pts[id], played: s.age[id] ?? s.minute }),
     onPolymarket: async () => true, readSlugs: async ids => new Map(ids.map(id => [id, 'slug-' + id])),
     priceOf: async id => { const p = s.price[id]; return { market: p !== 'fara', cents: typeof p === 'number' ? p : null, failed: p === 'cazut' }; },
     env: entry == null ? {} : { TRANSMIT_BASE_URL: 'https://bot.test', TRANSMIT_TOKEN: 't' },
-    fetchFn: async () => ({ ok: true, json: async () => ({ min_minute: s.first, exclude_minute: 75, buy_cents: entry - 1, max_entry_cents: entry, held_match_ids: s.held || [] }) }) });
+    fetchFn: async () => ({ ok: true, json: async () => ({ min_minute: s.first, exclude_minute: 75, buy_cents: entry - 1, max_entry_cents: entry, held_match_ids: s.held || [] }) }) }); };
+  s.restart();
   s.turn = async (after = MIN) => {
     s.t += after; const log = console.log, before = s.logs.length;
     console.log = (...a) => s.logs.push(a.join(' '));
@@ -137,6 +140,14 @@ test('clasamentul: puncte in ultimele 10 minute, apoi meciul mai nou, apoi λ; f
   assert.deepEqual(await s.turn(), [2, 3, 5]);
   assert.deepEqual(await Promise.all([3, 5, 2, 1].map(async id => (await s.why(id)).place)), [4, 5, 6, 7]);
   assert.equal((await s.why(4)).why, 'se aduna date'); assert.ok(s.logs.some(l => /Derby .* se aduna date/.test(l)));
+});
+test('retras de Vlad: ramane retras si dupa o repornire, pana are mai multe puncte', async () => {
+  const s = rig(['Burnley', 'Cardiff', 'Derby', 'Everton']);
+  await s.turn(); await s.tr.withdraw(2);
+  assert.equal(s.rows[1].pulled, 48);
+  s.restart(); assert.deepEqual(await s.turn(), [1, 3, 4]); assert.equal((await s.why(2)).pulled, true);
+  s.pts[2] = 49; await s.turn(); assert.equal(s.rows[1].pulled, null);
+  s.restart(); assert.deepEqual(await s.turn(), [1, 2, 3]);
 });
 test('zero puncte: ultimul la rand, cu motivul lui; retras de Vlad revine abia cand are mai multe puncte', async () => {
   const s = rig(['Arsenal', 'Burnley', 'Cardiff', 'Derby']); s.pts[1] = 0;

@@ -24,7 +24,7 @@ import { createPolyScores, isSwapped } from '../utils/polymarket-score.js';
 import { noteLiveOk, noteLiveFail } from '../utils/live-state.js';
 import { readAction, actionOf, pointsOf } from '../utils/action-score.js';
 import { createHistory } from '../utils/action-history.js';
-import { createBackup, needsBackup, localDay, MONTH_LIMIT } from '../utils/backup-stats.js';
+import { createBackup, needsBackup, keepBackup, isNil, localDay, MONTH_LIMIT, LAST_MINUTE } from '../utils/backup-stats.js';
 import { calcFeatures, calcNextGoal, calcNextGoalWindow, calcGG, calcMarkets } from '../utils/live-score.js';
 import { calibrateNgp, isShadowFixture, calibrateNgpWithTimedecay, ngpFromTable } from '../utils/ngp-calibration.js';
 import { resolveThreshold } from '../adaptive-threshold.js';
@@ -122,7 +122,8 @@ async function scanGoalStats() {
   apiEmpty.clear();
   for (const id of Object.keys(liveCache)) {
     const s = goalFeed.stats(id);
-    if (s) actions.set(Number(id), s); else apiEmpty.add(Number(id));
+    if (!s) apiEmpty.add(Number(id));
+    else if (!keepBackup(actions.get(Number(id)), s, Date.now())) actions.set(Number(id), s);
   }
   fillMissingStats(actions).catch(e => log(`fillMissingStats: ${e.message}`));
 }
@@ -1095,12 +1096,13 @@ export async function setMoviodds(on) {
 
 async function fillMissingStats(actions) {
   if (!process.env.MOVIODDS_KEY || await moviSwitch()) return;
-  const t = Date.now(), last = global.botMinute ?? 70;   // sliderul din bot; peste 70 oricum nu se cere (backup-stats.js)
-  let need = (global.lastLiveData?.matches || []).filter(m => needsBackup(m, actions.get(Number(m.fixture?.id)), apiEmpty.has(Number(m.fixture?.id)), t) && m.fixture.status.elapsed <= last);
-  if (!need.length) return;
+  const t = Date.now(), last = Math.max(LAST_MINUTE, global.botMinute ?? 0);   // pana in minutul 75; daca „ultimul minut” din bot e mai mare, pana acolo
+  let need = (global.lastLiveData?.matches || []).filter(m => needsBackup(m, actions.get(Number(m.fixture?.id)), apiEmpty.has(Number(m.fixture?.id)), t, last));
+  if (!need.some(isNil)) return;
   const linked = new Set((await query('SELECT fixture_id FROM polymarket_links WHERE fixture_id = ANY($1::bigint[])',
     [need.map(m => m.fixture.id)])).rows.map(r => Number(r.fixture_id)));
   need = need.filter(m => linked.has(Number(m.fixture.id)));
+  if (!need.some(isNil)) return;   // doar pentru meciuri cu gol nu pleaca nicio cerere
   const reads = await readMissing(need);
   if (!reads.size || moviOff) return;   // oprit cat era cererea pe drum
   for (const [id, read] of reads) {

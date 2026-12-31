@@ -1,7 +1,7 @@
 // Statisticile live de rezerva (MoviOdds). Rulare: node --test scripts/test-backup-stats.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { needsBackup, findMatch, readBackup, createBackup, countCall, MONTH_LIMIT } from '../api/utils/backup-stats.js';
+import { needsBackup, keepBackup, isNil, findMatch, readBackup, createBackup, countCall, MONTH_LIMIT } from '../api/utils/backup-stats.js';
 import { actionOf } from '../api/utils/action-score.js';
 
 const T = Date.parse('2026-12-27T12:49:00Z');
@@ -42,15 +42,20 @@ test('zero peste tot, cifre lipsa sau flux oprit = fara medie', () => {
   assert.equal(readBackup(LIST[1], persib, T + 6 * 60_000), null);
   assert.ok(readBackup(LIST[1], api('a', 'b', { st: 'HT' }), T + 6 * 60_000));
 });
-test('se cere doar pentru meciuri 0-0, in joc, fara statistici de la API-Football', () => {
+test('se cere pentru toate meciurile in joc, din minutul 1 pana in 75, fara statistici de la sursa principala', () => {
   const ok = { at: T - 10_000 }, old = { at: T - 130_000 }, mine = { at: T - 10_000, source: 'MoviOdds' };
   assert.equal(needsBackup(persib, null, true, T), true);
-  assert.equal(needsBackup(api('a', 'b', { st: '2H', min: 70 }), null, true, T), true);
+  assert.equal(needsBackup(api('a', 'b', { st: '2H', min: 75 }), null, true, T), true);
   assert.equal(needsBackup(persib, null, false, T), false);     // API inca n-a raspuns sau a dat eroare
   assert.equal(needsBackup(persib, ok, true, T), false);
   assert.equal(needsBackup(persib, old, false, T), true);
   assert.equal(needsBackup(persib, mine, true, T), true);       // tinem media la zi
-  for (const o of [{ h: 1 }, { min: 1 }, { st: '2H', min: 71 }, { st: 'FT', min: 90 }, { st: 'NS', min: null }]) assert.equal(needsBackup(api('a', 'b', o), null, true, T), false);
+  assert.equal(needsBackup(api('a', 'b', { min: 1 }), null, true, T), true);
+  assert.equal(needsBackup(api('a', 'b', { h: 1 }), null, true, T), true); assert.equal(isNil(api('a', 'b', { h: 1 })), false);
+  assert.equal(needsBackup(api('a', 'b', { st: '2H', min: 80 }), null, true, T, 80), true);   // „ultimul minut” din bot peste 75
+  assert.equal(keepBackup({ ...mine, seen: T }, old, T), true);      // GOAL a ramas in urma: raman cifrele MoviOdds
+  assert.equal(keepBackup({ ...mine, seen: T }, ok, T), false); assert.equal(keepBackup(ok, old, T), false); assert.equal(keepBackup(null, old, T), false);
+  for (const o of [{ st: '2H', min: 76 }, { st: 'FT', min: 90 }, { st: 'NS', min: null }]) assert.equal(needsBackup(api('a', 'b', o), null, true, T), false);
 });
 
 const rig = (o = {}) => {
