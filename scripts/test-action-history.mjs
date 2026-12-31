@@ -1,7 +1,7 @@
 // Actiunea din ultimele 10 minute jucate. Rulare: node --test scripts/test-action-history.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHistory, lastPoints } from '../api/utils/action-history.js';
+import { createHistory, joinParts, lastPoints } from '../api/utils/action-history.js';
 import { actionOf, byAction } from '../api/utils/action-score.js';
 import { readBackup } from '../api/utils/backup-stats.js';
 
@@ -32,9 +32,10 @@ async function rig(db = base(), t = Date.parse('2026-12-31T18:00:00Z')) {
   return s;
 }
 
-test('punctele de acum minus cele de acum 10 minute; pana atunci „se aduna date"', async () => {
+test('punctele de acum minus cele de acum 10 minute; pana atunci, tot ce s-a strans de la minutul 0', async () => {
   const s = await rig();
-  assert.equal(s.play(1, 3, 12, m => m).last10, null);                 // are date doar de la minutul 3
+  assert.equal(s.play(1, 3, 8, m => m).last10, 8);                     // la minutul 0 erau 0
+  s.play(1, 9, 12, m => m);
   assert.deepEqual(s.play(1, 13, 13, m => m), { last10: 10, played: 13 });
   assert.equal(s.play(1, 14, 30, () => 20).last10, 0);                 // stins: 0, nu „fara date"
 });
@@ -60,14 +61,35 @@ test('repornire: istoricul ramane, si finalul primei reprize; ce nu s-a scris se
   assert.deepEqual(after.at(1, '2H', 46, 50), { last10: 10, played: 50 });      // 45+4 si inca un minut; la minutul 40 avea 40
   assert.equal([...s.db.rows.values()].filter(r => r.part === 1).length, 46);
 });
-test('alta sursa = istoricul o ia de la capat, dar minutele jucate raman', async () => {
-  const s = await rig();
+test('alta sursa: conteaza cat a crescut fiecare, nu diferenta dintre ele', async () => {
+  const s = await rig(), o = { source: 'MoviOdds' };
   s.play(1, 1, 30, m => m);
-  assert.deepEqual(s.at(1, '1H', 31, 90, { source: 'MoviOdds' }), { last10: null, played: 31 });
-  for (let m = 32; m <= 40; m++) assert.equal(s.at(1, '1H', m, 90, { source: 'MoviOdds' }).last10, null);
-  assert.equal(s.at(1, '1H', 41, 93, { source: 'MoviOdds' }).last10, 3);
+  assert.deepEqual(s.at(1, '1H', 31, 90, o), { last10: 9, played: 31 });     // GOAL: de la 21 la 30; saltul 30 -> 90 nu e actiune
+  for (let m = 32; m <= 34; m++) s.at(1, '1H', m, 90, o);
+  assert.equal(s.at(1, '1H', 35, 93, o).last10, 8);                          // 5 la GOAL (25 -> 30) + 3 la MoviOdds
   await s.save(); assert.deepEqual([...new Set([...s.db.rows.values()].map(r => r.part + r.source))], ['1GOAL', '2MoviOdds']);
-  assert.equal((await rig(s.db, s.t)).at(1, '1H', 42, 93, { source: 'MoviOdds' }).last10, 3);     // dupa repornire: doar sursa de acum
+  assert.equal((await rig(s.db, s.t)).at(1, '1H', 36, 93, o).last10, 7);     // la fel dupa repornire
+});
+test('repornirea din 31.12, 18:27: o singura citire MoviOdds intre doua GOAL nu mai sterge istoricul', async () => {
+  const s = await rig();
+  s.at(1, '1H', 1, 0, { source: 'MoviOdds' }); s.play(1, 3, 25, m => Math.floor(m / 2)); await s.save();
+  const after = await rig(s.db, s.t);
+  assert.equal(after.at(1, '1H', 25, 11, { source: 'MoviOdds' }).last10 !== null, true);
+  assert.deepEqual(after.at(1, '1H', 26, 16), { last10: 8, played: 26 });    // GOAL: 16 acum, 8 la minutul 16
+});
+test('legarea surselor: intre doua parti GOAL, MoviOdds nu iese din cifrele lor; gaura mare nu se leaga', () => {
+  const G = 'GOAL', M = 'MoviOdds';
+  assert.deepEqual(joinParts([{ source: G, rows: [[10, 5]] }, { source: M, rows: [[11, 50], [15, 52], [19, 70]] }, { source: G, rows: [[20, 9]] }]),
+    [[0, 0], [10, 5], [11, 5], [15, 7], [19, 9], [20, 9]]);
+  assert.deepEqual(joinParts([{ source: M, rows: [[10, 5]] }, { source: G, rows: [[20, 9]] }]), [[0, 0], [20, 9]]);
+  assert.equal(lastPoints(joinParts([{ source: M, rows: [[10, 5]] }, { source: G, rows: [[20, 9]] }])), null);
+  assert.deepEqual(joinParts([]), []);
+});
+test('cifre venite tarziu: nu se ghicesc', async () => {
+  const s = await rig();
+  assert.equal(s.at(1, '1H', 18, 10).last10, null);
+  s.play(1, 19, 27, () => 12);
+  assert.equal(s.at(1, '1H', 28, 12).last10, 2);
 });
 test('o cifra corectata in jos nu da actiune negativa si nu ascunde sutul de dupa ea', async () => {
   const s = await rig();
