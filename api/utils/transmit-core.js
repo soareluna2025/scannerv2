@@ -175,6 +175,19 @@ export const hashOf = data => {
   return createHash('sha1').update(stable(rest)).digest('hex');
 };
 
+// Ce urmeaza din Alese, doar ca sa se vada in bot (pagina „Cursa"): botul nu alege si nu cumpara din lista asta.
+// Ramane in ea si meciul abia inceput, pana la minutul de la care poate ajunge la bot.
+const NEXT_MS = 48 * 3600_000, NEXT_MAX = 60;
+export function upcomingOf(rows, t, first) {
+  const side = x => ({ name: x?.name || '?', logo: x?.logo || null });
+  return rows.map(r => ({ id: Number(r.fixture_id), d: r.data, at: Date.parse(r.data.kickoff_utc) }))
+    .filter(({ d, at }) => at < t + NEXT_MS && (d.status === 'scheduled' ? at > t - 30 * 60_000
+      : d.status === 'live' && d.status_short === '1H' && d.score?.home === 0 && d.score?.away === 0 && d.minute != null && d.minute < (first ?? 0)))
+    .sort((a, b) => a.at - b.at || a.id - b.id).slice(0, NEXT_MAX)
+    .map(({ id, d }) => ({ id: String(id), home: side(d.home_team), away: side(d.away_team), competition: d.competition?.name || null,
+      kickoff_utc: d.kickoff_utc, lambda_total: d.lambda_total ?? null, minute: d.minute ?? null }));
+}
+
 export function createTransmitter({ query, fetchFixtures, getLive, getAction = () => null, getRecent = () => null, readPicks, readRiskLeagues, readCups = async () => [], readLambda = async () => null, priceOf = async () => ({ market: true, cents: null, failed: false }), onTop = () => {}, onMinute = () => {}, onPolymarket = async () => false, readSlugs = async () => null, readStatus = async () => new Map(), readLogos = async () => null, fetchFn = fetch, env = process.env, now = () => Date.now() }) {
   // Siglele false de la API-Football („image not available”): id echipa -> sigla de la Polymarket, sau null = botul pune initialele.
   let logos = new Map(), logosAt = -Infinity;
@@ -202,6 +215,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
   // held = meciul cu pariu sau ordin: sta separat (primul ecran al botului) si nu se numara intre cele sase.
   let rules = { first: null, minute: null, buy: null, entry: null, held: [] };
   let helloAt = 0;   // ultima lista goala trimisa
+  let nextList = null, nextSent = '', nextSentAt = 0;   // „ce urmeaza": pleaca odata cu un mesaj obisnuit, cand s-a schimbat sau o data pe minut
   let tracked = new Map(), listOk = false;   // id meci activ -> ultima semnatura vazuta in fluxul live; listOk = Alese s-a citit din baza
 
   const ensureTable = () => (ready ||= (async () => {
@@ -630,6 +644,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
       if (age >= (LIVE.has(d.status) ? LIVE_CHECK_MS : due ? 30_000 : 30 * 60_000)) ask.push(id);
     }
     askFixtures(ask);
+    try { nextList = upcomingOf(rows, t, rules.first); } catch (e) { nextList = null; console.error('[transmit] ce urmeaza:', e.message); }
     for (const r of rows) {
       const m = found.get(Number(r.fixture_id));
       if (!m) continue;
@@ -661,19 +676,22 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
   }
 
   async function call(cfg, method, path, body, timeout = 10_000) {
+    const list = method === 'POST' && nextList ? JSON.stringify(nextList) : '', carry = list && (list !== nextSent || now() - nextSentAt >= KEEPALIVE_MS);
+    if (carry) body = { ...body, upcoming: nextList };
     const r = await fetchFn(cfg.base + path, {
       method, signal: AbortSignal.timeout(timeout), redirect: 'error',
       headers: { Authorization: 'Bearer ' + cfg.token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
     if (!r.ok && !(method === 'DELETE' && r.status === 404)) throw new Error('HTTP ' + r.status);
+    if (carry) { nextSent = list; nextSentAt = now(); }
     const b = method === 'POST' && r.json ? await r.json().catch(() => null) : null;
     if (!Number.isInteger(b?.exclude_minute)) return;
-    const next = { first: Number.isInteger(b.min_minute) ? b.min_minute : null, minute: b.exclude_minute, buy: b.buy_cents ?? null, entry: b.max_entry_cents ?? null, held: (b.held_match_ids || []).map(Number) };
-    if (JSON.stringify(next) === JSON.stringify(rules)) return;
-    if (next.minute !== rules.minute) onMinute(next.minute);
-    rules = next;
-    console.log('[transmit] setarile din bot: ' + JSON.stringify(next));
+    const told = { first: Number.isInteger(b.min_minute) ? b.min_minute : null, minute: b.exclude_minute, buy: b.buy_cents ?? null, entry: b.max_entry_cents ?? null, held: (b.held_match_ids || []).map(Number) };
+    if (JSON.stringify(told) === JSON.stringify(rules)) return;
+    if (told.minute !== rules.minute) onMinute(told.minute);
+    rules = told;
+    console.log('[transmit] setarile din bot: ' + JSON.stringify(told));
     setTimeout(rotate, 0);
   }
 
