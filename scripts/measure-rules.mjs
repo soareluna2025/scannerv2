@@ -101,6 +101,35 @@ function line(name, o) {
     + pad((STAKE * mean * n).toFixed(1), 9) + pad('(' + (STAKE * 1.96 * sd * Math.sqrt(n)).toFixed(0) + ')', 8));
 }
 const title = t => console.log(`\n${t}\n${''.padEnd(17)}${HEAD}`);
+// --boti: boții adevărați, pe rând. Fiecare ține un singur pariu; când se eliberează (gol sau final) ia meciul cu cea mai multă
+// acțiune, apoi cel mai nou, la prețul de ATUNCI. Un meci e cumpărat o singură dată.
+function bots(list, n, { lam = 3, max, a = 15, b = 75 }) {
+  const slots = new Map();
+  for (const m of list) if (m.l >= lam) for (const s of m.path) if (s.k >= a && s.k <= b) {
+    const x = Math.floor((m.k0 + s.t) / 60); (slots.get(x) || slots.set(x, []).get(x)).push({ m, s });
+  }
+  const free = Array(n).fill(0), used = new Set(), out = [];
+  for (const x of [...slots.keys()].sort((p, q) => p - q)) {
+    const cand = slots.get(x).filter(c => !used.has(c.m.id) && c.s.p + SLIP <= max + 1e-6).sort((p, q) => (q.s.act ?? -1) - (p.s.act ?? -1) || p.s.k - q.s.k);
+    for (let i = 0; i < n && cand.length; i++) {
+      if (free[i] > x * 60) continue;
+      const { m, s } = cand.shift(); used.add(m.id);
+      const end = m.win ? (m.goalT ?? timeOf(m, Math.min(m.goal, 90)) ?? 7200) + 60 : (timeOf(m, 90) ?? 6900) + 420;
+      free[i] = m.k0 + Math.max(end, s.t + 60);
+      out.push({ ...bet(s.p, m.win), k: s.k, p: s.p + SLIP, ko: m.k0 });
+    }
+  }
+  return out;
+}
+if (process.argv.includes('--boti')) {
+  for (const n of [1, 3]) for (const b of [45, 75]) {
+    title(`${n === 1 ? 'UN BOT' : 'TREI BOTI'}, lambda 3+, minutele 15-${b}`);
+    for (const max of [.8, .84, .88, .9, .92, .94, .96]) line('BUY ' + Math.round(100 * max) + 'c', bots(LIQ, n, { max, b }));
+  }
+  title('TREI BOTI, minutele 15-75, preturile platite cu BUY 94c');
+  const o = bots(LIQ, 3, { max: .94 });
+  for (const [lo, hi] of [[0, .8], [.8, .86], [.86, .9], [.9, .92], [.92, .95]]) line(lo ? `${Math.round(100 * lo)}-${Math.round(100 * hi)}c` : 'sub 80c', o.filter(x => x.p >= lo && x.p < hi));
+} else {
 title('1. LAMBDA (BUY 88c, min 15-75)');
 for (const lam of [0, 2.5, 2.75, 2.9, 3, 3.1, 3.3]) line(lam ? 'lambda ' + lam + '+' : 'orice lambda', run(LIQ, { lam, max: .88 }));
 for (const lam of [2.75, 3]) {
@@ -116,5 +145,6 @@ const mid = LIQ.length ? LIQ[LIQ.length >> 1].k0 : 0, base = { lam: 3, max: .88 
 line('prima jumatate', run(A, base)); line('a doua jumatate', run(B, base));
 line('1a, min 15-45', run(A, { ...base, b: 45 })); line('a 2a, min 15-45', run(B, { ...base, b: 45 }));
 line('pret +0c', run(LIQ, { ...base, slip: 0 })); line('pret +2c', run(LIQ, { ...base, slip: .02 }));
+}
 console.log('\npierdute sub „permise” = pe plus. castig$ = total, marja = incertitudinea (95%). GATA, nu s-a scris nimic.');
 await db.end();
