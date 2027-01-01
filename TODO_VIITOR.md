@@ -164,3 +164,8 @@ orice atingere doar după decizie explicită. Rămase pe λ clasic (nu cartonaș
 
 ## 5. Aloha-Bot, mici, rămase
 - Un ordin ieftin ține botul ocupat când piața sare mult peste BUY.
+- Din auditul din 01.01.2027 (reparațiile principale: aloha-bot, ramura `claude/reparatii-audit`), rămase:
+  - la întoarcerea la versiunea a8b3a40 sau mai veche programul boților nu se respectă: întâi STOP; de scris în mesajul `install.sh`;
+  - `full_audit.py --live` ia refuzul fără parolă drept problemă;
+  - curățenie: cod PAPER nefolosit, limita veche de 60 de minute din `live_trading.py`, pozele din rădăcină, `README.md` și `docs/dashboard-api.md` depășite;
+  - poza `aloha-api.png` a interfeței vechi lipsește din git.
