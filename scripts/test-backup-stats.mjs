@@ -101,3 +101,19 @@ test('apelurile pe zile: ora Germaniei, numaratoarea veche ramane la azi, luna n
   for (let i = 0; i < 90; i++) u = countCall(u, Date.parse('2027-02-01T12:00:00Z') + i * 86_400_000);
   assert.equal(Object.keys(u.days).length, 62);
 });
+
+// 01.01.2027: Reading - Milton Keynes Dons era live, dar sursa ii spune „MK Dons": fara minut, fara scor, deci nu a ajuns la bot.
+test('numele prescurtate ale surselor live se leaga de numele intreg', () => {
+  const other = mo('England League One', 'Leyton Orient', 'Oxford United', [1, 1], [1, 0], [1, 0], undefined, '2026-12-27T12:00:00Z');
+  for (const [full, short] of [['Milton Keynes Dons', 'MK Dons'], ['Queens Park Rangers', 'QPR'], ['Tottenham', 'Spurs'], ['Sheffield Wednesday', 'Sheff Wed'], ['West Brom', 'WBA'],
+    ['Paris Saint Germain', 'PSG'], ['Borussia Mönchengladbach', 'Gladbach'], ['FC Copenhagen', 'FC København'], ['FK Crvena Zvezda', 'Red Star Belgrade'], ['Los Angeles FC', 'LAFC'],
+    ['New York City FC', 'NYCFC'], ['Sporting Kansas City', 'Sporting KC'], ['Hibernian', 'Hibs'], ['Inverness CT', 'Inverness Caledonian Thistle']]) {
+    const x = mo('x', 'Reading', short, [1, 1], [1, 0], [1, 0], undefined, '2026-12-27T12:00:00Z');
+    assert.equal(findMatch(api('Reading', full), [other, x]), x, `${full} = ${short}`);
+  }
+});
+test('prescurtarile nu leaga alta echipa', () => {
+  const pair = (ours, theirs) => findMatch(api('Reading', ours), [mo('x', 'Reading', theirs, [1, 1], [1, 0], [1, 0], undefined, '2026-12-27T12:00:00Z')]);
+  assert.equal(pair('Los Angeles Galaxy', 'NYCFC'), null);
+  assert.equal(pair('AFC Wimbledon', 'MK Dons'), null);
+});

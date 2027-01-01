@@ -1,7 +1,7 @@
 // Al doilea strat de statistici live (cerut de Vlad, 27.12.2026): cand API-Football nu da suturi si cornere la un meci,
 // le luam de la MoviOdds. O cerere aduce TOATE meciurile live, deci se face doar cand exista cel putin un meci fara date.
 // Din raspuns pastram DOAR suturile, suturile pe poarta si cornerele; cotele nu se citesc si nu se salveaza (zidul anti-cote).
-import { sim } from './team-match.js';
+import { norm, sim } from './team-match.js';
 
 export const SOURCE = 'MoviOdds';
 const URL_LIVE = 'https://moviodds.com/odds?sport=soccer&in_play=1&groups=1777&stats=1';
@@ -25,6 +25,13 @@ export function needsBackup(m, read, apiEmpty, t, last = LAST_MINUTE) {
 // Cifrele GOAL API ramase in urma nu le inlocuiesc pe cele proaspete de la MoviOdds.
 export const keepBackup = (now, main, t) => !!now?.source && t - main.at > API_LATE_MS && now.seen > main.at;
 
+// Prescurtari folosite de sursele live, aduse la numele nostru (01.01.2027: Reading - Milton Keynes Dons, la ei „MK Dons", era live si a ramas fara minut si scor).
+// Doar aici, nu in team-match.js: legatura cu Polymarket judeca altfel numele nesigure (polymarket-match.js).
+const SHORT = [[/\bmk dons\b/, 'milton keynes dons'], [/^qpr$/, 'queens park rangers'], [/^spurs$/, 'tottenham'], [/\bsheff\b/, 'sheffield'], [/^wba$/, 'west brom'],
+  [/^(psg|paris sg)$/, 'paris saint germain'], [/^gladbach$/, 'monchengladbach'], [/^guimaraes$/, 'vitoria guimaraes'], [/^hibs$/, 'hibernian'], [/^inverness ct$/, 'inverness caledonian thistle'],
+  [/\b(k benhavn|kobenhavn)\b/, 'copenhagen'], [/\bcrvena zvezda\b/, 'red star belgrade'], [/^lafc$/, 'los angeles'], [/^nycfc$/, 'new york city'], [/^sporting kc$/, 'sporting kansas city']];
+const full = name => { const s = norm(name).join(' '); for (const [re, to] of SHORT) if (re.test(s)) return s.replace(re, to); return name; };
+
 // Acelasi meci in cealalta sursa; null cand nu e sigur (mai bine fara medie decat media altui meci).
 export function findMatch(m, list) {
   const home = m.teams?.home?.name || '', away = m.teams?.away?.name || '', ko = Date.parse(m.fixture?.date);
@@ -34,7 +41,7 @@ export function findMatch(m, list) {
     if (OTHER_TEAM.test(home) !== OTHER_TEAM.test(x.home || '') || OTHER_TEAM.test(away) !== OTHER_TEAM.test(x.away || '')) continue;
     const gap = Math.abs(Date.parse(x.kickoff_utc) - ko);        // NaN = ora lipseste
     if (gap > 2 * 3_600_000) continue;
-    const a = sim(home, x.home), b = sim(away, x.away), low = Math.min(a, b), high = Math.max(a, b);
+    const a = sim(full(home), full(x.home)), b = sim(full(away), full(x.away)), low = Math.min(a, b), high = Math.max(a, b);
     if (low >= 0.8 || (gap <= 15 * 60_000 && high >= 0.85 && low >= 0.5)) found.push({ x, total: a + b });
   }
   found.sort((p, q) => q.total - p.total);
