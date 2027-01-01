@@ -138,6 +138,13 @@ if (process.argv.includes('--boti')) {
     title(`${t}, lambda 3+, minutele 15-45, ${z}`);
     for (const n of [1, 2, 3, 5, 8, 50]) line(n === 50 ? 'oricati' : n + (n === 1 ? ' bot' : ' boti'), bots(LIQ, n, { max, b: 45 }).filter(f));
   }
+} else if (process.argv.includes('--buy-lambda')) {
+  // Un meci mai bun merită un BUY mai mare? (Vlad, 01.01.2027: „BUY e același pe toate, deci meciurile bune cad ca prea scumpe”)
+  for (const [lo, hi] of [[2.5, 3], [3, 3.3], [3.3, 3.7], [3.7, 99]]) {
+    const L = LIQ.filter(m => m.l >= lo && m.l < hi);
+    title(`lambda ${lo}${hi === 99 ? '+' : '-' + hi}, minutele 10-60 (${L.length} meciuri, ${L.filter(m => !m.win).length} terminate 0-0)`);
+    for (const max of [.84, .88, .9, .92, .94, .96, .98]) line('BUY ' + Math.round(100 * max) + 'c', run(L, { max, a: 10, b: 60 }));
+  }
 } else {
 title('1. LAMBDA (BUY 88c, min 15-75)');
 for (const lam of [0, 2.5, 2.75, 2.9, 3, 3.1, 3.3]) line(lam ? 'lambda ' + lam + '+' : 'orice lambda', run(LIQ, { lam, max: .88 }));
