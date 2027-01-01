@@ -219,7 +219,7 @@ function sentList(b){
   else{
     if(bet.length)out+=h(bet.length>1?'Pariurile boților':'Pariul botului',bet.length,'bt')+cards(bet,true);
     out+=h('La bot acum',at.length,'gr',AUTO?'<i id="tx-left">'+left()+'</i>':'');
-    if(at.some(function(m){return m.alone;}))out+='<div class="tl-n">Un singur meci trece regulile: botul așteaptă al doilea meci.</div>';
+    if(at.some(function(m){return m.alone;}))out+='<div class="tl-n">Un singur meci trece regulile: botul așteaptă cel mult 60 de secunde altul, apoi îl ia doar cu minimum 3 puncte în ultimele 10 minute.</div>';
     if(at.length)out+=cards(at,true);
     else out+='<div class="tl-n">'+(lv.length?(AUTO?'Niciun meci live din Alese nu are voie la bot acum.':'Apasă „Trimite” pe un meci live.'):next.length?'Urmează '+htmlEsc(name(next[0]))+', '+nm(dkey(next[0].kickoff),next[0].kickoff)+' la '+new Date(next[0].kickoff).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'})+'.':'')+'</div>';
     if(lv.length)out+=h(AUTO?'Live, așteaptă':'Live, le poți trimite',lv.length,'pk')+cards(lv,true);

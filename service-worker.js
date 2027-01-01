@@ -1,4 +1,4 @@
-const CACHE_NAME = 'alohascan-v121'; // bump (butonul λ 1,5 din Ponturi, 01.01.2027): SW network-first pt HTML/JS/CSS + rezilienta live
+const CACHE_NAME = 'alohascan-v122'; // bump (textul pentru un singur meci din Alese, 01.01.2027): SW network-first pt HTML/JS/CSS + rezilienta live
 
 // External API hostnames — never intercept these
 const BYPASS_HOSTS = [
