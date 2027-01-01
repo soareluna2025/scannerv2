@@ -9,7 +9,7 @@
 
 ## ⭐ ACUM — în ordinea datei
 
-- **REGULA DUPĂ λ (construită 01.01.2027, NEINSTALATĂ):** ramurile `claude/trepte-dupa-lambda` (Aloha-Bot) și `claude/toate-la-bot` (AlohaScan). Întâi botul, apoi AlohaScan. Înlocuiește PASUL 2 și limita de șase din PASUL 4. De verificat înainte: prețurile de jos (80/84/88), cu `measure-rules.mjs --buy-lambda`.
+- **REGULA DUPĂ λ (construită 01.01.2027, NEINSTALATĂ):** ramurile `claude/trepte-dupa-lambda` (Aloha-Bot) și `claude/toate-la-bot` (AlohaScan). Întâi botul, apoi AlohaScan. Înlocuiește PASUL 2 și limita de șase din PASUL 4. Prețuri de pornire 70/70/70/92/94/96 (Vlad, 01.01.2027): pe decembrie λ 2,5–3 a pierdut la orice preț, 53 din 646 terminate 0–0.
 - **Numele prescurtate (MK Dons, QPR, PSG…):** ramura `claude/nume-prescurtate`, așteaptă „da”-ul lui Vlad.
 - **PASUL 2 (INSTALAT 31.12, de confirmat la primul pariu):** alegerea după acțiunea din ultimele 10 minute jucate, „Cumpără de la minutul”, comparat cel puțin 2 meciuri.
 - **PASUL 3 (INSTALAT 31.12, de confirmat la primul pariu):** trei boți (A, B, C) în același cont, fiecare cu banii, miza și butonul lui.

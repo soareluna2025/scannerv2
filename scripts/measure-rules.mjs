@@ -186,7 +186,7 @@ if (process.argv.includes('--boti')) {
 } else if (process.argv.includes('--buy-lambda')) {
   // Un meci mai bun merită un BUY mai mare? (Vlad, 01.01.2027: „BUY e același pe toate, deci meciurile bune cad ca prea scumpe”)
   // Cele șase trepte din bot (price_steps.py); steluța = prețul pus acolo la 01.01.2027.
-  for (const [lo, hi, now] of [[0, 2, .8], [2, 2.5, .84], [2.5, 3, .88], [3, 3.3, .92], [3.3, 3.7, .94], [3.7, 99, .96]]) {
+  for (const [lo, hi, now] of [[0, 2, .7], [2, 2.5, .7], [2.5, 3, .7], [3, 3.3, .92], [3.3, 3.7, .94], [3.7, 99, .96]]) {
     const L = LIQ.filter(m => m.l >= lo && m.l < hi);
     title(`lambda ${lo}${hi === 99 ? '+' : '-' + hi}, minutele 10-60 (${L.length} meciuri, ${L.filter(m => !m.win).length} terminate 0-0)`);
     for (const max of [.7, .75, .8, .84, .88, .92, .94, .96]) line('BUY ' + Math.round(100 * max) + 'c' + (max === now ? ' *' : ''), run(L, { max, a: 10, b: 60 }));
