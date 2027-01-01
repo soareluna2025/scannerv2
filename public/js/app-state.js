@@ -149,7 +149,9 @@ function loadDailyPicks(){
       }).catch(function(){ _dpPicks=[]; dpRenderTicker(); });
   }catch(e){}
 }
-function _dpTickerList(){return _dpPolyOnly();}   // 10.12.2026: TOATE ponturile cu Polymarket (fara plafon 2/liga), ordine cronologica
+// Ponturile propriu-zise. Sub 2,75 se văd doar în Ponturi, la butonul „1,5” (Vlad, 01.01.2027).
+function _dpMain(p){return p.lambda_total>=2.75;}
+function _dpTickerList(){return _dpPolyOnly().filter(_dpMain);}   // 10.12.2026: TOATE ponturile cu Polymarket (fara plafon 2/liga), ordine cronologica
 // Banda ține în pagină doar două bucăți de câte 6 ponturi; când prima a ieșit din ecran, se adaugă următoarea (25.12.2026).
 // Înainte erau toate, de două ori: la ~48 de ponturi banda ajungea la zeci de mii de pixeli și pe iPhone rămânea goală.
 var _dpT={k:'',c:[],i:0};
@@ -262,7 +264,7 @@ function _dpWsConnect(){
 }
 function _dpWsStop(){var w=_dpWs;_dpWs=null;if(w){try{w.onclose=null;w.onerror=null;w.close();}catch(e){}}}
 function _dpRestFetch(){
-  var all=_dpPolyOnly().map(function(p){return p.fixture_id;});
+  var all=_dpPolyOnly().filter(function(p){return _dpMain(p)||(window.txm&&txm.wide());}).map(function(p){return p.fixture_id;});
   if(window.txm)txm.ids().forEach(function(i){if(all.indexOf(i)<0)all.push(i);});
   if(!all.length)return;
   _dpRest=Date.now();

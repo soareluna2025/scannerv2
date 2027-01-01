@@ -169,7 +169,7 @@ router.get('/home', async (req, res) => {
     bot: { configured: !!(process.env.TRANSMIT_BASE_URL && process.env.TRANSMIT_TOKEN), known: !!(set && tr), auto: set?.[0]?.auto === true,
       min: Number(set?.[0]?.min_lambda ?? 2.9), no_cups: set?.[0]?.no_cups === true, no_risk: set?.[0]?.no_risk === true, ...(tr?.[0] || {}), link: botLink(global.botLink?.()) },
     problems: err, api, moviodds,
-    today: { picks: picks ? picks.picks.filter(p => p.kickoff && day(p.kickoff) === day(Date.now())).length : null, bot: tr?.[0]?.today ?? null },
+    today: { picks: picks ? picks.picks.filter(p => p.lambda_total >= 2.75 && p.kickoff && day(p.kickoff) === day(Date.now())).length : null, bot: tr?.[0]?.today ?? null },
     stabilize: _stabilize.running ? { step: _stabilize.currentStep, total: _stabilize.total } : null,
   });
 });

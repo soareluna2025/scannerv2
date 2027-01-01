@@ -3,6 +3,8 @@
 (function(){
 var SENT={},LIST=[],CONF=true,AUTO=false,busy=0;
 var MIN=lamMin(),NOCUP=false,NORISK=false,LAST=null,NEXT=0;   // filtrele din Toate + minutul din bot + când se refac primele șase
+// „1,5”: toate meciurile, doar de văzut pe ecranul ăsta. Filtrul salvat (cel după care lucrează Automat) rămâne neatins.
+var SEE=1.5,WIDE=null;   // WIDE = {nc,nr} cât e apăsat 1,5
 var TAB='all',PG=false,DONE=false,OPEN={},TOAST=null;
 var STT={scheduled:'programat',live:'LIVE',half_time:'pauză',finished:'terminat',interrupted:'întrerupt',postponed:'amânat',cancelled:'anulat'};
 var WHY={pret:'peste BUY','fara statistici':'fără șuturi încă','se aduna date':'se adună date','fara actiune acum':'fără acțiune acum','fara piata':'fără piață Over 0.5','nu e pe Polymarket':'fără Polymarket','cartonase necunoscute':'cartonașe neștiute','pret necunoscut':'preț necunoscut',minut:'peste minutul din bot'};
@@ -94,22 +96,29 @@ function sendLive(fid){
 function filter(min,nc,nr){MIN=min;NOCUP=nc;NORISK=nr;run(function(){return api('POST','/api/transmit',{filter:{min:min,no_cups:nc,no_risk:nr}});}).then(function(j){
   if(j&&AUTO)toast(j.moved?'Alese: au intrat '+j.moved.added+', au ieșit '+j.moved.removed:'Listele nu se pot citi acum. Alese rămâne cum e și se verifică din nou în 30 s.');
 });}
-function pickMin(v){filter(v,NOCUP,NORISK);}
-function pickCups(){filter(MIN,!NOCUP,NORISK);}
-function pickRisk(){filter(MIN,NOCUP,!NORISK);}
+function pickMin(v){
+  if(v===SEE){WIDE={nc:false,nr:false};redraw();_dpRestFetch();return;}
+  var was=WIDE;WIDE=null;if(was&&v===MIN)redraw();else filter(v,NOCUP,NORISK);
+}
+function pickCups(){if(WIDE){WIDE.nc=!WIDE.nc;redraw();}else filter(MIN,!NOCUP,NORISK);}
+function pickRisk(){if(WIDE){WIDE.nr=!WIDE.nr;redraw();}else filter(MIN,NOCUP,!NORISK);}
+function shown(){return WIDE?{min:SEE,noCups:WIDE.nc,noRisk:WIDE.nr}:{min:MIN,noCups:NOCUP,noRisk:NORISK};}
+function wide(){return !!WIDE;}
 function pgToggle(){PG=!PG;redraw();}
 var CHEV=function(o){return '<svg class="'+(o?'o':'')+'" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';};
 function pgHtml(){
   var tag=function(t,on){return '<em class="'+(on?'on':'')+'">'+t+'</em>';};
   var sw=function(t,on,fn){return '<button type="button" class="pg-s" role="switch" aria-checked="'+on+'" onclick="txm.'+fn+'()"><span>'+t+'</span><i class="'+(on?'on':'')+'"></i></button>';};
+  var f=shown();
   var h='<div class="pg"><button type="button" class="pg-h" aria-label="Filtrele" aria-expanded="'+PG+'" onclick="txm.pgToggle()"><span class="pg-t">'
-    +tag('λ ≥ '+lamTxt(MIN),true)+tag(NOCUP?'fără cupe':'cu cupe',NOCUP)+tag(NORISK?'fără risc 0–0':'cu risc 0–0',NORISK)+'</span>'+CHEV(PG)+'</button>';
-  if(!PG)return h+'</div>';
-  return h+'<div class="pg-b"><div class="pg-l" role="group" aria-label="λ minim"><span>λ minim</span>'+[2.75,2.9,3,3.1,3.3].map(function(v){
-    return '<button type="button" class="'+(v===MIN?'on':'')+'" aria-pressed="'+(v===MIN)+'" onclick="txm.pickMin('+v+')">'+lamTxt(v)+'</button>';}).join('')+'</div>'
-    +'<div class="pg-w">'+sw('Fără cupe',NOCUP,'pickCups')+sw('Fără risc 0–0',NORISK,'pickRisk')+'</div></div></div>';
+    +tag('λ ≥ '+lamTxt(f.min),true)+tag(f.noCups?'fără cupe':'cu cupe',f.noCups)+tag(f.noRisk?'fără risc 0–0':'cu risc 0–0',f.noRisk)+'</span>'+CHEV(PG)+'</button>';
+  var see=WIDE?'<div class="tl-n pg-n">Doar le vezi. '+(AUTO?'Automat lucrează mai departe cu λ ≥ '+lamTxt(MIN)+(NOCUP?', fără cupe':'')+(NORISK?', fără risc 0–0':'')+'.':'În Alese intră doar ce alegi tu.')+'</div>':'';
+  if(!PG)return h+see+'</div>';
+  return h+'<div class="pg-b"><div class="pg-l" role="group" aria-label="λ minim"><span>λ minim</span>'+[SEE,2.75,2.9,3,3.1].map(function(v){
+    return '<button type="button" class="'+(v===f.min?'on':'')+'" aria-pressed="'+(v===f.min)+'" onclick="txm.pickMin('+v+')">'+lamTxt(v)+'</button>';}).join('')+'</div>'
+    +'<div class="pg-w">'+sw('Fără cupe',f.noCups,'pickCups')+sw('Fără risc 0–0',f.noRisk,'pickRisk')+'</div></div>'+see+'</div>';
 }
-function passes(p){return pontPasses(p,{min:MIN,noCups:NOCUP,noRisk:NORISK},RISK00_LEAGUES);}   // filtru-ponturi.js, același ca pe server
+function passes(p){return pontPasses(p,shown(),RISK00_LEAGUES);}   // filtru-ponturi.js, același ca pe server
 function setAuto(on){
   if(on===AUTO)return;
   if(!window.confirm(on?'Pornesc AUTOMAT?\n\nToate meciurile din filtru (λ ≥ '+lamTxt(MIN)+(NOCUP?', fără cupe':'')+(NORISK?', fără risc 0–0':'')+') intră singure în Alese și pot fi cumpărate de bot.\n\nAloha trimite la bot cele mai bune șase meciuri live din Alese și le reface la 30 de secunde.':'Trec pe MANUAL? Aloha nu mai adaugă și nu mai trimite nimic singură. Ce e în Alese rămâne. Ce e la bot rămâne acolo până îl retragi, până la gol sau până la minutul din bot.'))return;
@@ -270,9 +279,9 @@ function delDay(k){
 }
 function refresh(){OPEN={};DONE=false;redraw();loadDailyPicks();load();}
 function atBot(fid){return !!(SENT[fid]&&SENT[fid].bot);}
-window.txm={page:page,liveBtn:liveBtn,sendLive:sendLive,choose:choose,drop:drop,hide:hide,setAuto:setAuto,pickMin:pickMin,pickCups:pickCups,pickRisk:pickRisk,pgToggle:pgToggle,ids:ids,sentPick:sentPick,atBot:atBot,load:load,setTab:setTab,done:done,day:day,open:openMatch,delDay:delDay,refresh:refresh};
+window.txm={page:page,wide:wide,liveBtn:liveBtn,sendLive:sendLive,choose:choose,drop:drop,hide:hide,setAuto:setAuto,pickMin:pickMin,pickCups:pickCups,pickRisk:pickRisk,pgToggle:pgToggle,ids:ids,sentPick:sentPick,atBot:atBot,load:load,setTab:setTab,done:done,day:day,open:openMatch,delDay:delDay,refresh:refresh};
 var od=window.dpOpen;
-if(typeof od==='function')window.dpOpen=function(){TAB='all';var r=od.apply(this,arguments);load();return r;};
+if(typeof od==='function')window.dpOpen=function(){TAB='all';WIDE=null;var r=od.apply(this,arguments);load();return r;};
 setInterval(function(){if(isOpen()&&!document.hidden&&!busy)load();},15000);
 setInterval(function(){if(!document.hidden&&!busy&&!isOpen())load();},60000);   // butoanele din PolyMarket și Preferate, verdele din Live
 load();

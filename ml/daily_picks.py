@@ -14,7 +14,8 @@ LAMBDA = EXCLUSIV λ v2 (decizie 10.12.2026, aceeași valoare ca pe cartonașe):
 
 DOUĂ CRITERII, amândouă obligatorii (nimic altceva nu intră):
   1) meciul există pe Polymarket;
-  2) λ v2 total ≥ GATE_A_MIN_LAMBDA (2.75 din 28.12.2026, cerut de Vlad).
+  2) λ v2 total ≥ GATE_A_MIN_LAMBDA (1.5 din 01.01.2027, cerut de Vlad: butonul „1,5” din Ponturi, doar de văzut).
+     Ce ține de bot, banda și numărătoarea din admin pornesc tot de la 2.75.
 Piața afișată: Over 0.5.
 
 READ-ONLY pe DB (doar SELECT). NU atinge enrich/ml-predict/scoring/calibrare/
@@ -47,7 +48,7 @@ import lambda_v2_daily as lv2
 _THIS_DIR = os.path.dirname(os.path.abspath(__file__))
 DAILY_PICKS_JSON = os.path.join(os.path.dirname(_THIS_DIR), "public", "daily_picks.json")
 
-GATE_A_MIN_LAMBDA = 2.75  # poarta A: λ v2 total minim în lista Ponturi (Vlad, 28.12.2026; înainte 0.0 pentru teste, normal 2.9)
+GATE_A_MIN_LAMBDA = 1.5   # poarta A: λ v2 total minim în lista Ponturi (Vlad, 01.01.2027; 2.75 din 28.12.2026)
 GATE_A_MIN_N = 30         # sub atâtea meciuri în ligă×bandă, procentul porții A vine din banda pe toate ligile
 V2_SINCE = "2021-01-01"   # identic cu lambda_v2_daily.py
 
