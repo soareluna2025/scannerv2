@@ -31,7 +31,7 @@
       h+='<div class="hs-r'+(i>2?' ok':'')+'"><span>'+bandName(i)+'</span><i><u style="width:'+(r[i]/mx*100).toFixed(1)+'%"></u></i><b>'+(b.n?pc(r[i])+'%':'–')+'</b><em>'+num(b.n)+'</em></div>';
     });
     // De la ce procent ieși pe plus, la prețurile din bot: un pariu pierdut ia tot prețul de cumpărare, unul câștigat aduce diferența.
-    var buy=window._buyC,sell=window._sellC||99,be=buy>0&&buy<sell?100*buy/sell:null;
+    var buy=buyLimit(hist.min),sell=window._sellC||99,be=buy>0&&buy<sell?100*buy/sell:null;
     h+=sec('Încă 0–0 la minutul…','De câte ori a mai căzut gol până la final (λ de la '+lamTxt(hist.min)+'). '
       +(be==null?'Fără culori: nu știm acum prețurile din bot.':'La prețurile din bot, cumperi la '+centTxt(buy)+' și vinzi la '+centTxt(sell)+', ieși pe plus de la <b>'+pc(be)+'%</b>.'))
       +(be==null?'':'<div class="hs-k"><span class="g">pe plus</span><span class="a">puțin sub</span><span class="r">pe minus</span></div>')+'<div class="hs-g">';

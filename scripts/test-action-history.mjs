@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHistory, joinParts, lastPoints } from '../api/utils/action-history.js';
-import { actionOf, byAction } from '../api/utils/action-score.js';
+import { actionOf } from '../api/utils/action-score.js';
 import { readBackup } from '../api/utils/backup-stats.js';
 
 const MIN = 60_000;
@@ -43,7 +43,6 @@ test('minutul 60, agitat la inceput si stins acum, pierde in fata minutului 16, 
   const s = await rig();
   s.play(1, 1, 45, m => Math.min(m, 30) * 2); const old = s.play(1, 46, 60, () => 60, '2H'), young = s.play(2, 1, 16, m => m);
   assert.deepEqual([old.last10, young.last10], [0, 10]);
-  assert.deepEqual([{ id: 1, lambda: 4, ...old }, { id: 2, lambda: 3, ...young }].sort(byAction).map(x => x.id), [2, 1]);
 });
 test('minutul 50: fereastra ia si finalul primei reprize, cu prelungiri; pauza nu se numara', async () => {
   const s = await rig();

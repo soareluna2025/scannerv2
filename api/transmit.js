@@ -58,7 +58,7 @@ export function startTransmitter() {
   transmitter.sync();
   setInterval(() => transmitter.sync(), 10_000);
   setTimeout(() => transmitter.rotate(), 30_000);
-  setInterval(() => transmitter.rotate(), ROTATE_MS);   // cerut de Vlad: din 30 in 30 de secunde, la bot raman doar primele sase
+  setInterval(() => transmitter.rotate(), ROTATE_MS);   // un meci nou din Alese pleaca la bot, unul incheiat iese
 }
 
 export default async function handler(req, res) {
@@ -66,7 +66,7 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       res.setHeader('Cache-Control', 'no-store');
       const filter = await transmitter.getFilter();
-      return res.status(200).json({ configured: transmitter.configured(), auto: await transmitter.getAuto(), min_lambda: filter.min, no_cups: filter.noCups, no_risk: filter.noRisk, ...(({ first, minute, buy, sell, nextIn }) => ({ first_minute: first, last_minute: minute, buy_cents: buy, sell_cents: sell, next_in: nextIn }))(transmitter.rules()), matches: await transmitter.list() });
+      return res.status(200).json({ configured: transmitter.configured(), auto: await transmitter.getAuto(), min_lambda: filter.min, no_cups: filter.noCups, no_risk: filter.noRisk, ...(({ first, minute, buy, steps, sell, nextIn }) => ({ buy_steps: steps, first_minute: first, last_minute: minute, buy_cents: buy, sell_cents: sell, next_in: nextIn }))(transmitter.rules()), matches: await transmitter.list() });
     }
     if (req.method === 'POST' && typeof req.body?.auto === 'boolean') {
       const auto = await transmitter.setAuto(req.body.auto);
@@ -107,7 +107,7 @@ export default async function handler(req, res) {
       if (!fid) return res.status(400).json({ ok: false, error: 'fixture_id obligatoriu' });
       const removed = req.query.bot === '1' ? await transmitter.withdraw(fid) : await transmitter.remove(fid);
       transmitter.sync();
-      transmitter.rotate();   // urmatorul ii ia locul imediat
+      transmitter.rotate();   // lista se reface imediat
       return res.status(200).json({ ok: true, removed });
     }
     res.setHeader('Allow', 'GET, POST, DELETE');

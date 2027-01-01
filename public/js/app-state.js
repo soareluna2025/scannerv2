@@ -222,7 +222,10 @@ var _dpWsDiag={close:null,reason:'',err:'',opens:0,msgs:0,connectAt:0};
 var DP_WS_URL='wss://ws-subscriptions-clob.polymarket.com/ws/market';
 // Prețul Polymarket, scris la fel peste tot și ca în bot: 87¢, iar cu zecimale 87,5¢.
 function centTxt(c){return c==null?'—':String(Math.round(c*10)/10).replace('.',',')+'¢';}
-function _dpPxClass(c){return c==null?'dp-px na':(window._buyC!=null&&c<=window._buyC?'dp-px':'dp-px ov');}   // verde = la pretul BUY din bot sau sub el, ca in bot; alb = peste
+// Cât dă botul cel mult pe un meci, după λ lui (treptele din bot); null = nu se știe.
+function buyLimit(lam){var s=window._buyS,v=null;if(!s||!(lam>0))return null;s.forEach(function(p){if(lam>=p.from_lambda)v=p.cents;});return v;}
+function _dpLam(fid){var p=_dpPicks.filter(function(x){return x.fixture_id==fid;})[0]||(window.txm&&txm.sentPick(fid));return p?p.lambda_total:null;}
+function _dpPxClass(c,fid){var l=buyLimit(_dpLam(fid));return c==null?'dp-px na':(l!=null&&c<=l?'dp-px':'dp-px ov');}   // verde = la prețul treptei lui sau sub el, ca în bot; alb = peste
 function _dpWsOk(){return !!(_dpWs&&_dpWs.readyState===1&&Date.now()-_dpWsLast<25000);}
 function dpWsInfo(ev){
   if(ev&&ev.stopPropagation)ev.stopPropagation();
@@ -231,10 +234,10 @@ function dpWsInfo(ev){
   try{alert('WebSocket Polymarket\nStare: '+st+(_dpWsOk()?' (OK)':' (NU merge)')+'\nTokenuri: '+Object.keys(_dpWsTok).length+'\nConectări reușite: '+d.opens+'\nMesaje primite: '+d.msgs+'\nUltimul mesaj: acum '+ago+'\nUltima închidere: '+(d.close==null?'—':d.close+' '+d.reason)+'\nEroare: '+(d.err||'—')+'\nÎncercări eșuate la rând: '+_dpWsFail);}catch(e){}
 }
 function _dpWsDotHtml(){var ok=_dpWsOk();return '<span class="dp-ws '+(ok?'ok':'bad')+'" data-ws onclick="dpWsInfo(event)" title="'+(ok?'WebSocket Polymarket: conectat':'WebSocket Polymarket: deconectat')+'"></span>';}
-function _dpPxHtml(fid){var c=_dpPx[fid];return '<span class="'+_dpPxClass(c)+'" data-px="'+fid+'" aria-label="Preț Polymarket">'+centTxt(c)+'</span>';}
+function _dpPxHtml(fid){var c=_dpPx[fid];return '<span class="'+_dpPxClass(c,fid)+'" data-px="'+fid+'" aria-label="Preț Polymarket">'+centTxt(c)+'</span>';}
 function _dpPxPaint(){
   var els=document.querySelectorAll('#dp-page-body [data-px]');
-  for(var i=0;i<els.length;i++){var c=_dpPx[els[i].getAttribute('data-px')];els[i].className=_dpPxClass(c);els[i].textContent=centTxt(c);}
+  for(var i=0;i<els.length;i++){var k=els[i].getAttribute('data-px'),c=_dpPx[k];els[i].className=_dpPxClass(c,k);els[i].textContent=centTxt(c);}
   var ok=_dpWsOk(),ds=document.querySelectorAll('#dp-page-body [data-ws]');
   for(var j=0;j<ds.length;j++){ds[j].className='dp-ws '+(ok?'ok':'bad');ds[j].title=ok?'WebSocket Polymarket: conectat':'WebSocket Polymarket: deconectat';}
 }

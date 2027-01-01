@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createTransmitter } from '../api/utils/transmit-core.js';
 import { botLink, LOST_MS } from '../api/utils/bot-link.js';
 
-const BOT = { exclude_minute: 75, min_minute: 15, buy_cents: 86.5, max_entry_cents: 87.5, held_match_ids: [], bot: { engine: 'running', bots: [{ name: 'Bot A', enabled: true, bet: true }, { name: 'Bot B', enabled: false, bet: false }] } };
+const BOT = { exclude_minute: 75, min_minute: 15, buy_cents: 86.5, held_match_ids: [], bot: { engine: 'running', bots: [{ name: 'Bot A', enabled: true, bet: true }, { name: 'Bot B', enabled: false, bet: false }] } };
 function rig() {
   const s = { t: Date.parse('2026-12-31T05:00:00Z'), answer: () => ({ ok: true, json: async () => BOT }), posts: 0 };
   s.tr = createTransmitter({ query: async () => ({ rows: [] }), getLive: () => [], fetchFixtures: async () => [], readPicks: async () => [], readRiskLeagues: async () => [], now: () => s.t,

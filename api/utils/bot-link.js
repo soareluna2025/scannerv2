@@ -18,6 +18,6 @@ export function botLink(link, now = Date.now()) {
     out.bots = (on.length ? 'porniți: ' + on.join(', ') : 'niciun bot pornit') + (bets.length ? ' · cu pariu: ' + bets.join(', ') : '');
   }
   const r = link.rules || {};
-  if (r.minute != null && r.buy != null) out.limits = `cumpără între minutele ${r.first ?? 0} și ${r.minute}, la cel mult ${cents(r.buy)}`;
+  if (r.minute != null && r.buy != null) out.limits = `cumpără între minutele ${r.first ?? 0} și ${r.minute}, ${r.steps?.length ? `după λ, între ${cents(Math.min(...r.steps.map(p => p.cents)))} și ${cents(r.buy)}` : `la cel mult ${cents(r.buy)}`}`;
   return out;
 }

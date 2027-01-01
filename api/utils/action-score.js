@@ -1,6 +1,5 @@
 // Actiunea unui meci: sut pe poarta = 3, alt sut (pe langa sau blocat) = 1, corner = 1, ambele echipe la un loc.
-// Clasamentul (Vlad, 31.12.2026): punctele din ultimele 10 minute jucate (action-history.js), apoi meciul mai nou, apoi λ mai mare.
-// Media pe tot meciul ramane doar pentru botul vechi, care nu cunoaste inca punctele din ultimele 10 minute.
+// Punctele se vad doar pe ecran. Cine e primul hotaraste λ (Vlad, 01.01.2027): byLambda, aceeasi ordine ca in bot.
 // Fara importuri: se poate testa singur (scripts/test-action-score.mjs).
 export const POINTS = { onTarget: 3, otherShot: 1, corner: 1 };
 export const MIN_DIVISOR = 15;
@@ -23,11 +22,13 @@ export function readAction(statistics, at) {
 
 export const pointsOf = read => POINTS.onTarget * read.onTarget + POINTS.otherShot * (read.shots - read.onTarget) + POINTS.corner * read.corners;
 
-// Ordinea in care se cumpara, aceeasi in Aloha-Bot (entry_choice.py). x = { id, last10, played, lambda }
-export const byAction = (a, b) => b.last10 - a.last10 || a.played - b.played || (b.lambda ?? 0) - (a.lambda ?? 0) || a.id - b.id;
+// Ordinea in care se cumpara, aceeasi in Aloha-Bot (entry_choice.py). x = { id, lambda, shots, minute }
+// λ mai mare; aproape egal (aceeasi zecimala) = mai multe suturi pe poarta, apoi meciul mai nou.
+const tenth = v => Math.round((v ?? 0) * 10 + 1e-9);
+export const byLambda = (a, b) => tenth(b.lambda) - tenth(a.lambda) || (b.shots ?? 0) - (a.shots ?? 0) || (a.minute ?? 999) - (b.minute ?? 999) || (b.lambda ?? 0) - (a.lambda ?? 0) || a.id - b.id;
 
 // Ce pleaca la bot, langa scor si minut; null = meci neinceput, terminat, fara statistici sau cu statistici vechi.
-// recent = { last10, played } din action-history.js; last10 null = „se aduna date".
+// recent = { last10, played } din action-history.js, doar de vazut.
 export function actionOf(state, read, t, recent) {
   if (!read || t - (read.seen ?? read.at) > STATS_MAX_AGE_MS || !PLAYING.has(state.status_short) || !Number.isInteger(state.minute)) return null;
   const other = read.shots - read.onTarget, points = pointsOf(read);

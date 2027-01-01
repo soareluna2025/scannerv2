@@ -57,7 +57,7 @@ async function rig() {
     onPolymarket: async () => true, readSlugs: async ids => new Map(ids.filter(i => !s.unlinked.has(i)).map(i => [i, 's' + i])),
     readStatus: async ids => (s.status === null ? null : new Map(ids.map(i => [i, s.status[i] || 'NS']))),
     env: { TRANSMIT_BASE_URL: 'https://bot.test', TRANSMIT_TOKEN: 't' },
-    fetchFn: async () => ({ ok: true, json: async () => ({ exclude_minute: 75, buy_cents: 87, max_entry_cents: 88, held_match_ids: s.held }) }) }));
+    fetchFn: async () => ({ ok: true, json: async () => ({ exclude_minute: 75, buy_cents: 96, held_match_ids: s.held }) }) }));
   s.quiet = async f => { const l = console.log, e = console.error; console.log = console.error = (...a) => (s.log ||= []).push(a.join(' ')); try { return await f(); } finally { console.log = l; console.error = e; } };
   s.turn = () => s.quiet(async () => { s.t += 30_000; await s.tr.rotate(); });
   s.auto = on => s.quiet(() => s.tr.setAuto(on));
@@ -148,12 +148,12 @@ test('o lista care nu se poate citi: nimic nu intra si nu iese, iar jurnalul o s
     s[key] = good; await s.turn(); assert.deepEqual(await s.chosen(), ['2a', '3a'], key);
   }
 });
-test('trimiterea la bot ramane: primele sase live, iar cele adaugate automat asteapta la rand', async () => {
+test('la bot pleaca toate cele live din Alese, si cele adaugate automat; cel scos cu X iese', async () => {
   const s = await rig(); s.picks = [1, 2, 3, 4, 5, 6, 7, 8].map(i => s.pick(i)); await s.auto(true);
   const bot = async () => (await s.tr.list()).filter(m => m.bot).map(m => m.fixture_id).sort();
   assert.deepEqual(await bot(), []);                                                 // neinceput = nu pleaca
-  s.live = [8, 7, 6, 5, 4, 3, 2, 1].map(i => s.play(i)); await s.turn(); assert.deepEqual(await bot(), [1, 2, 3, 4, 5, 6]);
-  await s.tr.remove(1); await s.turn(); assert.deepEqual(await bot(), [2, 3, 4, 5, 6, 7]); assert.ok(!(await s.chosen()).includes('1a'));
+  s.live = [8, 7, 6, 5, 4, 3, 2, 1].map(i => s.play(i)); await s.turn(); assert.deepEqual(await bot(), [1, 2, 3, 4, 5, 6, 7, 8]);
+  await s.tr.remove(1); await s.turn(); assert.deepEqual(await bot(), [2, 3, 4, 5, 6, 7, 8]); assert.ok(!(await s.chosen()).includes('1a'));
 });
 test('ecranul si serverul au acelasi filtru si spun clar ce se intampla', () => {
   const page = readFileSync('public/js/transmit.js', 'utf8'), core = readFileSync('api/utils/transmit-core.js', 'utf8'), html = readFileSync('index.html', 'utf8');

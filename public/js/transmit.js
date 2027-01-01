@@ -1,21 +1,20 @@
 // AlohaScan — Ponturi în trei containere: Toate = Alese + Nealese (api/transmit.js). Doar din Alese pleacă meciuri la bot.
-// Toate: ponturile care trec de filtre + ce e ales deja. Alese: ce alege Vlad, iar pe Automat și tot ce trece de filtre. Automat: Aloha ține la bot primele șase; Manual: trimite și retrage el.
+// Toate: ponturile care trec de filtre + ce e ales deja. Alese: ce alege Vlad, iar pe Automat și tot ce trece de filtre. Automat: la bot pleacă toate cele live din Alese, iar botul alege; Manual: trimite și retrage el.
 (function(){
 var SENT={},LIST=[],CONF=true,AUTO=false,busy=0;
-var MIN=lamMin(),NOCUP=false,NORISK=false,LAST=null,NEXT=0;   // filtrele din Toate + minutul din bot + când se refac primele șase
+var MIN=lamMin(),NOCUP=false,NORISK=false,LAST=null,FIRST=null;   // filtrele din Toate + minutele din bot
 // „1,5”: toate meciurile, doar de văzut pe ecranul ăsta. Filtrul salvat (cel după care lucrează Automat) rămâne neatins.
 var SEE=1.5,WIDE=null;   // WIDE = {nc,nr} cât e apăsat 1,5
 var TAB='all',PG=false,DONE=false,OPEN={},TOAST=null;
 var STT={scheduled:'programat',live:'LIVE',half_time:'pauză',finished:'terminat',interrupted:'întrerupt',postponed:'amânat',cancelled:'anulat'};
-var WHY={pret:'peste BUY','fara statistici':'fără șuturi încă','se aduna date':'se adună date','fara actiune acum':'fără acțiune acum','fara piata':'fără piață Over 0.5','nu e pe Polymarket':'fără Polymarket','cartonase necunoscute':'cartonașe neștiute','pret necunoscut':'preț necunoscut',minut:'peste minutul din bot'};
-// De ce nu e la bot, pe scurt. lost = [[punctele lui din ultimele 10 minute, minutul lui], [ale ultimului intrat]].
-function why(m){
-  var w=/^asteapta minutul (\d+)$/.exec(m.why||''),a=m.lost&&m.lost[0],b=m.lost&&m.lost[1];
-  if(m.pulled)return 'retras de tine';
-  if(WHY[m.why])return WHY[m.why];
-  if(w)return 'așteaptă minutul '+w[1];
-  if(m.lost)return a[0]!==b[0]?'locuri ocupate: '+a[0]+' sub '+b[0]:'puncte egale, '+(a[1]!==b[1]?'meci mai vechi':'λ mai mic');
-  return m.place?'locul '+m.place:'se verifică';
+var WHY={'fara lambda':'fără λ','nu e pe Polymarket':'fără Polymarket','cartonase necunoscute':'cartonașe neștiute',minut:'peste minutul din bot'};
+// De ce nu e la bot, pe scurt.
+function why(m){return m.pulled?'retras de tine':WHY[m.why]||'pleacă imediat';}
+// La bot: ce face acum cu el, după minutele și treptele lui. Prețul e cel de pe cartonaș.
+function botSays(m){
+  var c=_dpPx[m.fixture_id],l=buyLimit(m.lambda);
+  if(FIRST!=null&&m.minute!=null&&m.minute<FIRST)return 'de la minutul '+FIRST;
+  return l==null?'':c==null?'cel mult '+centTxt(l):c<=l?'bun la '+centTxt(l):'așteaptă '+centTxt(l);
 }
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v);}catch(e){return '';}}
 function say(t){try{alert(t);}catch(e){}}
@@ -25,9 +24,9 @@ function index(){SENT={};LIST.forEach(function(m){if(m.sync!=='removing')SENT[m.
 function load(){
   return fetch('/api/transmit',{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
     if(!d||!d.matches||busy)return;
-    CONF=d.configured;AUTO=d.auto===true;MIN=d.min_lambda||2.9;setLamMin(MIN);NOCUP=d.no_cups===true;NORISK=d.no_risk===true;LAST=d.last_minute;NEXT=Date.now()+(d.next_in||0);LIST=d.matches;
-    var was=window._buyC+'|'+window._sellC;window._buyC=d.buy_cents==null?null:d.buy_cents;window._sellC=d.sell_cents==null?null:d.sell_cents;
-    if(was!==window._buyC+'|'+window._sellC)window.dispatchEvent(new Event('bot-prices'));
+    CONF=d.configured;AUTO=d.auto===true;MIN=d.min_lambda||2.9;setLamMin(MIN);NOCUP=d.no_cups===true;NORISK=d.no_risk===true;LAST=d.last_minute;FIRST=d.first_minute;LIST=d.matches;
+    var was=JSON.stringify(window._buyS)+'|'+window._sellC;window._buyS=d.buy_steps||null;window._sellC=d.sell_cents==null?null:d.sell_cents;
+    if(was!==JSON.stringify(window._buyS)+'|'+window._sellC)window.dispatchEvent(new Event('bot-prices'));
     index();redraw();live();prices();
   }).catch(function(){});
 }
@@ -81,13 +80,13 @@ function liveBtn(m,reds){
 function sendLive(fid){
   var x=SENT[fid];
   if(x&&x.bot){
-    if(!window.confirm('Retrag '+name(x)+' de la bot?\n\nRămâne în Alese.'+(AUTO?' Aloha îl trimite din nou doar dacă îi cresc punctele din ultimele 10 minute.':'')))return;
+    if(!window.confirm('Retrag '+name(x)+' de la bot?\n\nRămâne în Alese.'+' Se întoarce la bot doar când apeși tu „Trimite”.'))return;
     x.bot=false;x.sync='waiting';x.pulled=true;
     run(function(){return api('DELETE','/api/transmit?fixture_id='+fid+'&bot=1');}).then(function(){if(SENT[fid]&&SENT[fid].held)say('Botul are pariu sau ordin pe acest meci, așa că rămâne până se închide.');});
     return;
   }
   var m=ST.ms.filter(function(y){return y.fixture&&y.fixture.id===fid;})[0],t=m&&m.teams||{};
-  if(!window.confirm((AUTO?'Trimit în Alese ':'Trimit la bot ')+(m?t.home.name+' – '+t.away.name:x?name(x):'meciul')+'?'+(AUTO?'\n\nAloha îl pune la bot dacă e între cele mai bune șase.':'')))return;
+  if(!window.confirm((AUTO?'Trimit în Alese ':'Trimit la bot ')+(m?t.home.name+' – '+t.away.name:x?name(x):'meciul')+'?'+'\n\nBotul îl cumpără la prețul potrivit pentru λ lui.'))return;
   run(function(){return api('POST','/api/transmit',{live_fixture_id:fid}).then(function(j){if(j&&!j.configured)say('Salvat, dar legătura cu botul nu e configurată.');return j;});}).then(function(j){
     var y=SENT[fid];if(j&&AUTO&&y&&!y.bot)say('E în Alese. Acum nu intră la bot: '+why(y)+'.');
   });
@@ -121,12 +120,12 @@ function pgHtml(){
 function passes(p){return pontPasses(p,shown(),RISK00_LEAGUES);}   // filtru-ponturi.js, același ca pe server
 function setAuto(on){
   if(on===AUTO)return;
-  if(!window.confirm(on?'Pornesc AUTOMAT?\n\nToate meciurile din filtru (λ ≥ '+lamTxt(MIN)+(NOCUP?', fără cupe':'')+(NORISK?', fără risc 0–0':'')+') intră singure în Alese și pot fi cumpărate de bot.\n\nAloha trimite la bot cele mai bune șase meciuri live din Alese și le reface la 30 de secunde.':'Trec pe MANUAL? Aloha nu mai adaugă și nu mai trimite nimic singură. Ce e în Alese rămâne. Ce e la bot rămâne acolo până îl retragi, până la gol sau până la minutul din bot.'))return;
+  if(!window.confirm(on?'Pornesc AUTOMAT?\n\nToate meciurile din filtru (λ ≥ '+lamTxt(MIN)+(NOCUP?', fără cupe':'')+(NORISK?', fără risc 0–0':'')+') intră singure în Alese și pot fi cumpărate de bot.\n\nLa bot pleacă toate meciurile live din Alese. Botul alege singur, după λ și preț.':'Trec pe MANUAL? Aloha nu mai adaugă și nu mai trimite nimic singură. Ce e în Alese rămâne. Ce e la bot rămâne acolo până îl retragi, până la gol sau până la minutul din bot.'))return;
   AUTO=on;run(function(){return api('POST','/api/transmit',{auto:on});});
 }
 function head(){
   var sub=document.getElementById('dp-sub'),md=document.getElementById('dp-mode');
-  if(sub)sub.textContent=AUTO?'Aloha trimite primele 6':'trimiți tu la bot';
+  if(sub)sub.textContent=AUTO?'la bot pleacă toate din Alese':'trimiți tu la bot';
   if(md)md.innerHTML='<button type="button" class="'+(AUTO?'':'on')+'" aria-pressed="'+!AUTO+'" onclick="txm.setAuto(false)">Manual</button>'+
     '<button type="button" class="'+(AUTO?'on':'')+'" aria-pressed="'+AUTO+'" onclick="txm.setAuto(true)">Automat</button>';
   return CONF?'':'<div class="tx-warn">Legătura cu botul nu e configurată încă.</div>';
@@ -139,7 +138,7 @@ function fresh(m,L){
   var x=L[m.fixture_id],s=x&&!m.over&&LS[x.fixture.status&&x.fixture.status.short];
   if(!s)return m;
   var o={},g=x.goals||{};for(var k in m)o[k]=m[k];
-  o.status=s;o.minute=x.fixture.status.elapsed;o.score={home:g.home||0,away:g.away||0};o.act=x._act?x._act.last10:null;
+  o.status=s;o.minute=x.fixture.status.elapsed;o.score={home:g.home||0,away:g.away||0};o.act=x._act?x._act.last10:null;o.shots=x._act?x._act.shots_on_target:null;
   o.red=o.red||(x.events||[]).some(function(e){return e.type==='Card'&&/Red|Second Yellow/.test(e.detail||'');});return o;
 }
 function isLive(m){return !m.over&&(m.status==='live'||m.status==='half_time'||m.status==='interrupted');}
@@ -177,10 +176,10 @@ function middle(m,mine){
   var f=m.fixture_id,s=SENT[f];
   if(!mine)return s?big(picked(s),'scoate','drop('+f+')','on'):big('Alege','','choose('+f+')');
   if(m.held)return note('La bot ✓','are pariu',true);
-  if(m.bot)return big('Retrage','','sendLive('+f+')','sent');
+  if(m.bot)return big('Retrage',botSays(m),'sendLive('+f+')','sent');
   if(!isLive(m))return note(picked(m),AUTO?'așteaptă startul':'îl trimiți tu când e live');
-  if(!AUTO)return big('Trimite','','sendLive('+f+')');
-  return note('Așteaptă',why(m).replace(/^așteaptă /,''));
+  if(!AUTO||m.pulled)return big('Trimite',m.pulled?'retras de tine':'','sendLive('+f+')');
+  return note('Așteaptă',why(m));
 }
 function cardHtml(m,mine){
   var lv=isLive(m),end=isDone(m)&&!m.held,z=m.over&&m.status==='finished'&&!m.score.home&&!m.score.away,o={},st=STT[m.status]||m.status;
@@ -189,7 +188,7 @@ function cardHtml(m,mine){
   if(lv||(m.over&&m.status==='finished'))o.big='<b class="bk-sc'+(z?' z':'')+'">'+m.score.home+'–'+m.score.away+'</b>';
   if(lv)o.time='<div class="bk-t lv">'+(m.status==='half_time'?'PAUZĂ':m.status==='interrupted'?'STOP':'LIVE'+(m.minute?' '+m.minute+"'":''))+'</div>';
   else if(m.over||m.status!=='scheduled')o.time='<div class="bk-t">'+new Date(m.kickoff).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'})+'</div><small class="bk-n">'+st+'</small>';
-  if(lv&&mine&&!end&&m.act!=null)o.tag='<span class="bk-m'+(m.bot?' g':'')+'">'+(m.place?m.place+' · ':'')+m.act+' pct · ultimele 10 min</span>';
+  if(lv&&mine&&!end&&(m.place||m.shots!=null))o.tag='<span class="bk-m'+(m.bot?' g':'')+'">'+[m.place?'locul '+m.place:'',m.shots!=null?m.shots+(m.shots===1?' șut pe poartă':' șuturi pe poartă'):''].filter(Boolean).join(' · ')+'</span>';
   if(mine)o.corner='<button type="button" class="bk-x" aria-label="'+(m.over?'Șterge din listă':'Scoate din Alese')+'" onclick="event.stopPropagation();txm.'+(m.over?'hide':'drop')+'('+m.fixture_id+')">'+IX+'</button>';
   if(end){
     o.btn='<span></span>';if(m.over)o.pm='';
@@ -210,7 +209,6 @@ function group(ms){
   var g=[],at={};ms.forEach(function(m){var k=dkey(m.kickoff);if(!at[k])g.push(at[k]={k:k,t:m.kickoff,ms:[]});at[k].ms.push(m);});return g;
 }
 function h(t,n,c,x){return '<div class="tl-h"><b class="'+(c||'')+'">'+t+'</b><em>'+(x||'')+n+'</em></div>';}
-function left(){return 'se refac în '+Math.max(0,Math.ceil((NEXT-Date.now())/1000))+' s';}
 function sentList(b){
   var pos=function(m){return m.place||99;},rank=function(x,y){return pos(x)-pos(y);};
   var bet=b.open.filter(function(m){return m.bot&&m.held;}),at=b.open.filter(function(m){return m.bot&&!m.held;}).sort(rank),lv=b.open.filter(function(m){return !m.bot&&isLive(m);}).sort(rank),next=b.open.filter(function(m){return !m.bot&&!isLive(m);});
@@ -218,11 +216,10 @@ function sentList(b){
   if(!b.open.length)out+=empty('Alese e gol',AUTO?'Pe Automat intră singure ponturile care trec de filtre.':'Alege meciuri din Nealese. La bot ajung doar cele de aici.');
   else{
     if(bet.length)out+=h(bet.length>1?'Pariurile boților':'Pariul botului',bet.length,'bt')+cards(bet,true);
-    out+=h('La bot acum',at.length,'gr',AUTO?'<i id="tx-left">'+left()+'</i>':'');
-    if(at.some(function(m){return m.alone;}))out+='<div class="tl-n">Un singur meci trece regulile: botul așteaptă cel mult 60 de secunde altul, apoi îl ia doar cu minimum 3 puncte în ultimele 10 minute.</div>';
+    out+=h('La bot acum',at.length,'gr');
     if(at.length)out+=cards(at,true);
     else out+='<div class="tl-n">'+(lv.length?(AUTO?'Niciun meci live din Alese nu are voie la bot acum.':'Apasă „Trimite” pe un meci live.'):next.length?'Urmează '+htmlEsc(name(next[0]))+', '+nm(dkey(next[0].kickoff),next[0].kickoff)+' la '+new Date(next[0].kickoff).toLocaleTimeString('ro-RO',{hour:'2-digit',minute:'2-digit'})+'.':'')+'</div>';
-    if(lv.length)out+=h(AUTO?'Live, așteaptă':'Live, le poți trimite',lv.length,'pk')+cards(lv,true);
+    if(lv.length)out+=h(AUTO?'Live, nu sunt la bot':'Live, le poți trimite',lv.length,'pk')+cards(lv,true);
     group(next).forEach(function(d){out+=h('Urmează '+nm(d.k,d.t),d.ms.length)+cards(d.ms,true);});
   }
   return out+doneHtml(b.done);
@@ -259,8 +256,6 @@ function prices(){var k=ids().join(',');if(k!==PX&&isOpen()){PX=k;if(k)_dpRestFe
 var SIG='';
 setInterval(function(){
   if(busy||document.hidden||!isOpen())return;
-  var e=document.getElementById('tx-left');if(e)e.textContent=left();
-  if(AUTO&&NEXT&&Date.now()>NEXT+3000){NEXT=0;load();}
   var b=boxes(),k=b.all.concat(b.done).map(function(m){return isLive(m)?[m.fixture_id,m.status,m.minute,m.score.home,m.score.away,m.act].join(':'):'';}).join('|')+b.all.length;
   if(k!==SIG){SIG=k;redraw();}
 },1000);

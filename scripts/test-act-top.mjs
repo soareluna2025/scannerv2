@@ -6,23 +6,21 @@ const src = readFileSync(new URL('../public/js/app-ui.js', import.meta.url), 'ut
 const lam = {}, links = {};
 const topN = new Function('window', '_lamV2Total', src + ';return actTopIds;')({ _pmLinks: links }, id => lam[id]);
 const top = ms => topN(ms, 1)[0] ?? null;
-const m = (id, short, last10, l = 3, x = {}) => { links[id] = 'x'; lam[id] = l; return { fixture: { id, status: { short } }, goals: { home: 0, away: 0 }, events: [], _act: last10 == null ? null : { last10, played: 30 }, ...x }; };
-test('pauza conteaza: Genk (HT, 7) inaintea lui Santa Clara (1H, 2)', () => {
-  assert.equal(top([m(1, '1H', 2, 2.44), m(2, 'HT', 7, 3.45)]), 2);
-  assert.equal(top([m(1, '1H', 8), m(2, 'HT', 7)]), 1);
-  assert.equal(top([m(1, '2H', 5, 3.1), m(2, 'HT', 5, 3.4)]), 2);
+const m = (id, short, l, shots = 0, x = {}) => { links[id] = 'x'; lam[id] = l; return { fixture: { id, status: { short, elapsed: 20 } }, goals: { home: 0, away: 0 }, events: [], _act: shots == null ? null : { shots_on_target: shots }, ...x }; };
+test('λ mai mare e primul, si la pauza, si fara statistici', () => {
+  assert.equal(top([m(1, '1H', 2.44, 9), m(2, 'HT', 3.45)]), 2);
+  assert.equal(top([m(1, '1H', 3.1, 9), m(2, '2H', 3.9, null)]), 2);
 });
-test('gol, rosu, alta pauza, fara statistici sau fara Polymarket = niciodata verde', () => {
+test('aproape egal: suturile pe poarta, apoi meciul mai nou', () => {
+  assert.equal(top([m(1, '1H', 3.44, 2), m(2, '1H', 3.36, 3)]), 2);
+  const old = m(3, '2H', 3.4, 1); old.fixture.status.elapsed = 55; assert.equal(top([old, m(4, '1H', 3.4, 1)]), 4);
+});
+test('gol, rosu, alta pauza, fara λ sau fara Polymarket = niciodata verde', () => {
   const red = { events: [{ type: 'Card', detail: 'Red Card' }] };
-  assert.equal(top([m(1, 'HT', 9, 3, { goals: { home: 1, away: 0 } }), m(2, 'HT', 9, 3, red), m(3, 'BT', 9), m(4, 'NS', 9), m(5, '1H', null)]), null);
-  const x = m(6, 'HT', 9); delete links[6];
-  assert.equal(top([x]), null);
+  assert.equal(top([m(1, 'HT', 3, 1, { goals: { home: 1, away: 0 } }), m(2, 'HT', 3, 1, red), m(3, 'BT', 3), m(4, 'NS', 3), m(5, '1H', null)]), null);
+  const x = m(6, 'HT', 3); delete links[6]; assert.equal(top([x]), null);
 });
-test('PolyMarket: primele trei, in ordine; mai putine meciuri potrivite = mai putine locuri', () => {
-  const ms = [m(1, '1H', 2), m(2, 'HT', 9), m(3, '1H', 5, 2.9), m(4, '2H', 5, 3.6), m(5, '1H', 20, 3, { goals: { home: 1, away: 0 } }), m(6, '1H', null)];
-  assert.deepEqual(topN(ms, 3), [2, 4, 3]); assert.deepEqual(topN(ms.slice(4), 3), []); assert.deepEqual(topN(ms.slice(0, 2), 3), [2, 1]);
-});
-test('zero puncte in ultimele 10 minute sau inca fara 10 minute de date = niciodata verde; la egalitate meciul mai nou', () => {
-  const x = (id, last10, played, l) => { const y = m(id, '1H', 1, l); y._act = { last10, played }; return y; };
-  assert.deepEqual(topN([x(1, 0, 60, 4), x(2, null, 5, 4), x(3, 6, 60, 4), x(4, 6, 16, 2.8), x(5, 6, 16, 3)], 5), [5, 4, 3]);
+test('PolyMarket: primele trei, in ordine', () => {
+  const ms = [m(1, '1H', 2.1), m(2, 'HT', 3.9), m(3, '1H', 2.9), m(4, '2H', 3.6), m(5, '1H', 5, 1, { goals: { home: 1, away: 0 } })];
+  assert.deepEqual(topN(ms, 3), [2, 4, 3]); assert.deepEqual(topN(ms.slice(4), 3), []);
 });

@@ -14,9 +14,11 @@ test('cartonasul live: „Ultimele 10 min", cu locul; fara 10 minute de date e �
   assert.equal(shown(null, true, 0), '|Ultimele 10 min||—|');
   assert.equal(shown({ last10: 14, played: 24 }, false, 0), undefined);
 });
-test('Alese: motivele noi, pe intelesul lui Vlad', () => {
-  const src = read('transmit.js'), why = new Function(src.match(/var WHY=.*;/)[0] + src.match(/function why\(m\)\{[\s\S]*?\n\}/)[0] + ';return why;')();
-  assert.deepEqual([{ why: 'se aduna date' }, { why: 'fara actiune acum', place: 4 }, { why: 'asteapta minutul 15' }, { why: 'fara statistici' }, { lost: [[4, 60], [9, 20]] }, { lost: [[9, 60], [9, 20]] }, { lost: [[9, 20], [9, 20]] }].map(why),
-    ['se adună date', 'fără acțiune acum', 'așteaptă minutul 15', 'fără șuturi încă', 'locuri ocupate: 4 sub 9', 'puncte egale, meci mai vechi', 'puncte egale, λ mai mic']);
+test('Alese: motivele si ce face botul, pe intelesul lui Vlad', () => {
+  const src = read('transmit.js'), make = first => new Function('_dpPx', 'buyLimit', 'centTxt', 'FIRST', src.match(/var WHY=.*;/)[0] + src.match(/function why\(m\)\{.*\}/)[0] + src.match(/function botSays\(m\)\{[\s\S]*?\n\}/)[0] + ';return [why,botSays];')(
+    { 1: 93, 2: 88 }, l => (l ? 88 : null), c => c + '¢', first), [why, says] = make(15);
+  assert.deepEqual([{ why: 'minut' }, { why: 'fara lambda' }, { pulled: true }, {}].map(why), ['peste minutul din bot', 'fără λ', 'retras de tine', 'pleacă imediat']);
+  assert.deepEqual([{ fixture_id: 1, lambda: 2.6, minute: 20 }, { fixture_id: 2, lambda: 2.6, minute: 20 }, { fixture_id: 2, lambda: 2.6, minute: 9 }, { fixture_id: 3, lambda: 2.6, minute: 20 }].map(says),
+    ['așteaptă 88¢', 'bun la 88¢', 'de la minutul 15', 'cel mult 88¢']);
   assert.ok(!/\b(media|medii|medie)\b/i.test(src), 'a ramas media pe ecran');
 });

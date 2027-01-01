@@ -9,6 +9,8 @@
 
 ## ⭐ ACUM — în ordinea datei
 
+- **REGULA DUPĂ λ (construită 01.01.2027, NEINSTALATĂ):** ramurile `claude/trepte-dupa-lambda` (Aloha-Bot) și `claude/toate-la-bot` (AlohaScan). Întâi botul, apoi AlohaScan. Înlocuiește PASUL 2 și limita de șase din PASUL 4. De verificat înainte: prețurile de jos (80/84/88), cu `measure-rules.mjs --buy-lambda`.
+- **Numele prescurtate (MK Dons, QPR, PSG…):** ramura `claude/nume-prescurtate`, așteaptă „da”-ul lui Vlad.
 - **PASUL 2 (INSTALAT 31.12, de confirmat la primul pariu):** alegerea după acțiunea din ultimele 10 minute jucate, „Cumpără de la minutul”, comparat cel puțin 2 meciuri.
 - **PASUL 3 (INSTALAT 31.12, de confirmat la primul pariu):** trei boți (A, B, C) în același cont, fiecare cu banii, miza și butonul lui.
 - **PASUL 4 (INSTALAT 31.12 în ambele aplicații, de confirmat la primul pariu):** șase meciuri la bot, lista refăcută la 30 s, textele și prețurile. Bot `aba5501`, AlohaScan `e37d9bd`.
