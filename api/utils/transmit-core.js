@@ -80,6 +80,7 @@ const LIVE_CHECK_MS = 15_000;    // meci live care nu e in fluxul live: verifica
 const KEEPALIVE_MS = 60_000;     // fara meciuri live: botul declara API-ul deconectat dupa 90s
 const ASK_RETRY_MS = 15_000;     // dupa o verificare /fixtures esuata
 const ASK_FRESH_MS = 20_000;     // un raspuns /fixtures mai vechi nu se mai foloseste
+const PROGRAM_MS = 60_000;       // λ, amanarile si orele noi din baza
 const SLOW_MS = 15_000;          // o etapa mai lunga apare in jurnal, ca o pauza sa aiba explicatie
 const TERMINAL = new Set(['FT', 'AET', 'PEN', 'CANC', 'ABD', 'AWD', 'WO']);
 
@@ -190,7 +191,7 @@ export function upcomingOf(rows, t, first) {
       kickoff_utc: d.kickoff_utc, lambda_total: d.lambda_total ?? null, minute: d.minute ?? null }));
 }
 
-export function createTransmitter({ query, fetchFixtures, getLive, getAction = () => null, getRecent = () => null, readPicks, readRiskLeagues, readCups = async () => [], readLambda = async () => null, priceOf = async () => ({ market: true, cents: null, failed: false }), onTop = () => {}, onMinute = () => {}, onPolymarket = async () => false, readSlugs = async () => null, readStatus = async () => new Map(), readLogos = async () => null, fetchFn = fetch, env = process.env, now = () => Date.now() }) {
+export function createTransmitter({ query, fetchFixtures, getLive, getAction = () => null, getRecent = () => null, readPicks, readRiskLeagues, readCups = async () => [], readLambda = async () => null, priceOf = async () => ({ market: true, cents: null, failed: false }), onTop = () => {}, onMinute = () => {}, onPolymarket = async () => false, readSlugs = async () => null, readStatus = async () => new Map(), readLogos = async () => null, readProgram = async () => null, fetchFn = fetch, env = process.env, now = () => Date.now() }) {
   // Siglele false de la API-Football („image not available”): id echipa -> sigla de la Polymarket, sau null = botul pune initialele.
   let logos = new Map(), logosAt = -Infinity;
   const withLogos = d => {
@@ -269,6 +270,8 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     let added = 0;
     for (const p of picks) {
       if (!p.fixture_id || !p.home || !p.away || isNaN(Date.parse(p.kickoff))) continue;
+      // Amanat cu mai mult de o saptamana si reprogramat: randul vechi nu mai e urmarit de nimeni si l-ar tine pe dinafara.
+      await query("DELETE FROM transmit_matches WHERE fixture_id=$1::bigint AND state='active' AND kickoff <= now() - interval '7 days'", [p.fixture_id]);
       const data = { ...fromPick(p), updated_at_utc: new Date(now()).toISOString() };
       // Ales din nou cat era in curs de scoatere: ramane.
       const r = await query(
@@ -299,7 +302,7 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
         if (!r.auto_added || r.attempted || started || isHeld(id)) continue;
         // λ de acum: din ponturi; un meci iesit din ponturi (λ mai mic, amanat) se judeca dupa λ din baza.
         const lambda = picks.get(id)?.lambda_total ?? await readLambda(id) ?? d.lambda_total;
-        if (!pontPasses({ lambda_total: lambda, league_id: d.competition?.id }, filter, kinds)) out.push(id);
+        if (d.status === 'postponed' || !pontPasses({ lambda_total: lambda, league_id: d.competition?.id }, filter, kinds)) out.push(id);
       }
       // Neinceput sau live, dar inca bun de jucat, ca in Toate.
       const open = p => { const m = live.get(Number(p.fixture_id)); return m ? nilNil(m) && !hasRed(m) && !(m.fixture.status.elapsed >= rules.minute && rules.minute != null) : Date.parse(p.kickoff) > t; };
@@ -629,16 +632,43 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     }
   }
 
+  // λ de acum si, cat programul nu vine prin /fixtures (GOAL API), amanarea si ora noua: o data pe minut, din baza.
+  // λ v2 e inghetat in baza la start, deci nu se misca in timpul meciului. Baza nu raspunde -> ramane ce era.
+  let programAt = -Infinity;
+  async function addProgram(rows) {
+    const open = rows.filter(r => !TERMINAL.has(r.data.status_short));
+    if (!open.length || now() - programAt < PROGRAM_MS) return;
+    const program = await readProgram(open.map(r => Number(r.fixture_id))).catch(e => { console.error('[transmit] program:', e.message); return null; });
+    if (!program) return;
+    programAt = now();
+    const live = new Set((getLive() || []).map(m => Number(m.fixture?.id)));
+    for (const r of open) {
+      const id = Number(r.fixture_id), d = r.data, x = program.get(id), next = { ...d };
+      if (!x) continue;
+      if (x.lambda > 0) next.lambda_total = x.lambda;
+      if (['scheduled', 'postponed'].includes(d.status) && !live.has(id) && ['NS', 'TBD', 'PST', 'CANC'].includes(x.status)) {
+        next.status_short = x.status; next.status = mapStatus(x.status);
+        const at = Date.parse(x.date);
+        if (at && at !== Date.parse(d.kickoff_utc)) next.kickoff_utc = new Date(at).toISOString();
+      }
+      if (hashOf(next) === hashOf(d)) continue;
+      next.updated_at_utc = new Date(Math.max(now(), Date.parse(d.updated_at_utc) || 0)).toISOString();
+      r.data = next;
+      await query('UPDATE transmit_matches SET data=$2, data_hash=$3, kickoff=$4 WHERE fixture_id=$1', [r.fixture_id, JSON.stringify(next), hashOf(next), next.kickoff_utc]);
+    }
+  }
+
   // Actualizeaza starea meciurilor: intai din fluxul live existent; ce lipseste de acolo
   // (final, amanare, meci ascuns din live) se verifica tintit prin /fixtures?ids=.
   async function refresh() {
-    const rows = (await query("SELECT fixture_id, data, checked_at, sent_hash, sent_at, bot, attempted FROM transmit_matches WHERE state='active' AND kickoff > now() - interval '7 days'")).rows;
+    const rows = (await query("SELECT fixture_id, data, checked_at, sent_hash, sent_at, bot, attempted FROM transmit_matches WHERE state='active' AND kickoff > now() - interval '7 days' OR state='active' AND data->>'status'='postponed'")).rows;
     tracked = new Map(rows.filter(r => !TERMINAL.has(r.data.status_short))
       .map(r => [Number(r.fixture_id), tracked.get(Number(r.fixture_id))]));
     listOk = true;
     for (const id of confirmed.keys()) if (!tracked.has(id)) confirmed.delete(id);
     await addSlugs(rows);
     await addLogos(rows);
+    await addProgram(rows);
     const live = new Map();
     for (const m of (getLive() || [])) if (m.fixture?.id) live.set(Number(m.fixture.id), m);
     const t = now(), found = new Map(), seen = new Map(), ask = [];   // seen: cand a fost vazuta starea
@@ -755,16 +785,25 @@ export function createTransmitter({ query, fetchFixtures, getLive, getAction = (
     for (let i = 0; i < rows.length; i += 50) {
       const batch = rows.slice(i, i + 50), ids = batch.map(r => r.fixture_id);
       await query('UPDATE transmit_matches SET attempted=TRUE WHERE fixture_id = ANY($1::bigint[])', ['{' + ids.join(',') + '}']);
-      try {
-        await call(cfg, 'POST', PATH, { schema_version: '1.0', generated_at_utc: new Date(now()).toISOString(), matches: batch.map(r => r.data) });
-        for (const r of batch) {
+      const post = list => call(cfg, 'POST', PATH, { schema_version: '1.0', generated_at_utc: new Date(now()).toISOString(), matches: list.map(r => r.data) });
+      const done = async list => {
+        for (const r of list) {
           const u = await query('UPDATE transmit_matches SET sent_hash=$2, sent_at=$3, attempts=0, next_try_at=NULL, last_error=NULL WHERE fixture_id=$1 RETURNING state, bot',
             [r.fixture_id, r.data_hash, at]);
           const id = Number(r.fixture_id);
           if (LIVE.has(r.data.status) && u.rows[0]?.state === 'active' && u.rows[0].bot !== false) confirmed.set(id, { data: r.data, hash: hashOf(r.data) });
           else confirmed.delete(id);
         }
-      } catch (e) { await fail(ids, e); }
+      };
+      try { await post(batch); await done(batch); }
+      catch (e) {
+        if (e.message !== 'HTTP 422' || batch.length < 2) { await fail(ids, e); continue; }
+        // Botul refuza tot grupul pentru un singur meci cu o valoare gresita: pleaca pe rand, ca celelalte sa nu ramana fara date.
+        for (const r of batch) {
+          try { await post([r]); await done([r]); }
+          catch (one) { console.error('[transmit] refuzat de bot:', r.fixture_id, one.message); await fail([r.fixture_id], one); }
+        }
+      }
     }
   }
 

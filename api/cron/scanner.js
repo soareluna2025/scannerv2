@@ -141,7 +141,7 @@ const LIVE_PRUNE_MS = 90_000;  // prune-by-absence: șterge din liveCache dacă 
 // la ieșire — NU mai ștergem liveCache pe motiv de îngheț (evită bucla delete/re-add).
 
 // Stare în memorie
-const liveCache         = {}; // { [fixtureId]: { home_goals, away_goals, status, minute, lineupsFetched } }
+const liveCache         = {}; // { [fixtureId]: { home_goals, away_goals, status, minute } }
 const prematchCache     = {}; // { [fixtureId]: { ts, composite } }
 const _lastBroadcastSnap = {}; // { [fixtureId]: snap string } — pentru delta updates
 
@@ -372,8 +372,10 @@ async function saveFormStats(m) {
   const hid    = m.teams?.home?.id;
   const aid    = m.teams?.away?.id;
   const lid    = m.league?.id;
-  const hg     = m.goals?.home ?? null;
-  const ag     = m.goals?.away ?? null;
+  // După prelungiri, istoricul ține scorul de la 90 de minute (λ v2 și procentele sunt pe 90); dacă nu îl știm, meciul nu se scrie.
+  const extra  = ['AET', 'PEN'].includes(m.fixture?.status?.short), full = extra ? m.score?.fulltime : m.goals;
+  const hg     = full?.home ?? null;
+  const ag     = full?.away ?? null;
   const dt     = m.fixture?.date || new Date().toISOString();
 
   if (!fid || !hid || !aid || hg === null || ag === null) return;
@@ -748,22 +750,14 @@ async function scanLive10s() {
       const prev     = liveCache[id];
 
       if (!prev) {
-        // Prima apariție — fetch lineups o singură dată
         liveCache[id] = {
           home_goals: currHome, away_goals: currAway,
-          status: sh, minute: currMin, lineupsFetched: true,
+          status: sh, minute: currMin,
           formData: matchFd[id] || {},
         };
-        fetchWithRetry(`/fixtures/lineups?fixture=${id}`)
-          .then(lineups => { if (liveCache[id]) liveCache[id].lineups = lineups; })
-          .catch(() => {});
       } else {
-        // Scorul s-a schimbat — fetch events imediat
         if (prev.home_goals !== currHome || prev.away_goals !== currAway) {
           log(`score change ${id}: ${currHome}-${currAway}`);
-          fetchWithRetry(`/fixtures/events?fixture=${id}`)
-            .then(events => { if (liveCache[id]) liveCache[id].events = events; })
-            .catch(() => {});
         }
         liveCache[id].home_goals = currHome;
         liveCache[id].away_goals = currAway;

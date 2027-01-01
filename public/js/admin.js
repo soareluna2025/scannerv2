@@ -127,10 +127,10 @@ var PAGES = {
   tabele: { nav: 'date', up: 'date', slow: 'Verific tabelele, durează câteva secunde…',
     load: function () { return api('/api/admin/table-freshness'); },
     view: function (d) {
-      var o = { ERR: 0, STALE: 1, EMPTY: 2, OK: 3 }, st = { OK: 'ok', STALE: 'warn', EMPTY: 'warn', ERR: 'error' };
-      return title('Prospețime', d.summary.ok + ' din ' + d.summary.total + ' la zi') + card(d.tables.slice().sort(function (a, b) { return o[a.status] - o[b.status]; }).map(function (t) {
+      var o = { ERR: 0, STALE: 1, EMPTY: 2, OK: 3, PAUSED: 4 }, st = { OK: 'ok', PAUSED: 'paused', STALE: 'warn', EMPTY: 'warn', ERR: 'error' };
+      return title('Prospețime', d.summary.ok + ' din ' + d.summary.total + ' la zi' + (d.summary.paused ? ', ' + d.summary.paused + ' în pauză' : '')) + card(d.tables.slice().sort(function (a, b) { return o[a.status] - o[b.status]; }).map(function (t) {
         var h = t.age_hours, l = t.max_hours;
-        return row({ t: t.table, d: st[t.status], s: (t.note || '') + (h == null ? '' : ' · acum ' + dur(h * 36e5)) + (t.rows_24h != null ? ' · ' + num(t.rows_24h) + ' în 24 h' : ''), e: t.status === 'STALE' ? 'trebuia scris în ' + (l < 48 ? l + ' ore' : l / 24 + ' zile') : t.detail, ec: 'w', v: { OK: 'La zi', STALE: 'Vechi', EMPTY: 'Gol', ERR: 'Eroare' }[t.status], vc: { STALE: 'w', EMPTY: 'w', ERR: 'e' }[t.status] });
+        return row({ t: t.table, d: st[t.status], s: (t.note || '') + (h == null ? '' : ' · acum ' + dur(h * 36e5)) + (t.rows_24h != null ? ' · ' + num(t.rows_24h) + ' în 24 h' : ''), e: t.status === 'STALE' ? 'trebuia scris în ' + (l < 48 ? l + ' ore' : l / 24 + ' zile') : t.detail, ec: 'w', v: { OK: 'La zi', STALE: 'Vechi', PAUSED: 'În pauză', EMPTY: 'Gol', ERR: 'Eroare' }[t.status], vc: { STALE: 'w', EMPTY: 'w', ERR: 'e' }[t.status] });
       }).join(''));
     } },
   marime: { nav: 'date', up: 'date', load: function () { return api('/api/admin/db-stats'); },

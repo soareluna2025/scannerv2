@@ -151,7 +151,7 @@ function loadDailyPicks(){
 }
 // Ponturile propriu-zise. Sub 2,75 se văd doar în Ponturi, la butonul „1,5” (Vlad, 01.01.2027).
 function _dpMain(p){return p.lambda_total>=2.75;}
-function _dpTickerList(){return _dpPolyOnly().filter(_dpMain);}   // 10.12.2026: TOATE ponturile cu Polymarket (fara plafon 2/liga), ordine cronologica
+function _dpTickerList(){var t=Date.now()-10*60e3;return _dpPolyOnly().filter(function(p){return _dpMain(p)&&!(_dpKo(p)<t);});}   // 10.12.2026: TOATE ponturile cu Polymarket (fara plafon 2/liga), ordine cronologica
 // Banda ține în pagină doar două bucăți de câte 6 ponturi; când prima a ieșit din ecran, se adaugă următoarea (25.12.2026).
 // Înainte erau toate, de două ori: la ~48 de ponturi banda ajungea la zeci de mii de pixeli și pe iPhone rămânea goală.
 var _dpT={k:'',c:[],i:0};

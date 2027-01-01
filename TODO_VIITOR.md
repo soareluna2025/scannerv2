@@ -38,7 +38,7 @@ Gata: G1 (provizoriu, calendarul gratuit), G2, G3 (disc 55%), M1 (netestat pe un
 - **MoviOdds, de urmărit:** planul gratuit are 5.000 de cereri pe lună, una pe minut pentru toate meciurile la un loc (circa 160 pe zi). De văzut în admin după câteva zile cu regula nouă.
 - **G3, tabelele mari: rămân așa (Vlad, 31.12.2026), e loc: 55%, 27 GB liberi; alertă la 85%.** Când trebuie loc, doar cu „da”-ul lui: (1) `odds` (1,9 GB): întâi se scot din cod citirea (`match.js`, `simulate.js`) și scrierea (`collect-finished.js`), altfel ecranul meciului cere cotele de la API; (2) `prematch_data` (2,7 GB), meciurile mai vechi de 90 de zile. `prediction_log`, `player_stats`, `live_stats` rămân.
 - **G2, rest:** ramurile vechi.
-- **De aflat, fără grabă (același audit):** `update-results` a rulat 79 de minute, o dată în 7 zile; 174 GB de fișiere temporare PostgreSQL în 43 de zile (pg_stat_statements e instalat); `https://192.248.183.230` nu răspunde de pe serverul botului (botul nu are nevoie de ea).
+- **De aflat, fără grabă (același audit):** `update-results` a rulat 79 de minute, o dată în 7 zile; 174 GB de fișiere temporare PostgreSQL în 43 de zile (pg_stat_statements e instalat); `https://IP_SERVER` nu răspunde de pe serverul botului (botul nu are nevoie de ea).
 - **Mici, pot aștepta:** bot B4–B12; AlohaScan S3, S6–S18; admin D2, D3; J1–J3 (cod mort, ramuri vechi, CLAUDE.md și README depășite). S17 (sezonul 2027 în `api/backfill.js`) înainte de primul backfill după reînnoirea API-Football.
 - **Interfață, neaprobate:** Alese (schița alese-val) și Pre-meci, varianta simplă.
 
@@ -169,3 +169,10 @@ orice atingere doar după decizie explicită. Rămase pe λ clasic (nu cartonaș
   - `full_audit.py --live` ia refuzul fără parolă drept problemă;
   - curățenie: cod PAPER nefolosit, limita veche de 60 de minute din `live_trading.py`, pozele din rădăcină, `README.md` și `docs/dashboard-api.md` depășite;
   - poza `aloha-api.png` a interfeței vechi lipsește din git.
+
+## 6. Din auditul AlohaScan din 01.01.2027 (P1–P15 reparate), rămase
+- Meciurile cu prelungiri salvate greșit ca FT înainte de reparație: de numărat și de corectat doar cu „da”-ul lui Vlad.
+- În Istoric, sus e λ v2, iar jos procente din λ clasic, fără notă (ține de trecerea calculelor interne pe λ v2).
+- Fără alertă: λ lipsă la multe meciuri, un job care n-a rulat niciodată, limita lunară MoviOdds.
+- Tabele scrise și necitite: adaptive_shadow_log, pre_match_snapshots, signal_observations, live_stats_backup, uefa_club_coefficients; cod mort: buildCardHtml, renderWR, toggleFavPMWithPick.
+- Adresa serverului a rămas în istoricul git, în `scripts/setup-https.sh` și `deploy.yml` (acolo e folosită).

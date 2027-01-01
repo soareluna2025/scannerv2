@@ -81,7 +81,9 @@ LEFT JOIN lambda_v2 v ON v.fixture_id=f.fixture_id
 LEFT JOIN leagues l ON l.league_id=f.league_id
 LEFT JOIN teams th ON th.team_id=f.home_team_id   -- pe ID: numele nu e unic (Arsenal, Inter)
 LEFT JOIN teams ta ON ta.team_id=f.away_team_id
-WHERE f.match_date >= NOW() AND f.match_date < NOW() + (%(hours)s || $$ hours $$)::interval
+-- Și cele începute de curând (un 0-0 live încă se poate alege); fără amânate, anulate sau terminate.
+WHERE f.match_date >= NOW() - INTERVAL '105 minutes' AND COALESCE(f.status_short, 'NS') NOT IN ('PST','CANC','ABD','AWD','WO','FT','AET','PEN')
+  AND f.match_date < NOW() + (%(hours)s || $$ hours $$)::interval
 ORDER BY f.match_date ASC
 """
 
@@ -356,8 +358,10 @@ def write_json(picks, out_path=DAILY_PICKS_JSON):
     } for p in picks]
     payload = {"generated_at": datetime.now(timezone.utc).isoformat(), "picks": picks_list}
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
-    with open(out_path, "w", encoding="utf-8") as f:
+    # Întâi alături, apoi redenumit: cine citește chiar atunci vede lista veche, nu una pe jumătate.
+    with open(out_path + ".tmp", "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False)
+    os.replace(out_path + ".tmp", out_path)
     print(f"Scris {len(picks_list)} ponturi în {out_path} (generated_at={payload['generated_at']}).")
 
 

@@ -165,6 +165,15 @@ test('finalul: apare o dată, rămâne pentru bot; „final” la minutul 30 nu 
   r.t += 10 * M; assert.equal(r.feed.live().length, 0);
   const b = r.feed.byIds([1])[0]; assert.equal(b.fixture.status.short, 'FT'); assert.equal(b._at, r.t);
 });
+test('ceasul lor înghețat la 70: finalul se crede după minutul afișat', async () => {
+  const r = rig([ours(1, 'Woking', 'Yeovil Town')]);
+  r.list = [rest('a', 'Woking', 'Yeovil', 1, 0, 70, T0 + 85 * M, 'SECOND_HALF')]; await r.at(T0 + 85 * M); await r.at(T0 + 85 * M + 2000);
+  const end = (t, h) => r.ws().msg({ type: 'match_update', data: push('a', h, 0, 70, t, { clock: { period: 'FINISHED', updatedAt: iso(t) } }) });
+  r.t = T0 + 90 * M; end(r.t, 1); assert.notEqual(r.feed.byIds([1])[0]?.fixture.status.short, 'FT');   // afișat 75: prea devreme
+  for (let t = T0 + 91 * M; t <= T0 + 109 * M; t += 2 * M) { r.t = t; r.ws().msg({ type: 'match_update', data: push('a', 1, 0, 70, t, { clock: { minute: '70', elapsed: 70, period: 'SECOND_HALF', updatedAt: iso(t) } }) }); }
+  assert.equal(r.feed.live()[0].fixture.status.elapsed, 90);
+  r.t = T0 + 110 * M; end(r.t, 2); assert.deepEqual([r.feed.byIds([1])[0].fixture.status.short, r.feed.byIds([1])[0].goals.home], ['FT', 2]);
+});
 test('meci dispărut din listă: întrebat direct, finalul nu se pierde', async () => {
   const r = rig([ours(1, 'Woking', 'Yeovil Town')], { slots: 25 });
   r.list = [rest('a', 'Woking', 'Yeovil', 2, 0, 90, T0 + 107 * M, 'SECOND_HALF')]; await r.at(T0 + 107 * M);

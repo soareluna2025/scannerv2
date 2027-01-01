@@ -3,6 +3,10 @@
 // Folosit de GET /api/admin/table-freshness (panoul Admin, secțiunea „Tabele").
 // Identificatorii vin DOAR din lista de mai jos (nu din input) → fără risc de injecție.
 import pool from '../db.js';
+import { apiOff } from './api-switch.js';
+
+// Se umplu doar din API-Football: cât e oprit din admin sau merge GOAL API, e normal să stea pe loc.
+const FROM_API = new Set(['live_stats', 'odds', 'standings', 'player_stats', 'injuries', 'teams_stats', 'top_scorers', 'api_markers', 'prematch_data', 'prematch_enrichment_log', 'leagues', 'referee_stats']);
 
 // [tabel, coloană-timp, prag maxim (ore), notă]
 export const FRESHNESS_TABLES = [
@@ -36,7 +40,7 @@ const IDENT = /^[a-z_][a-z0-9_]*$/;
 const TIMEOUT_MS = 8000;   // per tabel; tabelele mari pot fi lente (seq scan)
 
 export async function checkTableFreshness() {
-  const client = await pool.connect();
+  const stopped = await apiOff(), client = await pool.connect();
   const out = [];
   try {
     await client.query(`SET statement_timeout = ${TIMEOUT_MS}`);
@@ -54,7 +58,7 @@ export async function checkTableFreshness() {
         if (!x.has_rows || x.age_h === null) { row.status = 'EMPTY'; }
         else {
           row.age_hours = Number(x.age_h);
-          row.status = row.age_hours > maxH ? 'STALE' : 'OK';
+          row.status = row.age_hours <= maxH ? 'OK' : stopped && FROM_API.has(tbl) ? 'PAUSED' : 'STALE';
         }
       } catch (e) {
         row.status = 'ERR';
@@ -71,5 +75,5 @@ export async function checkTableFreshness() {
     client.release();
   }
   const count = (s) => out.filter(r => r.status === s).length;
-  return { summary: { ok: count('OK'), stale: count('STALE'), empty: count('EMPTY'), err: count('ERR'), total: out.length }, tables: out };
+  return { summary: { ok: count('OK'), stale: count('STALE'), empty: count('EMPTY'), err: count('ERR'), paused: count('PAUSED'), total: out.length }, tables: out };
 }

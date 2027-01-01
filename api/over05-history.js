@@ -4,8 +4,9 @@ import { query } from './db.js';
 //   bands   = pe trepte de λ v2 (inghetat la start): total meciuri terminate + cate s-au terminat 0-0
 //   top     = totalul pentru λ >= min, pragul ales de Vlad in Ponturi (transmit_settings.min_lambda)
 //   minutes = λ >= min: din meciurile inca 0-0 dupa minutul k, in cate a mai cazut gol
-// La minute: un meci terminat 0-0 intra mereu (n-are nevoie de evenimente); unul cu goluri, dar fara minutul primului gol, se sare
-// (altfel ar parea 0-0 pana la final).
+// La minute: un meci terminat 0-0 intra mereu (n-are nevoie de evenimente). Unul cu goluri, dar fara minutul primului gol (cat merge GOAL API),
+// nu poate arata scorul la minut, dar nici nu se ignora: altfel 0-0-urile ar fi prea multe. De aceea fiecare meci cu minute cantareste
+// (toate meciurile cu atatea goluri) / (cele cu minute si atatea goluri), ca in utils/live-history.js.
 const MINUTES = [15, 20, 25, 30, 35, 40, 45, 60];
 const TTL = 10 * 60 * 1000;
 let cache = null, cacheTs = 0, running = null;
@@ -26,9 +27,11 @@ export const MINUTES_SQL = `
       JOIN LATERAL (
         SELECT min(x.elapsed) FILTER (WHERE x.type = 'Goal' AND COALESCE(x.detail, '') NOT ILIKE '%miss%') AS f
           FROM match_events x WHERE x.fixture_id = b.fixture_id) e ON true
-     WHERE b.l >= $2::numeric AND (b.g = 0 OR e.f IS NOT NULL))
-  SELECT k AS minute, count(*)::int AS n, count(*) FILTER (WHERE g > 0)::int AS goal
-    FROM t CROSS JOIN unnest($1::int[]) AS k
+     WHERE b.l >= $2::numeric),
+  w AS (
+    SELECT g, f, CASE WHEN g = 0 THEN 1 ELSE count(*) OVER (PARTITION BY LEAST(g, 4))::numeric / NULLIF(count(f) OVER (PARTITION BY LEAST(g, 4)), 0) END AS w FROM t)
+  SELECT k AS minute, round(sum(w))::int AS n, COALESCE(round(sum(w) FILTER (WHERE g > 0)), 0)::int AS goal
+    FROM w CROSS JOIN unnest($1::int[]) AS k
    WHERE g = 0 OR f > k GROUP BY k ORDER BY k`;
 
 // Treptele: 2 | 2,5 | pragul | inca una deasupra, ca pragul sa cada mereu pe o margine.

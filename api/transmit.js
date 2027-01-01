@@ -30,6 +30,10 @@ const transmitter = createTransmitter({
   // FT din istoric are intaietate: in fixtures meciul poate ramane NS dupa final
   readStatus: async ids => new Map((await query(`SELECT f.fixture_id, CASE WHEN EXISTS (SELECT 1 FROM fixtures_history h WHERE h.fixture_id=f.fixture_id AND h.status_short='FT') THEN 'FT' ELSE f.status_short END AS s
     FROM fixtures f WHERE f.fixture_id = ANY($1::bigint[])`, ['{' + ids.join(',') + '}'])).rows.map(r => [Number(r.fixture_id), r.s])),
+  // λ v2 de acum; starea si ora doar cat merge GOAL API (altfel vin direct din /fixtures, mai proaspete decat baza)
+  readProgram: async ids => new Map((await query(`SELECT f.fixture_id, f.status_short, f.match_date, v.lambda_home + v.lambda_away AS lam
+    FROM fixtures f LEFT JOIN lambda_v2 v ON v.fixture_id=f.fixture_id WHERE f.fixture_id = ANY($1::bigint[])`, ['{' + ids.join(',') + '}'])).rows
+    .map(r => [Number(r.fixture_id), { lambda: Number(r.lam) > 0 ? Math.round(Number(r.lam) * 100) / 100 : null, ...(goalOnNow() ? { status: r.status_short, date: r.match_date } : {}) }])),
   readLogos: async () => new Map((await query('SELECT team_id, logo FROM team_logo_check WHERE fake')).rows.map(r => [Number(r.team_id), r.logo || null])),
   // fluxul live existent (cron/scanner.js); daca s-a oprit, verificam direct prin /fixtures
   getLive: () => (Date.now() - (global.lastLiveData?.ts || 0) < 30_000 ? global.lastLiveData.matches || [] : []),

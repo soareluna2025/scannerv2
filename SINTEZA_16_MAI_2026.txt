@@ -209,7 +209,7 @@ BLOCKER — fără acestea deploy-ul nu merge:
          Valoare: postgresql://alohascan:***@localhost:5432/elefant
 
   [ ] 2. Verifică că serviciul systemd există pe VPS:
-         ssh root@192.248.183.230
+         ssh root@IP_SERVER
          systemctl status alohascan
          Dacă nu există, creează /etc/systemd/system/alohascan.service:
 
@@ -265,7 +265,7 @@ OPȚIONAL — curățare și îmbunătățiri:
 
   [ ] 10. Testează deploy-ul complet:
           git push origin main → verifică GitHub Actions → verifică VPS
-          curl http://192.248.183.230/api/health-check
+          curl http://IP_SERVER/api/health-check
 
   [ ] 11. Activează cron-urile pe VPS (dacă nu sunt deja setate):
           crontab -l  → verifică că există cele 4 job-uri:

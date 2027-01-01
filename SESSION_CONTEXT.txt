@@ -29,7 +29,7 @@ Stack ACTUAL:
   Notificări: Telegram Bot API — telegram.js (structură prezentă, integrare parțial)
 
 VPS:
-  IP:           192.248.183.230
+  IP:           IP_SERVER
   User:         root
   Folder app:   /root/scannerv2
   DB connstr:   postgresql://alohascan:***@localhost:5432/elefant
@@ -47,7 +47,7 @@ GitHub Token:   [setat în mediul de execuție — nu se commitează]
 Git config:     git config --global url."https://<TOKEN>@github.com/".insteadOf "https://github.com/"
 
 GitHub Secrets (setate în repo, injectate la deploy):
-  VPS_IP              → 192.248.183.230
+  VPS_IP              → IP_SERVER
   VPS_PASSWORD        → parola SSH root VPS
   API_FOOTBALL_KEY    → cheia API-Football v3
   POSTGRES_URL        → postgresql://alohascan:***@localhost:5432/elefant
@@ -765,8 +765,8 @@ PAS 4 — GitHub Actions se declanșează automat:
   SSH → git reset --hard origin/main → npm install → systemctl restart alohascan → health check
 
 PAS 5 — Verificare:
-  curl http://192.248.183.230:3000/health
-  curl http://192.248.183.230:3000/api/health-check
+  curl http://IP_SERVER:3000/health
+  curl http://IP_SERVER:3000/api/health-check
 
 Logs VPS:
   journalctl -u alohascan -n 50 -f
@@ -2535,9 +2535,9 @@ ATENȚIE: Nu committa niciodată chei, token-uri, sau .env în repo!
 
 METODĂ: audit rulat din sandbox cloud izolat (Claude Code web), NU de pe VPS.
   PASUL 1 (server VPS) și PASUL 4 (DB directă) — IMPOSIBIL de executat:
-    - fără acces SSH la 192.248.183.230 (parola e doar în GitHub Secrets)
+    - fără acces SSH la IP_SERVER (parola e doar în GitHub Secrets)
     - PostgreSQL ascultă pe localhost:5432 al VPS — inaccesibil din afară
-    - curl http://192.248.183.230:3000/health → connection timed out (15s)
+    - curl http://IP_SERVER:3000/health → connection timed out (15s)
   Auditat efectiv: cod sursă complet (PASUL 3) + git/config (PASUL 2) + schema SQL.
 
 STARE SERVER (dedus din cod/config, NU verificat live):
@@ -2648,7 +2648,7 @@ NEXT STEPS (prioritizat):
   Commit: (acest commit)
 
   PENTRU RULAT AUDITUL PE VPS:
-    ssh root@192.248.183.230
+    ssh root@IP_SERVER
     bash /root/scannerv2/scripts/db-audit.sh | tee /tmp/audit-$(date +%Y%m%d).txt
 
 [23.05.2026 ~07:00-08:00] - AUDIT COMPLET VPS + DB LIVE VIA SSH (Termius)
@@ -2949,7 +2949,7 @@ NEXT STEPS (prioritizat):
     Path-ul /poze-app/cloud-lock.png e servit static din root (server.js
     serveste tot ce e in radacina repo). Pe VPS dupa deploy ajunge la
     /root/scannerv2/poze-app/cloud-lock.png si e accesibil prin URL la
-    http://192.248.183.230:3000/poze-app/cloud-lock.png.
+    http://IP_SERVER:3000/poze-app/cloud-lock.png.
   NOTA LIMITARI:
     Utilizatorul a cerut initial "Run on VPS: mkdir + mv" — am explicat
     ca sandbox-ul cloud nu are SSH la VPS si ca operatiile pe VPS nu
@@ -3236,7 +3236,7 @@ NEXT STEPS (prioritizat):
        si pe ID nu exista risc actual (whitelist e two-pronged).
   RESTART PM2:
     NU s-a executat — doua motive:
-      a) Sandbox-ul Claude Code n-are SSH la VPS (192.248.183.230);
+      a) Sandbox-ul Claude Code n-are SSH la VPS (IP_SERVER);
          restartul ar trebui rulat manual de utilizator sau via deploy.yml.
       b) App-ul NU foloseste PM2 — process manager-ul oficial e systemctl
          (alohascan.service), conform CLAUDE.md sec.2 si deploy.yml care
@@ -3598,7 +3598,7 @@ NEXT STEPS (prioritizat):
       Workflow executa SSH → VPS: git fetch + reset --hard origin/main +
         npm install + restart systemctl alohascan + curl /health
       ⚠️ VERIFICARE LIVE NU A FOST POSIBILA din container ephemeral:
-        - Egress HTTP restrictionat (curl http://192.248.183.230:3000/health
+        - Egress HTTP restrictionat (curl http://IP_SERVER:3000/health
           → connection timeout; chiar si github.com → 403)
         - MCP github tools NU includ workflow_runs API (doar get_commit,
           list_commits, get_file_contents — fara CI status)
@@ -3606,7 +3606,7 @@ NEXT STEPS (prioritizat):
       Status deploy: PRESUPUS reusit (push a declansat workflow; workflow
         e idempotent, are restart systemd + verificare /health).
   Pentru utilizator: rulati manual una din urmatoarele pentru confirmare:
-    1) Browser: http://192.248.183.230:3000/health (sau domeniul propriu)
+    1) Browser: http://IP_SERVER:3000/health (sau domeniul propriu)
     2) GitHub: https://github.com/soareluna2025/scannerv2/actions
        — verificati ultimul run "Deploy AlohaScan to VPS" = green
     3) SSH la VPS: systemctl status alohascan + git -C /root/scannerv2 log -1
@@ -8041,3 +8041,5 @@ NU implementa fără parcurgerea pașilor de mai sus.
 [01.01 02:40] - PONTURI: λ 3,3 scos, λ 1,5 pus primul (cerut de Vlad). 1,5 arata toate meciurile, cu cupe si risc 0-0, doar pe ecran: filtrul salvat, dupa care lucreaza Automat, nu se schimba. daily_picks.json porneste de la 1.5; banda de sus si numaratoarea din admin raman de la 2.75. Test: scripts/test-lambda-vedere.mjs
 
 [01.01 07:10] - ALESE: textul pentru un singur meci spune regula noua a botului (asteapta cel mult 60 s, apoi il ia doar cu minimum 3 puncte in ultimele 10 minute). Doar text, pe ramura claude/text-meci-singur, NEinstalat. | Commit: vezi git log
+
+[01.01 08:10] - REPARATII DUPA AUDIT (P1-P15), pe ramura claude/reparatii-audit, NEinstalat. P1: cand seamana o singura echipa, legatura Polymarket cere aceeasi liga (utils/polymarket-match.js), invatata din legaturile sigure. P2/P4: Alese ia din baza, o data pe minut, λ v2 si (cat merge GOAL) amanarea si ora noua. P3: telefonul cere λ din nou la 10 minute. P5: minutele 0-0 cantarite ca in live-history. P6: AET/PEN intra in istoric doar cu scorul de la 90. P7: la HTTP 422 meciurile pleaca pe rand. P8/P9/P13: daily_picks tine meciurile incepute de cel mult 105 minute, fara amanate, si se scrie atomic. P10: finalul GOAL se judeca dupa minutul afisat. P11: doua cereri API nefolosite scoase. P12: tabele "in pauza". P14/P15: texte, IP scos din documente. | Commit: vezi git log

@@ -87,7 +87,7 @@ export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now
     const old = g.st;
     if (old?.period === 'FINISHED') return;
     if (old && (st.clockAt < old.clockAt)) return;                        // citire mai veche decât ce avem
-    if (st.period === 'FINISHED' && !((old?.elapsed ?? st.elapsed) >= 85)) return;   // „final” trimis din greșeală în timpul meciului
+    if (st.period === 'FINISHED' && !((old ? minuteOf(g).elapsed : st.elapsed) >= 85)) return;   // minutul afișat, nu ceasul înghețat; „final” trimis din greșeală în timpul meciului
     if (Number.isNaN(st.clockAt) && old) st.clockAt = old.clockAt;
     for (const k of ['cards', 'goals', 'stats']) if (!st[k] || (k === 'stats' && !st[k].length)) st[k] = old?.[k] ?? null;   // lista nu le are: rămân cele de pe canal
     if (x.statistics?.length) g.statsAt = now();
@@ -214,7 +214,7 @@ export function createGoalFeed({ key, loadFixtures, Socket, fetchFn = fetch, now
     } catch (e) { if (error !== e.message) log('GOAL: ' + e.message); error = e.message; }
     finally { busy = false; }
     // Finalul anunțat de Polymarket închide meciul, dacă și la GOAL e pe sfârșite.
-    for (const g of games.values()) if (playing(g) && g.st.elapsed >= 85 && poly?.get(g.f._pm?.slug)?.ended) { g.after = g.st.period; g.st = { ...g.st, period: 'FINISHED' }; g.finalAt = g.at = now(); }
+    for (const g of games.values()) if (playing(g) && minuteOf(g).elapsed >= 85 && poly?.get(g.f._pm?.slug)?.ended) { g.after = g.st.period; g.st = { ...g.st, period: 'FINISHED' }; g.finalAt = g.at = now(); }
     poly?.work(ours.filter(f => f._pm?.slug && now() >= Date.parse(f.fixture.date) && !games.get(f.fixture.id)?.finalAt).map(f => f._pm)).catch(() => {});
     channel();
   }

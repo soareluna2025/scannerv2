@@ -32,8 +32,8 @@ export const TESTS = {
   },
   'Tabele': async () => {
     const { tables, summary } = await checkTableFreshness();
-    const l = tables.filter(t => t.status !== 'OK').map(t => t.table);
-    return l.length ? warn(`${summary.ok} din ${summary.total} la zi · de verificat: ${names(l)}`) : ok(`toate cele ${summary.total} sunt la zi`);
+    const p = summary.paused, l = tables.filter(t => !['OK', 'PAUSED'].includes(t.status)).map(t => t.table);
+    return l.length ? warn(`${summary.ok} din ${summary.total} la zi · de verificat: ${names(l)}`) : ok(p ? `${summary.ok} la zi, ${p} în pauză` : `toate cele ${summary.total} sunt la zi`);
   },
   'Joburi': async () => {
     const l = await cronHealth(), e = l.filter(j => j.state === 'error').map(j => j.name), w = l.filter(j => ['late', 'never', 'warn'].includes(j.state)).map(j => j.name), p = l.filter(j => j.state === 'paused').length;

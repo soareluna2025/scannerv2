@@ -13,7 +13,7 @@
 ----------------------------------------------------------------
 2. CONFIGURARE VPS
 ----------------------------------------------------------------
-- VPS Vultr: IP 192.248.183.230, Ubuntu 22.04, user root
+- VPS Vultr: IP IP_SERVER, Ubuntu 22.04, user root
 - Hostname: Aloha
 - Node.js 20.20.2 instalat via snap (repo Ubuntu avea v12 vechi)
 - npm 10.8.2
@@ -89,7 +89,7 @@ SOLUTIE:  GitHub Secrets - scrise automat la fiecare deploy
      |
   GitHub Actions se activeaza automat
      |
-  SSH pe VPS (192.248.183.230) cu parola din Secrets
+  SSH pe VPS (IP_SERVER) cu parola din Secrets
      |
   git pull + npm install
      |
@@ -105,7 +105,7 @@ SOLUTIE:  GitHub Secrets - scrise automat la fiecare deploy
 8. STATUS CURENT (15 Mai 2026, ora 19:53)
 ----------------------------------------------------------------
 
-Aplicatie live: http://192.248.183.230
+Aplicatie live: http://IP_SERVER
 
 Health Check: 9 PASS, 9 warnings
 
@@ -135,7 +135,7 @@ WARNINGS (temporare - se populeaza automat de cron-uri in <1 ora):
 9. INFORMATII IMPORTANTE DE RETINUT
 ----------------------------------------------------------------
 
-  VPS IP:           192.248.183.230
+  VPS IP:           IP_SERVER
   VPS User:         root
   Repo GitHub:      github.com/soareluna2025/scannerv2
   Branch principal: main

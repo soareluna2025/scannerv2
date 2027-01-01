@@ -13,7 +13,7 @@ test.after(() => pg?.end());
 function fakeDb() {
   const m = new Map(), skipped = new Set(), set = { auto: false, min_lambda: 2.9, no_cups: false, no_risk: false };
   const ids = p => p.slice(1, -1).split(',').map(Number), rows = list => ({ rows: structuredClone(list) }), all = () => [...m.values()];
-  return async (sql, p = []) => {
+  const run = async (sql, p = []) => {
     if (/^(CREATE|ALTER)/.test(sql)) return rows([]);
     if (/^SELECT auto FROM/.test(sql) || /^SELECT min_lambda/.test(sql)) return rows([set]);
     if (/INTO transmit_settings \(id, auto\)/.test(sql)) { set.auto = p[0]; return rows([]); }
@@ -41,6 +41,8 @@ function fakeDb() {
     if (/^SELECT data FROM transmit_matches/.test(sql)) return rows(m.has(p[0]) ? [m.get(p[0])] : []);
     return rows([]);
   };
+  run.touch = (id, x) => Object.assign(m.get(id).data, x);
+  return run;
 }
 
 async function rig() {
@@ -62,6 +64,7 @@ async function rig() {
   s.filter = (min, noCups = false, noRisk = false) => s.quiet(async () => (await s.tr.setFilter({ min, noCups, noRisk })).moved);
   // Alese: "12a" = adaugat automat, "12" = ales de Vlad
   s.chosen = async () => (await s.tr.list()).filter(m => m.sync !== 'removing').sort((a, b) => a.fixture_id - b.fixture_id).map(m => m.fixture_id + (m.auto ? 'a' : ''));
+  s.touch = (id, x) => query.touch(id, x);
   s.start(); await s.tr.getAuto();
   return s;
 }
@@ -157,4 +160,12 @@ test('ecranul si serverul au acelasi filtru si spun clar ce se intampla', () => 
   assert.match(page, /function passes\(p\)\{return pontPasses\(/); assert.match(core, /pontPasses\(p, filter, kinds\)/);
   assert.match(html, /src="\/js\/filtru-ponturi\.js"><\/script>\s*<script src="\/js\/app-state\.js"/);
   assert.match(page, /intră singure în Alese și pot fi cumpărate de bot/); assert.match(page, /m\.auto\?'Ales automat':'Ales ✓'/); assert.match(page, /au intrat '\+j\.moved\.added\+', au ieșit '\+j\.moved\.removed/);
+});
+
+test('amanat: ce a intrat singur iese, ce a ales Vlad ramane', async () => {
+  if (pg) return;
+  const s = await rig(); s.picks = [s.pick(1), s.pick(2)]; await s.auto(true); await s.tr.add([s.pick(2)]);
+  assert.deepEqual(await s.chosen(), ['1a', '2']);
+  for (const id of [1, 2]) s.touch(id, { status: 'postponed', status_short: 'PST' });
+  s.picks = []; s.lambda = { 1: 3.1, 2: 3.1 }; await s.turn(); assert.deepEqual(await s.chosen(), ['2']);
 });

@@ -3,7 +3,7 @@
 ## Dashboard
 
 ```
-http://192.248.183.230:3000/admin
+http://IP_SERVER:3000/admin
 ```
 
 Introdu API key în câmpul din header și apasă **Conectare**.
@@ -32,20 +32,20 @@ Toate necesită header: `X-Api-Key: <ADMIN_API_KEY din .env>`
 
 ```bash
 # Status sistem
-curl -H "X-Api-Key: YOUR_KEY" http://192.248.183.230:3000/api/admin/status
+curl -H "X-Api-Key: YOUR_KEY" http://IP_SERVER:3000/api/admin/status
 
 # DB stats
-curl -H "X-Api-Key: YOUR_KEY" http://192.248.183.230:3000/api/admin/db-stats
+curl -H "X-Api-Key: YOUR_KEY" http://IP_SERVER:3000/api/admin/db-stats
 
 # API usage
-curl -H "X-Api-Key: YOUR_KEY" http://192.248.183.230:3000/api/admin/api-usage
+curl -H "X-Api-Key: YOUR_KEY" http://IP_SERVER:3000/api/admin/api-usage
 
 # Trigger cron manual
 curl -X POST \
      -H "X-Api-Key: YOUR_KEY" \
      -H "Content-Type: application/json" \
      -d '{"job":"league-stats"}' \
-     http://192.248.183.230:3000/api/admin/trigger-cron
+     http://IP_SERVER:3000/api/admin/trigger-cron
 
 # Joburi disponibile pentru trigger:
 # league-stats, referee-stats, collect-daily,

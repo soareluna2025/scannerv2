@@ -2972,7 +2972,7 @@ function _preLamTick(){
   var ms=(typeof ST!=='undefined'&&ST&&ST.ms)||[],ids=[],now=Date.now();
   var seen={};
   function _add(f){
-    if(!f||seen[f]||window._preLamV2[f])return;   // deja avem λ v2
+    if(!f||seen[f]||window._preLamV2[f]&&now-(_preLamTried[f]||0)<10*60e3)return;   // avem λ v2: se cere din nou la 10 min (se recalculeaza pana la start)
     seen[f]=1;
     if(_preLamTried[f]&&now-_preLamTried[f]<5*60e3)return;   // fara λ v2: reincercam la 5 min
     _preLamTried[f]=now;ids.push(f);
@@ -2986,9 +2986,10 @@ function _preLamTick(){
     if(!d||!d.ok)return;
     if(d.lam)Object.keys(d.lam).forEach(function(k){window._preLam[k]=d.lam[k];});
     if(d.lc)Object.keys(d.lc).forEach(function(k){window._preLamC[k]=d.lc[k];});
-    if(d.v2)Object.keys(d.v2).forEach(function(k){window._preLamV2[k]=d.v2[k];});
+    var nou={};   // doar ce s-a schimbat: lista nu se redeseneaza degeaba
+    if(d.v2)Object.keys(d.v2).forEach(function(k){if(String(window._preLamV2[k])!==String(d.v2[k]))nou[k]=1;window._preLamV2[k]=d.v2[k];});
     _preLamPaint();_lamV2Paint();
-    if(d.v2&&ST.ms.some(function(m){return m.fixture&&d.v2[m.fixture.id];}))renderMatches();   // „Încă un gol” de pe cartonașele live
+    if(ST.ms.some(function(m){return m.fixture&&nou[m.fixture.id];}))renderMatches();   // „Încă un gol” de pe cartonașele live
   }).catch(function(){});
 }
 setInterval(_preLamTick,3000);

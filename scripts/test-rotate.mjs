@@ -132,7 +132,7 @@ test('un singur meci trece regulile: botul asteapta al doilea', async () => {
   s.auto = false; s.rows[1].bot = false; s.rows[2].bot = false; await s.turn(); assert.deepEqual(await alone(), [1]);   // Manual: conteaza doar ce ai trimis
   s.goals[1] = 1; await s.turn(); assert.deepEqual(await alone(), []);
   const ui = readFileSync('public/js/transmit.js', 'utf8');
-  assert.match(ui, /botul așteaptă al doilea meci/); assert.match(ui, /AUTO\?'așteaptă startul':'îl trimiți tu când e live'/);
+  assert.match(ui, /botul așteaptă cel mult 60 de secunde altul/); assert.match(ui, /AUTO\?'așteaptă startul':'îl trimiți tu când e live'/);
 });
 test('clasamentul: puncte in ultimele 10 minute, apoi meciul mai nou, apoi λ; fara 10 minute de date nu intra', async () => {
   const s = rig(['Arsenal', 'Burnley', 'Cardiff', 'Derby', 'Everton']);

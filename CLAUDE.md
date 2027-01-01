@@ -141,8 +141,8 @@ propriul shell nu sunt afectate de regulă.
 - **DB:** PostgreSQL local pe VPS (`db: elefant`, `user: alohascan`). **NU Supabase** —
   ignoră orice referință veche.
 - **Process manager:** PM2 (`ecosystem.config.cjs`, max_memory 1200M)
-- **Deploy:** `git push origin main` → GitHub Actions (`deploy.yml`) → SSH pe VPS →
-  `git reset --hard origin/main` + `npm install` + `pm2 restart alohascan`
+- **Deploy:** `git push origin main` → serverul vede singur schimbarea în cel mult un minut (`scripts/auto-deploy.sh`): teste →
+  `git reset --hard origin/main` + `npm install` + `pm2 restart alohascan`. `deploy.yml` = doar manual
 - **API date:** API-Football v3 (api-sports.io)  ·  **AI:** Claude API (`api/agent.js`)  ·
   **Notificări:** Telegram Bot API (`api/telegram.js`)
 

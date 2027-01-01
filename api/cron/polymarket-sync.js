@@ -1,45 +1,10 @@
 import pool from '../db.js';
 import { dropClosedLinks } from '../utils/polymarket-stale.js';
 import { sim } from '../utils/team-match.js';
+import { learnLeagues, matchAll } from '../utils/polymarket-match.js';
 import { createLogoFix } from '../utils/logo-fix.js';
 import { ALLOWED_LEAGUE_IDS } from '../leagues.js';
 const GAMMA = 'https://gamma-api.polymarket.com';
-const STRONG_MS = 3 * 3600 * 1000;   // fereastra pentru potrivire sigura
-const WEAK_MS = 1 * 3600 * 1000;     // ora aproape exacta pentru potrivire "slaba"
-// ---- MATCHER (pur, testat separat) ----
-// events: [{slug,title,home,away,t}], fx: [{fixture_id,home_team_name,away_team_name,t}]
-function matchAll(events, fx) {
-  const cands = [], unmatched = [], ambiguous = [];
-  for (const e of events) {
-    const list = [];
-    for (const f of fx) {
-      const d = Math.abs(f.t - e.t);
-      if (d > STRONG_MS) continue;
-      const n1 = [sim(e.home, f.home_team_name), sim(e.away, f.away_team_name)];
-      const n2 = [sim(e.home, f.away_team_name), sim(e.away, f.home_team_name)];
-      const s = (n1[0] + n1[1]) >= (n2[0] + n2[1]) ? n1 : n2;
-      const total = s[0] + s[1], mn = Math.min(s[0], s[1]);
-      let kind = null;
-      if (mn >= 0.8) kind = 'sigur';
-      else if (d <= 600000 && Math.max(s[0], s[1]) >= 0.85) kind = "ora"; else if (d <= WEAK_MS && total >= 1.3 && mn >= 0.4 && Math.max(s[0], s[1]) >= 0.85) kind = 'slab';
-      list.push({ e, f, total, mn, d, kind, score: total - 0.05 * (d / 3600000) });
-    }
-    list.sort((x, y) => y.score - x.score);
-    const best = list[0];
-    if (!best || !best.kind) { unmatched.push({ e, best }); continue; }
-    const second = list.find(x => x.f.fixture_id !== best.f.fixture_id);
-    if (best.kind === 'slab' && second && second.total >= best.total - 0.2) { ambiguous.push({ e, best, second }); continue; }
-    cands.push(best);
-  }
-  cands.sort((x, y) => y.score - x.score);
-  const usedF = new Set(), usedE = new Set(), out = [];
-  for (const c of cands) {
-    if (usedF.has(c.f.fixture_id) || usedE.has(c.e.slug)) { unmatched.push({ e: c.e, best: c }); continue; }
-    usedF.add(c.f.fixture_id); usedE.add(c.e.slug); out.push(c);
-  }
-  return { links: out, unmatched, ambiguous };
-}
-// ---- END MATCHER ----
 async function getJson(url) {   // 15 s, apoi încă o încercare; înainte, un răspuns care nu venea ținea jobul pe loc
   for (let last = false; ; last = true) {
     try {
@@ -57,7 +22,7 @@ const sports = await getJson(GAMMA + '/sports');
 const series = [...new Set(sports.filter(x => String(x.tags || '').split(',').includes('100350')).map(x => x.series).filter(Boolean))];
 console.log(new Date().toISOString(), 'ligi fotbal Polymarket:', series.length);
 const fx = (await pool.query(
-  "SELECT fixture_id, home_team_name, away_team_name, match_date FROM fixtures WHERE match_date >= now() - interval '4 hours' AND match_date < now() + interval '11 days'"
+  "SELECT fixture_id, home_team_name, away_team_name, league_id, match_date FROM fixtures WHERE match_date >= now() - interval '4 hours' AND match_date < now() + interval '11 days'"
 )).rows.map(f => ({ ...f, t: new Date(f.match_date).getTime() }));
 console.log('fixtures AlohaScan in fereastra:', fx.length);
 const events = [], seen = new Set(), skipped = [];
@@ -95,8 +60,11 @@ try {
 } catch (err) { console.log('tag Soccer eroare:', err.message); }
 console.log('evenimente principale Polymarket:', events.length, '(via serii', viaSeries, '| in plus via tag Soccer', viaTag + ')');
 for (const x of skipped.slice(0, 10)) console.log('SLUG-ATIPIC (acceptat)', x);
-const { links, unmatched, ambiguous } = matchAll(events, fx);
 try { await pool.query('ALTER TABLE polymarket_links ADD COLUMN IF NOT EXISTS kind text, ADD COLUMN IF NOT EXISTS score numeric(4,2)'); } catch (e) { console.log('alter:', e.message); }
+// Ligile Polymarket, invatate din legaturile sigure; fara raspuns din baza raman cele din lista de acum.
+const known = (await pool.query("SELECT split_part(l.slug, '-', 1) AS prefix, f.league_id, count(*)::int AS n FROM polymarket_links l JOIN fixtures f USING (fixture_id) WHERE l.kind = 'sigur' GROUP BY 1, 2")
+  .catch(e => { console.log('ligi:', e.message); return { rows: [] }; })).rows;
+const { links, unmatched, ambiguous, refused, unsure } = matchAll(events, fx, learnLeagues(events, fx, known));
 let slabe = 0;
 for (const c of links) {
   await pool.query(
@@ -105,6 +73,12 @@ for (const c of links) {
   );
   if (c.kind === 'slab') { slabe++; console.log('SLAB', c.f.fixture_id, c.f.home_team_name, 'vs', c.f.away_team_name, '<->', c.e.title, '| sc', c.total.toFixed(2)); }
 }
+// Legatura scrisa candva pentru alta liga: se sterge, altfel botul ar urmari alt meci.
+for (const { e, f } of refused) {
+  const gone = (await pool.query('DELETE FROM polymarket_links WHERE fixture_id=$1 AND slug=$2', [f.fixture_id, e.slug])).rowCount;
+  console.log(gone ? 'LEGATURA-STEARSA' : 'ALTA-LIGA', f.fixture_id, f.home_team_name, 'vs', f.away_team_name, '<->', e.title, '|', e.slug);
+}
+for (const { e, f } of unsure) console.log('LIGA-NECONFIRMATA', f.fixture_id, f.home_team_name, 'vs', f.away_team_name, '<->', e.title, '|', e.slug);
 for (const a of ambiguous) console.log('AMBIGUU', a.e.slug, '|', a.e.title, '| cand:', a.best.f.home_team_name, 'vs', a.best.f.away_team_name, '/', a.second.f.home_team_name, 'vs', a.second.f.away_team_name);
 for (const u of unmatched) console.log('NELEGAT', u.e.slug, '|', u.e.title, u.best ? '| best: ' + u.best.f.home_team_name + ' vs ' + u.best.f.away_team_name + ' sc ' + u.best.total.toFixed(2) : '| niciun meci AlohaScan la aceasta ora');
 console.log('legaturi:', links.length, '(slabe:', slabe + ')', 'ambigue:', ambiguous.length, 'nelegate:', unmatched.length);
