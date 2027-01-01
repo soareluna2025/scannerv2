@@ -70,6 +70,24 @@ for m in M.values():
     G.append(m)
 if len(G) < 100:
     print("Prea putine meciuri cu preturi."); sys.exit()
+# Preturi false: cand piata n-are oferte, arata 50-80c desi meciul abia a inceput. Un pret e crezut doar daca e aproape de ce cer de obicei
+# lambda si minutul (curba invatata din toate meciurile, cu mijlocul, nu cu media). Nu se uita la ce urmeaza, deci nu favorizeaza golurile.
+hh = lambda p: np.log(-np.log(np.clip(1 - np.minimum(p, .995), 1e-4, .999)))
+G = [m for m in G if m["l"] == m["l"]]
+step = lambda s: np.minimum(s // 300, 22).astype(int)
+ks = np.concatenate([step(m["s"]) for m in G]); y = np.concatenate([hh(m["p"]) for m in G]); lx = np.concatenate([np.full(len(m["p"]), math.log(m["l"])) for m in G])
+slope, ok = 1.0, np.ones(len(y), bool)
+for _ in range(6):
+    base = np.array([np.median((y - slope * lx)[ok & (ks == k)]) if (ok & (ks == k)).any() else np.nan for k in range(23)])
+    res = y - slope * lx - base[ks]
+    sig = 1.4826 * np.median(np.abs(res[ok])); ok = np.abs(res) < 2.5 * sig
+    u = lx[ok] - lx[ok].mean(); slope = float((u * (y - base[ks])[ok]).sum() / (u * u).sum())
+bad = tot = 0
+for m in G:
+    good = np.abs(hh(m["p"]) - slope * math.log(m["l"]) - base[step(m["s"])]) < 2.5 * sig
+    bad += int((~good).sum()); tot += len(good)
+    m["ok"] = good
+print(f"preturi false scoase: {bad} din {tot} ({100 * bad / tot:.1f}%)")
 ALL = G
 TOP = [m for m in G if m["l"] == m["l"] and m["l"] >= 2.75]
 pc = lambda a, b: f"{100 * a / b:5.1f}%" if b else "    -"
@@ -78,7 +96,7 @@ print(f"LA CE PRET VINE GOLUL | {len(G)} meciuri cu pret, din care {sum(m['b'] =
 B = [(.95, 1.01), (.92, .95), (.90, .92), (.88, .90), (.85, .88), (.80, .85), (.70, .80), (.50, .70), (0, .50)]
 lab = lambda a, b: f"{100 * a:.0f}c si peste" if b > 1 else f"sub {100 * b:.0f}c" if a == 0 else f"{100 * a:.0f}-{100 * b:.0f}c"
 for name, S in (("TOATE MECIURILE", ALL), ("LAMBDA 2.75+", TOP)):
-    W = [m for m in S if m["g"]]
+    W = [m for m in S if m["g"] and m["ok"][-1]]
     print(f"\n1. PRETUL CAND A VENIT PRIMUL GOL, {name} ({len(W)} meciuri cu gol)\n" + "".ljust(14) + "goluri   din toate   adunat   minutul (la mijloc)")
     tot = 0
     for a, b in B:
@@ -92,7 +110,7 @@ for name, S in (("TOATE", ALL), ("LAMBDA 2.75+", TOP)):
     for t in (.95, .92, .90, .88, .85, .80, .75, .70, .60):
         Q = []
         for m in S:
-            i = np.flatnonzero(m["p"] <= t + 1e-9)
+            i = np.flatnonzero((m["p"] <= t + 1e-9) & m["ok"])
             if len(i):
                 Q.append((m, m["p"][i[0]], m["s"][i[0]]))
         if len(Q) < 20:
@@ -114,6 +132,8 @@ for k in (20, 30, 40, 60, 70):
         i = int(np.searchsorted(m["s"], clock(k), side="right")) - 1
         if i < 0 or clock(k) - m["s"][i] >= m["b"]:
             continue                                             # golul a venit deja sau lipseste pretul
+        if not m["ok"][i]:
+            continue
         p1, p0, t1 = m["p"][i], at(m, m["s"][i] - 600), m["s"][i]
         if p1 and p0 and .2 < p1 < .99:
             X.append((h(p1) / h(p0), p1, m, t1))
