@@ -9,6 +9,10 @@
 
 ## ⭐ ACUM — în ordinea datei
 
+- **MECIURI VERZI (Vlad, 01.01.2027: de implementat când avem cote):** notă = λ v2 + golurile așteptate de piață (cota Over/Under 2,5, fără marjă), fiecare raportată la media și abaterea meciurilor vechi, adunate egal; verde = peste pragul fix care lasă cam o treime din meciurile cu λ 2,75+; restul galben. Cotele stau doar în decizie, NU intră în λ/ML.
+  Măsurat (ramura `claude/doi-martori`, doar citire): `ml/test-filtre.py` = ultimele 3 meciuri, 0-0 recente și meciurile directe nu ajută; `ml/test-cote.py` = prima treime: λ 2,8% 0-0, λ + cote 2,1%; `ml/proba-verzi.py` = preț real 15.11–28.12, 100 $, BUY 92¢: verzi 124 pariuri/9 cu 0-0/+237 $, galbene 503/57/−1.072 $; preț estimat mai–dec.: verzi 344/28/−221 $. Deci selecția ajută clar, câștigul nu e dovedit.
+  De hotărât cu Vlad: botul doar pe verzi; regula de două meciuri odată la verzi (cu ea 21 de pariuri din 124); ecranele „Verifică lista” (schițe trimise), cu știri citite de AI.
+- **COTE LIVE BET365 (idee Vlad, 01.01.2027, în discuție):** MoviOdds dă cote Bet365 înainte de meci și live, plus istoric din septembrie 2026 (`/history`). Ideea: botul cumpără doar când Polymarket e mai ieftin decât șansa reală scoasă din cotele live. Întâi măsurătoare pe istoric, nimic construit.
 - **PASUL 2 (INSTALAT 31.12, de confirmat la primul pariu):** alegerea după acțiunea din ultimele 10 minute jucate, „Cumpără de la minutul”, comparat cel puțin 2 meciuri.
 - **PASUL 3 (INSTALAT 31.12, de confirmat la primul pariu):** trei boți (A, B, C) în același cont, fiecare cu banii, miza și butonul lui.
 - **PASUL 4 (INSTALAT 31.12 în ambele aplicații, de confirmat la primul pariu):** șase meciuri la bot, lista refăcută la 30 s, textele și prețurile. Bot `aba5501`, AlohaScan `e37d9bd`.
