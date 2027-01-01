@@ -9,11 +9,9 @@
 
 ## ⭐ ACUM — în ordinea datei
 
-- **REGULA DUPĂ λ (construită 01.01.2027, NEINSTALATĂ):** ramurile `claude/trepte-dupa-lambda` (Aloha-Bot) și `claude/toate-la-bot` (AlohaScan). Întâi botul, apoi AlohaScan. Înlocuiește PASUL 2 și limita de șase din PASUL 4. Prețuri de pornire 70/70/70/92/94/96 (Vlad, 01.01.2027): pe decembrie λ 2,5–3 a pierdut la orice preț, 53 din 646 terminate 0–0.
+- **REGULA DUPĂ λ (INSTALATĂ 01.01.2027 în ambele aplicații, de confirmat la primele pariuri):** bot `e6f66df`; AlohaScan trimite toate meciurile live din Alese. Prețuri de pornire 70/70/70/92/94/96 (Vlad, 01.01.2027): pe decembrie λ 2,5–3 a pierdut la orice preț, 53 din 646 terminate 0–0.
 - **Numele prescurtate (MK Dons, QPR, PSG…):** ramura `claude/nume-prescurtate`, așteaptă „da”-ul lui Vlad.
-- **PASUL 2 (INSTALAT 31.12, de confirmat la primul pariu):** alegerea după acțiunea din ultimele 10 minute jucate, „Cumpără de la minutul”, comparat cel puțin 2 meciuri.
 - **PASUL 3 (INSTALAT 31.12, de confirmat la primul pariu):** trei boți (A, B, C) în același cont, fiecare cu banii, miza și butonul lui.
-- **PASUL 4 (INSTALAT 31.12 în ambele aplicații, de confirmat la primul pariu):** șase meciuri la bot, lista refăcută la 30 s, textele și prețurile. Bot `aba5501`, AlohaScan `e37d9bd`.
 - **Simulare pe decembrie** (trei boți, miză fixă 10 $, regulile de acum), pariuri/pierdute/total: λ 2,75+: 69/11/+1,56 $; 2,9+: 41/5/+14,50 $; 3,0+: 27/1/+36,04 $; 3,1+: 17/1/+24,96 $; 3,3+: 10/1/+5,08 $; orice λ: 192/44/−160,23 $.
   Vlad folosește λ minim 3,0. „Tot soldul” a dus toți trei boții la 0 $, deci miză fixă.
 - **28.12 — reînnoirea API-Football (Vlad):** din 27.12, 21:00 contul e pe planul Free. După reînnoire: MoviOdds pornit la loc din admin, apoi poze cu Live și Pre-meci (fără „0 analizate”).
