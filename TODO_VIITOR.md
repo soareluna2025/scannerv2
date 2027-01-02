@@ -1,15 +1,27 @@
 # TODO VIITOR — ce avem de făcut (AlohaScan + Aloha-Bot)
 
-> Ultima actualizare: 31.12.2026, 16:50. Pointer în `CLAUDE.md`.
+> Ultima actualizare: 02.01.2027, 06:20. Pointer în `CLAUDE.md`.
 > **Reguli (Vlad, 27.12.2026):** (1) la începutul fiecărei sesiuni Claude citește fișierul și îi amintește lui Vlad ce e scadent sau întârziat;
 > (2) ce propunem și rămâne de făcut se notează aici; (3) ce s-a făcut SE ȘTERGE de aici (istoricul rămâne în `SESSION_CONTEXT.txt`).
 > Nimic de aici nu intră în producție fără acordul lui Vlad.
 
 ---
 
+## 🧭 Rămase din noaptea 01→02.01.2027 (Vlad: „vedem mai târziu cum facem cu ele”)
+
+Gata și instalat: paza banilor (pasul 1) și tranzacțiile anulate (pasul 2); serverul botului e pe `2a2814e`. Primul pariu de după pasul 1 a mers curat (02.01, 05:16–05:19).
+
+1. **Ramura principală a botului:** `main` e la `6197b81`, serverul la `2a2814e` (ramura `claude/pasul-2-tranzactii`, conține și pasul 1). De adus `main` la zi ÎNAINTE de pasul 3.
+2. **Memoria botului pornit, de măsurat:** vârf de 732 MB pe 02.01, cu motorul pornit circa 45 de minute (oprit: circa 100 MB; serverul are 2 GB). De citit după 1–2 ore de mers; dacă tot crește, de căutat cauza.
+3. **Ceasul meciurilor în AlohaScan (așteaptă „da”-ul lui Vlad):** cu GOAL API minutul rămâne uneori în urmă cu circa 2 (Wellington – Newcastle Jets, 02.01), fiindcă veștile vin neregulat și `minuteOf()` din `api/utils/goal-feed.js` mișcă minutul abia după 150 s. Propunere: minutul merge singur între vești, se corectează la fiecare veste, stă la pauză și la final, nu trece de 45 și 90; scorul nu se ghicește. De aflat și dacă Polymarket completează câmpul `elapsed` în timpul meciului.
+4. **Audit, pasul 3, ecranele:** M1 lista Ponturi nu derulează în Chrome 144+ (`public/css/layout.css`, `*{overscroll-behavior:none}`); M8 inelele botului nu spun de ce nu urcă (miza e întreagă sau nu mai sunt bani neîmpărțiți); M9 Ponturi fără legătură la server arată „Niciun pont nu trece de filtre” și „Manual”.
+5. **Audit, pasul 4:** M7 `install.sh` nu înnoiește copia `/usr/local/lib/aloha-mcp/aloha_mcp.py` (acum se copiază de mână, în comanda de instalare); M10 `full_audit.py` verifică reguli vechi; mesajul roșu „ORDIN RESPINS · SELL” imediat după cumpărare să plece doar dacă nu reușesc nici următoarele încercări (pe 02.01 a doua a mers, după 3 s).
+6. **Audit, cele mici:** λ rotunjită diferit la margine (3,295 și 3,695); Cursa arată λ cu o zecimală; `inel.css` fără versiune nouă; la revenirea la o versiune de dinaintea treptelor botul folosește prețul unic vechi; fără script de revenire de mână; textele AlohaScan fără internet; „a trecut în Nealese” deși fereastra cu cheia a fost închisă; cod nefolosit; documente depășite (README, ALOHA_MASTER_STATE, STATUS_PROIECT, aloha-integration, CLAUDE.md).
+7. **Simularea pe Polymarket (05.05.2026–01.01.2027, 14.058 meciuri, 10 $ pe pariu):** ramura `claude/an-polymarket`, date în `/tmp/an-polymarket` pe serverul AlohaScan (se pot pierde la o repornire). λ 2,5–3,3 a ieșit pe minus la prețurile încercate; niciun câștig nu trece clar de marja de noroc. Netestat ca o combinație: sub 2,0 82¢, 2,0–2,5 82¢, 2,5–3,3 50¢ (practic oprit), 3,3–3,7 90¢, de la 3,7 95¢. Se rulează doar dacă vrea Vlad.
+
 ## ⭐ ACUM — în ordinea datei
 
-- **REGULA DUPĂ λ (INSTALATĂ 01.01.2027 în ambele aplicații, de confirmat la primele pariuri):** bot `e6f66df`; AlohaScan trimite toate meciurile live din Alese. Prețuri de pornire 70/70/70/92/94/96 (Vlad, 01.01.2027): pe decembrie λ 2,5–3 a pierdut la orice preț, 53 din 646 terminate 0–0.
+- **REGULA DUPĂ λ (INSTALATĂ 01.01.2027 în ambele aplicații, primul pariu confirmat 02.01, mai sunt de urmărit următoarele):** bot `2a2814e`; AlohaScan trimite toate meciurile live din Alese. Prețuri de pornire 70/70/70/92/94/96 (Vlad, 01.01.2027): pe decembrie λ 2,5–3 a pierdut la orice preț, 53 din 646 terminate 0–0.
 - **Numele prescurtate (MK Dons, QPR, PSG…):** ramura `claude/nume-prescurtate`, așteaptă „da”-ul lui Vlad.
 - **PASUL 3 (INSTALAT 31.12, de confirmat la primul pariu):** trei boți (A, B, C) în același cont, fiecare cu banii, miza și butonul lui.
 - **Simulare pe decembrie** (trei boți, miză fixă 10 $, regulile de acum), pariuri/pierdute/total: λ 2,75+: 69/11/+1,56 $; 2,9+: 41/5/+14,50 $; 3,0+: 27/1/+36,04 $; 3,1+: 17/1/+24,96 $; 3,3+: 10/1/+5,08 $; orice λ: 192/44/−160,23 $.
