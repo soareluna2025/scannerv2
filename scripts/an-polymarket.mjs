@@ -117,71 +117,61 @@ if (MODE === 'raport') {
       WHERE fixture_id = ANY($1::int[]) AND elapsed BETWEEN 1 AND 90 GROUP BY 1, 2`, [ids.slice(i, i + 200)])) { const s = r.t - LAM.get(r.id).ko; if (s > -300 && s < 9000) (clock.get(r.id) || clock.set(r.id, new Map()).get(r.id)).set(r.e, s); }
   const good = [...clock.values()].filter(c => c.size >= 40), usual = k => med(good.map(c => c.get(k)).filter(x => x != null)), U = new Map(); for (let k = 1; k <= 90; k++) U.set(k, usual(k) ?? (k > 45 ? k * 60 + 1080 : k * 60 + 90));
   const secOf = (m, k) => { const c = clock.get(m.id); if (c?.size >= 40) for (let d = 0; d <= 2; d++) if (c.has(k - d)) return c.get(k - d) + 60 * d; return U.get(k); };
-  const drop = { taiate: 0, 'alt rezultat la Polymarket': 0, 'fara ora golului': 0 }, L = [];
+  const drop = { taiate: 0, 'alt rezultat la Polymarket': 0 }, OK = [];
   for (const m of M) {
     if (m.cut) { drop.taiate++; continue; }
     m.win = m.g > 0;
     if (m.end != null && (m.end === 0 || m.end === 1) && (m.end === 1) !== m.win) { drop['alt rezultat la Polymarket']++; continue; }
-    const e = ev.get(m.id); m.red = e?.red ?? Infinity; m.goalMin = m.win ? e?.goal ?? null : null;
-    const tGoal = m.goalMin != null ? secOf(m, Math.min(90, Math.max(1, m.goalMin))) - 60 : null, tJump = m.win ? m.jump : null;
-    if (m.win && tGoal == null && tJump == null) { drop['fara ora golului']++; continue; }
-    if (tGoal != null && tJump != null && m.goalMin <= 85) lag.push((tJump - tGoal - 60) / 60);
-    m.stop = m.win ? Math.min(tGoal ?? Infinity, tJump ?? Infinity) : Infinity; m.goalS = m.win ? Math.max(tGoal ?? 0, tJump ?? 0) : secOf(m, 90) + 420;
-    // La minutul k: cel mai mare pret platit in ultimele doua minute dinainte (nu cel mai bun: cel mai prost). Minutul golului nu se foloseste.
-    const b = new Map(m.b.map(x => [x[0], x])); m.path = [];
-    for (let k = A; k <= 75; k++) {
-      const s = secOf(m, k), c = Math.floor(s / 60); if (s >= m.stop || m.red <= k || (m.goalMin != null && m.goalMin <= k)) break;
-      const near = [c, c - 1].map(x => b.get(x)).filter(x => x && (x[0] + 1) * 60 <= Math.ceil(m.stop)); if (!near.length) continue;
-      const p = Math.max(...near.map(x => x[1])); if (p >= 0.05 && p <= 0.985) m.path.push({ k, s, p });
-    }
-    m.step = at(m.l); L.push(m);
+    const e = ev.get(m.id); m.red = e?.red ?? Infinity; m.goalMin = m.win ? e?.goal ?? null : null; m.step = at(m.l);
+    m.sec = m.goalMin != null ? secOf(m, Math.min(90, Math.max(1, m.goalMin))) : null;
+    if (m.sec != null && m.jump != null && m.goalMin <= 85) lag.push((m.jump - m.sec) / 60);
+    OK.push(m);
   }
+  const LAG = 60 * (med(lag) ?? 1);
+  // Golul = cand sare pretul, dar cel mult la ora lui din meci plus intarzierea obisnuita. Un meci castigat fara ora golului RAMANE:
+  // daca pretul n-a sarit niciodata peste 97c, toate tranzactiile lui sunt dinainte de gol. (Prima varianta il scotea, si scotea doar castigatori.)
+  // marja = cate secunde inainte de gol nu mai cumparam: 0 = cinstit, 60 = aspru. Pretul vine doar din minutele deja incheiate.
+  const build = gap => OK.map(m0 => { const m = { ...m0 }, b = new Map(m.b.map(x => [x[0], x]));
+    const goal = m.win ? Math.min(m.jump ?? Infinity, m.sec != null ? m.sec + LAG : Infinity) : Infinity;
+    m.goalS = m.win ? (goal < Infinity ? goal : ((m.b.at(-1)?.[0] ?? 90) + 1) * 60) : secOf(m, 90) + 420; m.path = [];
+    for (let k = A; k <= 75; k++) { const t = secOf(m, k); if (t >= goal - gap || m.red <= k) break;
+      const c = Math.floor(t / 60) - 1, near = [c, c - 1].map(x => b.get(x)).filter(Boolean); if (!near.length) continue;
+      const p = near[0][1]; if (p >= 0.05 && p < 0.97) m.path.push({ k, s: t, p }); }
+    return m; });
   const bet = (p, win) => (win ? SELL : 0) / (p + 0.05 * p * (1 - p)) - 1, need = p => (p + 0.05 * p * (1 - p)) / SELL;
   const run = (list, lim, a = A, b = B, slip = 0) => { const o = []; for (const m of list) { const x = m.path.find(s => s.k >= a && s.k <= b && s.p + slip <= lim(m) + 1e-9); if (x) o.push({ m, p: x.p + slip, k: x.k, r: bet(x.p + slip, m.win), win: m.win }); } return o; };
   const tot = o => STAKE * o.reduce((s, x) => s + x.r, 0), se = o => { const n = o.length, c = tot(o) / STAKE / (n || 1); return n > 1 ? STAKE * Math.sqrt(o.reduce((s, x) => s + (x.r - c) ** 2, 0) / (n - 1) * n) : 0; };
-  const HEAD = 'pariuri pierdute castigate%  nevoie%  pret    total$  (marja)';
-  const line = (name, o) => o.length < 5 ? console.log(name.padEnd(16) + pad(o.length, 7) + '  prea putine') : console.log(name.padEnd(16) + pad(o.length, 7) + pad(o.filter(x => !x.win).length, 9) + pad(pc(o.filter(x => x.win).length / o.length), 11)
-    + pad(pc(o.reduce((s, x) => s + need(x.p), 0) / o.length), 9) + pad(pc(o.reduce((s, x) => s + x.p, 0) / o.length), 6) + pad(tot(o).toFixed(0), 10) + pad('(' + (1.96 * se(o)).toFixed(0) + ')', 9));
-  const title = t => console.log(`\n${t}\n${''.padEnd(16)}${HEAD}`), by = a => m => a[m.step], show = a => a.map(x => Math.round(100 * x)).join('/');
-  const LIST = L.filter(m => !bad.has(Number(m.lg))), cutAt = LIST.length ? LIST[Math.floor(LIST.length * .6)].ko : 0, OLD = LIST.filter(m => m.ko < cutAt), NEW = LIST.filter(m => m.ko >= cutAt);
-  console.log(`SIMULARE PE UN AN | ${M.length ? day(M[0].ko) : '-'} -> ${M.length ? day(M.at(-1).ko) : '-'} | vandut la ${pc(SELL)}c, comision inclus, ${STAKE}$ pe pariu, minutele ${A}-${B} daca nu scrie altfel`);
-  console.log(`meciuri cu Over 0.5 si lambda ${M.length} | scoase: ${Object.entries(drop).map(([k, v]) => k + ' ' + v).join(', ')} | in calcul ${L.length} (0-0: ${L.filter(m => !m.win).length}), fara cupe si risc 0-0 ${LIST.length}`);
-  console.log(`cu pret intre minutele ${A}-${B}: ${LIST.filter(m => m.path.some(s => s.k <= B)).length} | ora exacta a minutelor ${good.length} | proba: pretul sare la ${med(lag)?.toFixed(1) ?? '-'} min fata de minutul golului (${lag.length})`);
-  const months = {}; for (const m of LIST) (months[day(m.ko).slice(0, 7)] ||= []).push(m);
-
-  console.log('\n1. SANSA ADEVARATA DE GOL cand e inca 0-0, fara rosu (toate meciurile din an cu lambda, si cele de pe Polymarket, si celelalte) -> cel mai mare pret corect');
-  const base = []; for (const x of LAM.values()) { const e = ev.get(x.id); if (bad.has(x.lg) || !e || (x.g > 0 && e.goal == null)) continue; base.push({ s: at(x.l), g: x.g > 0 ? e.goal : 999, red: e.red ?? 999 }); }
-  console.log('lambda'.padEnd(12) + [5, 15, 25, 35, 45].map(k => pad("min " + k, 16)).join(''));
-  const fair = STEPS.map(([, , n], i) => { const r = [5, 15, 25, 35, 45].map(k => { const o = base.filter(x => x.s === i && x.g > k && x.red > k), w = o.filter(x => x.g < 999).length / (o.length || 1); let p = .99; while (p > .05 && need(p) > w) p -= .001; return { n: o.length, w, p }; });
-    console.log(n.padEnd(12) + r.map(x => pad(`${pc(x.w)}% ${(100 * x.p).toFixed(0)}c/${x.n}`, 16)).join('')); return r; });
-
-  title(`2. SETARILE TALE ${show(HIS)} (fara cupe si risc 0-0)`);
-  STEPS.forEach(([, , n], i) => line(n + ' ' + Math.round(100 * HIS[i]) + 'c', run(LIST.filter(m => m.step === i), by(HIS)))); line('TOATE', run(LIST, by(HIS))); line('doar lambda 3+', run(LIST.filter(m => m.l >= 3), by(HIS)));
-  line('3+ cu pret +1c', run(LIST.filter(m => m.l >= 3), by(HIS), A, B, .01)); line('3+ si cupe, risc', run(L.filter(m => m.l >= 3), by(HIS)));
-  console.log('pe luni, lambda 3+ (pariuri/pierdute/$): ' + Object.entries(months).map(([k, v]) => { const o = run(v.filter(m => m.l >= 3), by(HIS)); return `${k.slice(2)} ${o.length}/${o.filter(x => !x.win).length}/${tot(o).toFixed(0)}`; }).join(' | '));
-
-  const GRID = [.55, .6, .65, .7, .75, .8, .84, .87, .9, .91, .92, .93, .94, .95, .96, .97];
-  console.log(`\n3. FIECARE TREAPTA, ALT PRET. Ales pe partea veche (pana la ${day(cutAt)}), verificat pe partea noua, pe care nu a vazut-o`);
-  const best = STEPS.map(([, , n], i) => {
-    const a = OLD.filter(m => m.step === i), b = NEW.filter(m => m.step === i), all = LIST.filter(m => m.step === i);
-    title(`lambda ${n}: ${all.length} meciuri, ${all.filter(m => !m.win).length} terminate 0-0   [vechi$ / nou$ la capat]`);
-    let top = null;
-    for (const g of GRID) { const o = run(a, () => g), score = tot(o) - se(o); if (o.length >= 20 && tot(o) > 0 && (!top || score > top.score)) top = { g, score };
-      const x = run(all, () => g), log = console.log; let s = ''; console.log = t => { s = t; }; line(Math.round(100 * g) + 'c' + (Math.abs(g - HIS[i]) < .001 ? ' *' : ''), x); console.log = log; console.log(s + `   [${tot(o).toFixed(0)} / ${tot(run(b, () => g)).toFixed(0)}]`); }
-    console.log(`ales pe partea veche: ${top ? Math.round(100 * top.g) + 'c' : 'niciun pret pe plus'}`); return top?.g ?? 0;
-  });
-
-  // Botii adevarati: trei, cate un pariu fiecare; liber = ia la minutul acela lambda cea mai mare care intra in pret.
+  const W0 = build(0).filter(m => !bad.has(Number(m.lg))), W60 = build(60).filter(m => !bad.has(Number(m.lg))), cutAt = W0[Math.floor(W0.length * .6)]?.ko ?? 0;
+  const old = l => l.filter(m => m.ko < cutAt), neu = l => l.filter(m => m.ko >= cutAt), by = a => m => a[m.step], show = a => a.map(x => x ? Math.round(100 * x) : '-').join('/'), $ = o => pad(tot(o).toFixed(0), 6);
+  console.log(`SIMULARE PE UN AN, varianta reparata | ${day(M[0].ko)} -> ${day(M.at(-1).ko)} | vandut la ${pc(SELL)}c, comision inclus, ${STAKE}$ pe pariu, minutele ${A}-${B}`);
+  console.log(`meciuri ${M.length} | scoase: ${Object.entries(drop).map(([a, b]) => a + ' ' + b).join(', ')} | fara cupe si risc ${W0.length}, 0-0: ${W0.filter(m => !m.win).length} | cu pret in ${A}-${B}: ${W0.filter(m => m.path.some(x => x.k <= B)).length} | parte veche pana la ${day(cutAt)}`);
+  console.log('cinstit = cumpara pana la gol; aspru = nu cumpara in ultimul minut dinainte de gol. Adevarul e intre ele.\n');
+  const H = ''.padEnd(22) + 'pariuri pierdute castig% nevoie%  cinstit$ (marja)  aspru$ | vechi$  nou$';
+  const row = (name, f) => { const o = f(W0), n = o.length; if (n < 5) return console.log(name.padEnd(22) + pad(n, 7) + '  prea putine');
+    console.log(name.padEnd(22) + pad(n, 7) + pad(o.filter(x => !x.win).length, 9) + pad(pc(o.filter(x => x.win).length / n), 8) + pad(pc(o.reduce((a, x) => a + need(x.p), 0) / n), 8) + pad(tot(o).toFixed(0), 10) + pad('(' + (1.96 * se(o)).toFixed(0) + ')', 8) + pad(tot(f(W60)).toFixed(0), 8) + ' |' + $(f(old(W0))) + $(f(neu(W0)))); };
   const bots = (list, lim, n = 3, a = A, b = B) => { const slots = new Map(), free = Array(n).fill(0), used = new Set(), o = [];
-    for (const m of list) for (const s of m.path) if (s.k >= a && s.k <= b && s.p <= lim(m) + 1e-9) { const x = Math.floor((m.ko + s.s) / 60); (slots.get(x) || slots.set(x, []).get(x)).push({ m, s }); }
+    for (const m of list) for (const s of m.path) if (s.k >= a && s.k <= b && s.p <= lim(m, s) + 1e-9) { const x = Math.floor((m.ko + s.s) / 60); (slots.get(x) || slots.set(x, []).get(x)).push({ m, s }); }
     for (const x of [...slots.keys()].sort((p, r) => p - r)) { const c = slots.get(x).filter(y => !used.has(y.m.id)).sort((p, r) => Math.round(r.m.l * 10) - Math.round(p.m.l * 10) || p.s.k - r.s.k);
-      for (let i = 0; i < n && c.length; i++) if (free[i] <= x * 60) { const y = c.shift(); if (used.has(y.m.id)) { i--; continue; } used.add(y.m.id); free[i] = y.m.ko + Math.max(y.m.goalS, y.s.s) + 120; o.push({ m: y.m, p: y.s.p, r: bet(y.s.p, y.m.win), win: y.m.win }); } }
+      for (let i = 0; i < n && c.length; i++) if (free[i] <= x * 60) { const y = c.shift(); used.add(y.m.id); free[i] = y.m.ko + Math.max(y.m.goalS, y.s.s) + 120; o.push({ m: y.m, p: y.s.p, r: bet(y.s.p, y.m.win), win: y.m.win }); } }
     return o; };
-  const V = [['ale tale', HIS], ['de pornire', START], ['alese pe vechi', best]], L3 = LIST.filter(m => m.l >= 3), two = f => `   [vechi ${tot(f(OLD)).toFixed(0)} / nou ${tot(f(NEW)).toFixed(0)}]`;
-  console.log(`\n4. CEI TREI BOTI, toate treptele | alese pe vechi = ${show(best)}`); console.log(''.padEnd(16) + HEAD);
-  for (const [n, v] of V) { line(n, bots(LIST, by(v))); console.log(two(l => bots(l, by(v)))); }
-  title('   la fel, doar lambda 3+'); for (const [n, v] of V) { line(n, bots(L3, by(v))); console.log(two(l => bots(l.filter(m => m.l >= 3), by(v)))); }
-  title('5. MINUTELE, treptele tale, doar lambda 3+, trei boti'); for (const [a, b] of [[5, 45], [10, 45], [15, 45], [25, 45], [5, 25], [5, 60], [15, 60], [5, 75], [46, 75]]) { line(a + '-' + b, bots(L3, by(HIS), 3, a, b)); console.log(two(l => bots(l.filter(m => m.l >= 3), by(HIS), 3, a, b))); }
-  console.log('\ncastigate% peste nevoie% = pe plus. marja = cat poate fi doar noroc (95%). GATA, nu s-a scris nimic in baza.');
+  console.log('1. SETARILE TALE ' + show(HIS) + '\n' + H);
+  STEPS.forEach(([, , n], i) => row(n + '  ' + Math.round(100 * HIS[i]) + 'c', l => run(l.filter(m => m.step === i), by(HIS)))); row('TOATE', l => run(l, by(HIS))); row('doar lambda 3+', l => run(l.filter(m => m.l >= 3), by(HIS)));
+  const GRID = [.6, .65, .7, .75, .8, .82, .84, .86, .88, .9, .91, .92, .93, .94, .95, .96], best = [];
+  console.log('\n2. FIECARE TREAPTA, ALT PRET (* = al tau)\n' + H);
+  STEPS.forEach(([, , n], i) => { let top = null; for (const g of GRID) { const f = l => run(l.filter(m => m.step === i), () => g), o = f(old(W0)), score = tot(o) - se(o); if (o.length >= 20 && tot(o) > 0 && (!top || score > top.score)) top = { g, score }; if (f(W0).length >= 5) row(n + '  ' + Math.round(100 * g) + 'c' + (Math.abs(g - HIS[i]) < .001 ? ' *' : ''), f); }
+    best.push(top?.g ?? 0); console.log('   ales pe partea veche: ' + (top ? Math.round(100 * top.g) + 'c' : 'niciunul') + '\n'); });
+  // Calibrare: pretul corect = sansa adevarata de gol la minutul acela pentru treapta aceea, invatata DOAR din meciurile de dinainte de partea noua.
+  const base = []; for (const x of LAM.values()) { const e = ev.get(x.id); if (x.ko >= cutAt || bad.has(x.lg) || !e || (x.g > 0 && e.goal == null)) continue; base.push({ s: at(x.l), g: x.g > 0 ? e.goal : 999, red: e.red ?? 999 }); }
+  const P = STEPS.map((_, i) => { const r = []; for (let k = 3; k <= 77; k++) { let n = 0, w = 0; for (const x of base) if (x.s === i && x.g > k && x.red > k) { n++; if (x.g < 999) w++; } r[k] = n > 30 ? w / n : 0; } return r; });
+  const fair = (i, k) => { const w = (P[i][k - 2] + P[i][k - 1] + P[i][k] + P[i][k + 1] + P[i][k + 2]) / 5; let p = .99; while (p > .05 && need(p) > w) p -= .001; return p; }, F = STEPS.map((_, i) => { const r = []; for (let k = A; k <= 75; k++) r[k] = fair(i, k); return r; });
+  console.log('3. PRETUL CORECT dupa lambda si minut (calibrare pe ' + base.length + ' meciuri)'); console.log('lambda'.padEnd(12) + [5, 10, 15, 20, 25, 30, 35, 40, 45].map(k => pad(k + "'", 6)).join('')); STEPS.forEach(([, , n], i) => console.log(n.padEnd(12) + [5, 10, 15, 20, 25, 30, 35, 40, 45].map(k => pad((100 * F[i][k]).toFixed(0) + 'c', 6)).join('')));
+  const cal = d => (m, s) => F[m.step][s.k] - d, steps = a => m => a[m.step];
+  console.log('\n4. CEI TREI BOTI, toate treptele (nou$ = meciuri pe care alegerea nu le-a vazut)\n' + H);
+  const V = [['ale tale', steps(HIS)], ['de pornire', steps(START)], ['alese ' + show(best), steps(best)], ['ale tale, doar 3,3+', steps([0, 0, 0, 0, .93, .95])], ['90c la 3,3+', steps([0, 0, 0, 0, .9, .9])]];
+  for (const d of [0, .01, .02, .03, .05, .07, .1]) V.push(['corect -' + Math.round(100 * d) + 'c', cal(d)]);
+  for (const [n, f] of V) row(n, l => bots(l, f));
+  console.log('\n   doar lambda 3+\n' + H); for (const [n, f] of V) row(n, l => bots(l.filter(m => m.l >= 3), f));
+  console.log('\n   doar lambda 3,3+\n' + H); for (const [n, f] of V.filter(x => /corect|ale tale$/.test(x[0]))) row(n, l => bots(l.filter(m => m.l >= 3.3), f));
+  console.log('\nGATA, nu s-a scris nimic in baza.');
 }
 await db.end();
